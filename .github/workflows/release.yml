@@ -65,7 +65,7 @@ jobs:
       release_notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ inputs.tag || github.ref }}
@@ -139,7 +139,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -247,7 +247,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # package.json's `"packageManager": "pnpm@9.0.0"` is the single source of
       # truth for the pnpm version; `version: 9` here used to contradict it and
@@ -325,7 +325,7 @@ jobs:
       # Cargo.toml / Cargo.lock, and in an un-checkouted workspace neither exists. The
       # Rust toolchain step is here for the same reason — `cargo install` had no cargo.
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -655,7 +655,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout the tag (for the verifier)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.tag }}
 
@@ -695,7 +695,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download checksums
         uses: actions/download-artifact@v4
@@ -844,7 +844,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Order matters and used to be backwards: actions/setup-node's
       # `cache: 'pnpm'` resolves the pnpm executable to locate its store, so it
