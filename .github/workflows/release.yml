@@ -521,7 +521,26 @@ jobs:
             echo "::error::no artifacts to checksum under $(pwd)"
             exit 1
           fi
-          sha256sum "${files[@]}" > checksums.sha256
+          # checksums.sha256 is a flat manifest: every line names the file by its
+          # basename only (no ./appimage/ style prefix), because the release uploads
+          # the assets flat and `verify-release-artifacts.mjs` / `sha256sum -c` look
+          # them up by basename. Two nested files sharing a basename would collapse
+          # into one release asset, so that is a hard error, not a silent overwrite.
+          declare -A seen=()
+          for f in "${files[@]}"; do
+            base="${f##*/}"
+            if [ -n "${seen[$base]+x}" ]; then
+              echo "::error::duplicate artifact basename '${base}': '${seen[$base]}' and '${f}'"
+              exit 1
+            fi
+            seen["$base"]="$f"
+          done
+          # Hash from inside each file's directory so sha256sum prints the basename.
+          # Only the name format changes; the selected set and the digests do not.
+          : > checksums.sha256
+          for f in "${files[@]}"; do
+            (cd "$(dirname -- "$f")" && sha256sum -- "${f##*/}") >> checksums.sha256
+          done
           test -s checksums.sha256
           cat checksums.sha256
 

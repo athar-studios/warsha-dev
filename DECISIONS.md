@@ -4130,3 +4130,13 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Not run**: the workflow itself (no push/dispatch permitted); validation is static only.
 
 - D-RN-CI-GLOB-1 addendum: macOS runners ship bash 3.2 (no `globstar`); the validate step now tolerates a missing globstar (`**` degrades to `*`, still matching bundle/<kind>/<file>). Found by CI run 46699339482 (log: "shopt: globstar: invalid shell option name").
+
+## 2026-12-02 — D-RN-REL-CKSUM-1: release checksums are flat basenames; duplicate basenames fail
+
+- **Problem**: `release.yml` "Generate SHA256 checksums" ran `sha256sum` on `find .` paths inside `artifacts/`, so nested installers were listed as `./appimage/Warsha_0.4.0_amd64.AppImage` while the release uploads assets flat. `sha256sum -c` in the release directory and the basename lookup in `scripts/verify-release-artifacts.mjs` could not match those entries.
+- **Decisions**:
+  1. Keep the file selection (the NUL-delimited `find` array and the empty-set guard) untouched; only the output format changes. Each file is hashed from inside its own directory (`(cd "$(dirname -- "$f")" && sha256sum -- "${f##*/}")`), so digests are identical and names are basenames, including names with spaces.
+  2. Duplicate basenames across the nested tree fail the step before any hashing (`::error::duplicate artifact basename …`), because they would collapse into one flat release asset. Chosen over "last wins" or "keep the path" because either hides an asset or breaks the flat format.
+  3. `scripts/verify-release-artifacts.mjs` is not changed (it already looks up by basename). The regression `scripts/test-release-checksums.mjs` runs the real step text extracted from the workflow, not a copy.
+  4. The local v0.4.0 `dist/checksums.sha256` was regenerated from its 14 sibling assets (no self-entry), basenames only; the old file is kept as `/home/moe/tools/rel040/checksums-original.sha256` (outside `dist`). The 14 digests equal the original ones.
+- **Not run**: the GitHub workflow itself (no push/dispatch permitted).
