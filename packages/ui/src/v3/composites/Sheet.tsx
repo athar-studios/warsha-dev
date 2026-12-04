@@ -16,6 +16,7 @@ export interface SheetProps {
   closeLabel?: string;
   side?: 'start' | 'end';
   width?: string;
+  resize?: { storageKey: string; label: string; expandLabel: string; restoreLabel: string };
   className?: string;
   style?: React.CSSProperties;
   'data-action'?: string;
@@ -32,11 +33,30 @@ export const Sheet: React.FC<SheetProps> = ({
   closeLabel,
   side = 'end',
   width = 'var(--w-rail-width)',
+  resize,
   className = '',
   style,
   'data-action': dataAction,
   'data-testid': dataTestId,
 }) => {
+  const [panelWidth, setPanelWidth] = React.useState<number | null>(() => {
+    try {
+      const value = Number(localStorage.getItem(resize?.storageKey ?? ''));
+      return Number.isFinite(value) && value >= 320 ? value : null;
+    } catch {
+      return null;
+    }
+  });
+  const [expanded, setExpanded] = React.useState(false);
+  const updateWidth = (value: number): void => {
+    const next = Math.max(320, Math.min(window.innerWidth, value));
+    setPanelWidth(next);
+    try {
+      if (resize) localStorage.setItem(resize.storageKey, String(next));
+    } catch {
+      /* Optional preference. */
+    }
+  };
   const sheetRef = React.useRef<HTMLDivElement>(null);
   const previousActiveElementRef = React.useRef<HTMLElement | null>(null);
 
@@ -137,7 +157,7 @@ export const Sheet: React.FC<SheetProps> = ({
           insetBlockEnd: 0,
           insetInlineStart: isEnd ? undefined : 0,
           insetInlineEnd: isEnd ? 0 : undefined,
-          width,
+          width: resize ? (expanded ? '100%' : panelWidth ? `${panelWidth}px` : width) : width,
           maxWidth: '100%',
           backgroundColor: 'var(--w-surface)',
           borderInlineStart: isEnd ? 'var(--w-border-width) solid var(--w-line)' : undefined,
@@ -153,6 +173,49 @@ export const Sheet: React.FC<SheetProps> = ({
           ...style,
         }}
       >
+        {resize && !expanded && (
+          <div
+            role="separator"
+            aria-label={resize.label}
+            aria-orientation="vertical"
+            aria-valuemin={320}
+            aria-valuenow={panelWidth ?? 320}
+            tabIndex={0}
+            style={{
+              position: 'absolute',
+              insetInlineStart: isEnd ? 0 : undefined,
+              insetInlineEnd: isEnd ? undefined : 0,
+              insetBlock: 0,
+              inlineSize: 8,
+              cursor: 'col-resize',
+              touchAction: 'none',
+              zIndex: 1,
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                const rightAnchored =
+                  isEnd !== (getComputedStyle(event.currentTarget).direction === 'rtl');
+                const delta = (event.key === 'ArrowLeft' ? 32 : -32) * (rightAnchored ? 1 : -1);
+                updateWidth(
+                  (panelWidth ?? (sheetRef.current?.getBoundingClientRect().width || 320)) + delta
+                );
+              }
+            }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+              const rect = sheetRef.current?.getBoundingClientRect();
+              if (!rect) return;
+              const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+              const rightAnchored = isEnd !== rtl;
+              updateWidth(rightAnchored ? rect.right - event.clientX : event.clientX - rect.left);
+            }}
+            onPointerUp={(event) => event.currentTarget.releasePointerCapture(event.pointerId)}
+          />
+        )}
         <div
           style={{
             display: 'flex',
@@ -189,6 +252,11 @@ export const Sheet: React.FC<SheetProps> = ({
             )}
           </div>
 
+          {resize && (
+            <button type="button" onClick={() => setExpanded((value) => !value)}>
+              {expanded ? resize.restoreLabel : resize.expandLabel}
+            </button>
+          )}
           {closeLabel && (
             <IconButton
               icon={<IconX size={18} />}

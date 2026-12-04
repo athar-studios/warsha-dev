@@ -145,6 +145,7 @@ impl WarshaRpc {
             .entries()
             .iter()
             .map(|entry| CodingBackendSummary {
+                install_command: entry.install_command.clone(),
                 name: entry.name.clone(),
                 display_name: entry.display_name.clone(),
                 command: entry.command.clone(),
@@ -158,6 +159,97 @@ impl WarshaRpc {
             })
             .collect();
         Ok(summaries)
+    }
+
+    pub(crate) async fn install_coding_backend_impl(
+        &self,
+        ext: &RpcExtensions,
+        name: String,
+        confirmed_command: Vec<String>,
+    ) -> RpcResult<String> {
+        self.authorize(ext, "coding_backends.install").await?;
+        let entry = warsha_backends::catalog::EngineCatalog::builtin()
+            .get(&name)
+            .ok_or_else(|| rpc_invalid_params("Unknown coding engine"))?;
+        let command = entry
+            .install_command
+            .as_ref()
+            .ok_or_else(|| rpc_invalid_params("No reviewed installer for this engine"))?;
+        if command != &confirmed_command {
+            return Err(rpc_invalid_params(
+                "Installer preview changed; confirm the current command",
+            ));
+        }
+        let (program, args) = command
+            .split_first()
+            .ok_or_else(|| rpc_invalid_params("Empty installer"))?;
+        // The exact shipped argv is the allowlist; arbitrary shell input is never accepted.
+        self.state
+            .processes
+            .spawn(program, args, &HashMap::new())
+            .await
+            .map_err(rpc_error)
+    }
+
+    pub(crate) async fn coding_backend_latest_version_impl(
+        &self,
+        ext: &RpcExtensions,
+        name: String,
+    ) -> RpcResult<String> {
+        self.authorize(ext, "coding_backends.latest_version")
+            .await?;
+        // Only reviewed npm package identities; callers cannot select a URL or execute npm.
+        let package = match name.as_str() {
+            "claude-code" => "@anthropic-ai/claude-code",
+            "codex-cli" => "@openai/codex",
+            _ => {
+                return Err(rpc_invalid_params(
+                    "No reviewed version source for this engine",
+                ))
+            }
+        };
+        let response = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .map_err(rpc_error)?
+            .get(format!("https://registry.npmjs.org/{package}/latest"))
+            .send()
+            .await
+            .map_err(|_| rpc_error("Version registry unavailable"))?
+            .error_for_status()
+            .map_err(|_| rpc_error("Version registry unavailable"))?;
+        let value: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|_| rpc_error("Invalid version response"))?;
+        value["version"]
+            .as_str()
+            .filter(|v| v.len() < 100)
+            .map(str::to_owned)
+            .ok_or_else(|| rpc_error("Missing package version"))
+    }
+
+    pub(crate) async fn coding_backend_install_status_impl(
+        &self,
+        ext: &RpcExtensions,
+        id: String,
+    ) -> RpcResult<serde_json::Value> {
+        self.authorize(ext, "coding_backends.install_status")
+            .await?;
+        let status = self.state.processes.status(&id).await.map_err(rpc_error)?;
+        let stdout = self
+            .state
+            .processes
+            .read_stdout(&id, 0)
+            .await
+            .map_err(rpc_error)?;
+        let stderr = self
+            .state
+            .processes
+            .read_stderr(&id, 0)
+            .await
+            .map_err(rpc_error)?;
+        Ok(serde_json::json!({"status":status,"stdout":stdout,"stderr":stderr}))
     }
 
     pub(crate) async fn test_coding_backend_impl(
@@ -249,6 +341,81 @@ impl WarshaRpc {
         }
 
         Ok(config)
+    }
+
+    pub(crate) async fn extension_catalog_impl(
+        &self,
+        ext: &RpcExtensions,
+    ) -> RpcResult<serde_json::Value> {
+        self.authorize(ext, "extensions.catalog").await?;
+        Ok(
+            serde_json::json!({"skills":warsha_core::bundled_skills(), "plugins":warsha_core::bundled_plugins()}),
+        )
+    }
+
+    pub(crate) async fn install_catalog_extension_impl(
+        &self,
+        ext: &RpcExtensions,
+        kind: String,
+        id: String,
+    ) -> RpcResult<()> {
+        self.authorize(ext, "extensions.install_catalog").await?;
+        match kind.as_str() {
+            "skill" => {
+                if self
+                    .state
+                    .settings
+                    .list_skills()
+                    .await
+                    .map_err(rpc_error)?
+                    .iter()
+                    .any(|s| s.id == id)
+                {
+                    return Err(rpc_invalid_params(
+                        "Already installed; use its existing controls",
+                    ));
+                }
+                let definition = warsha_core::bundled_skills()
+                    .into_iter()
+                    .find(|s| s.id == id)
+                    .ok_or_else(|| rpc_invalid_params("Unknown catalog skill"))?;
+                let row = wave2::skill_row(&definition).map_err(rpc_error)?;
+                self.state
+                    .settings
+                    .save_skill(&row)
+                    .await
+                    .map_err(rpc_error)?;
+            }
+            "plugin" => {
+                if self
+                    .state
+                    .settings
+                    .list_plugins()
+                    .await
+                    .map_err(rpc_error)?
+                    .iter()
+                    .any(|p| p.id == id)
+                {
+                    return Err(rpc_invalid_params(
+                        "Already installed; use its existing controls",
+                    ));
+                }
+                let mut definition = warsha_core::bundled_plugins()
+                    .into_iter()
+                    .find(|p| p.id == id)
+                    .ok_or_else(|| rpc_invalid_params("Unknown catalog plugin"))?;
+                // Installing metadata does not execute packages or grant secrets.
+                definition.enabled = false;
+                let row = wave2::plugin_row(&definition).map_err(rpc_error)?;
+                self.state
+                    .settings
+                    .save_plugin(&row)
+                    .await
+                    .map_err(rpc_error)?;
+            }
+            _ => return Err(rpc_invalid_params("Unknown extension kind")),
+        }
+        Ok(())
     }
 
     pub(crate) async fn list_skills_impl(
@@ -777,6 +944,100 @@ impl WarshaRpc {
             .await
             .map_err(rpc_error)?;
         self.integration_status_of(&id).await
+    }
+
+    pub(crate) async fn github_login_impl(
+        &self,
+        ext: &RpcExtensions,
+        client_id: Option<String>,
+    ) -> RpcResult<serde_json::Value> {
+        self.authorize(ext, "integrations.github_login").await?;
+        let client_id = client_id.filter(|id| !id.trim().is_empty())
+            .or_else(|| std::env::var("WARSHA_GITHUB_CLIENT_ID").ok())
+            .filter(|id| !id.trim().is_empty())
+            .ok_or_else(|| rpc_invalid_params("GitHub login requires a registered OAuth app client ID (WARSHA_GITHUB_CLIENT_ID or advanced settings)"))?;
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(rpc_error)?;
+        let code = warsha_providers::device::begin_device_flow(
+            &client,
+            "https://github.com/login/device/code",
+            &client_id,
+        )
+        .await
+        .map_err(|_| rpc_error("Could not start GitHub authorization"))?;
+        let now = std::time::Instant::now();
+        let answer = serde_json::json!({"user_code":code.user_code,"verification_uri":code.verification_uri,"expires_in":code.expires_in,"interval":code.interval.max(1)});
+        *self.github_login.lock().await = Some(crate::rpc::GithubLogin {
+            client_id,
+            device_code: code.device_code,
+            expires: now + std::time::Duration::from_secs(code.expires_in),
+            next_poll: now + std::time::Duration::from_secs(code.interval.max(1)),
+            interval: code.interval.max(1),
+        });
+        Ok(answer)
+    }
+
+    pub(crate) async fn github_poll_impl(
+        &self,
+        ext: &RpcExtensions,
+    ) -> RpcResult<serde_json::Value> {
+        self.authorize(ext, "integrations.github_poll").await?;
+        let mut guard = self.github_login.lock().await;
+        let login = guard
+            .as_mut()
+            .ok_or_else(|| rpc_invalid_params("Start GitHub login first"))?;
+        let now = std::time::Instant::now();
+        if now >= login.expires {
+            *guard = None;
+            return Err(rpc_error("GitHub authorization expired; start login again"));
+        }
+        if now < login.next_poll {
+            return Ok(serde_json::json!({"status":"pending"}));
+        }
+        login.next_poll = now + std::time::Duration::from_secs(login.interval);
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(rpc_error)?;
+        let result = warsha_providers::device::poll_device_flow(
+            &client,
+            "https://github.com/login/oauth/access_token",
+            &login.client_id,
+            &login.device_code,
+        )
+        .await;
+        match result {
+            Ok(warsha_providers::device::DevicePoll::Pending) => {
+                Ok(serde_json::json!({"status":"pending"}))
+            }
+            Ok(warsha_providers::device::DevicePoll::SlowDown) => {
+                login.interval = login.interval.saturating_add(5);
+                login.next_poll = now + std::time::Duration::from_secs(login.interval);
+                Ok(serde_json::json!({"status":"pending","interval":login.interval}))
+            }
+            Ok(warsha_providers::device::DevicePoll::Authorized { access_token }) => {
+                *guard = None;
+                drop(guard);
+                let status = self
+                    .connect_integration_impl(
+                        ext,
+                        "github".to_owned(),
+                        IntegrationConfig {
+                            token: Some(access_token),
+                            ..Default::default()
+                        },
+                    )
+                    .await?;
+                Ok(serde_json::json!({"status":"connected","integration":status}))
+            }
+            Err(_) => {
+                *guard = None;
+                // Transport diagnostics can include request bodies; never expose device codes.
+                Err(rpc_error("GitHub authorization failed; start login again"))
+            }
+        }
     }
 
     pub(crate) async fn disconnect_integration_impl(

@@ -1,4 +1,11 @@
 export default {
+  'inbox.panel_resize': 'Resize decision panel',
+  'inbox.panel_expand': 'Expand full width',
+  'inbox.panel_restore': 'Restore panel width',
+  'inbox.dismiss': 'Dismiss decision',
+  'inbox.dismiss_consequence': 'Dismiss hides this decision; the run stays paused. Cancel run explicitly stops the run.',
+  'inbox.cancel_run': 'Cancel run',
+  'inbox.cancel_confirm': 'Cancel this run? Its artifacts are retained, but execution stops.',
   'inbox.title': 'Decisions',
   'inbox.subtitle': 'Everything the team needs you to decide before it can continue.',
   'inbox.empty': 'Nothing is waiting for you right now',

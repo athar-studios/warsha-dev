@@ -21,6 +21,8 @@ import { useClient } from '../../../app/ClientContext';
 import { useDataReady } from '../../../app/DataReadyContext';
 import { useSkills } from '../../../data';
 
+import { ExtensionCatalog } from './ExtensionCatalog';
+
 export function SkillsSection(): React.ReactElement {
   const t = useT();
   const client = useClient();
@@ -93,6 +95,7 @@ export function SkillsSection(): React.ReactElement {
         description={t('settings.section.skills.desc')}
         scope={<span className="v3-settings-scope">{t('settings.scope.daemon')}</span>}
       >
+        <ExtensionCatalog kind="skill" installedIds={(skills ?? []).map((skill) => skill.id)} onInstalled={reload} />
         {status === 'error' && (
           <div style={{ padding: 'var(--w-space-4)' }}>
             <Banner variant="danger">

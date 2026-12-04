@@ -953,6 +953,31 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
         tier: Standard,
     },
     M {
+        method: "extensions.catalog",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "extensions.install_catalog",
+        policy: Owner,
+        tier: Spend,
+    },
+    M {
+        method: "coding_backends.install",
+        policy: Owner,
+        tier: Spend,
+    },
+    M {
+        method: "coding_backends.latest_version",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "coding_backends.install_status",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
         method: "coding_backends.list",
         policy: Session,
         tier: Standard,
@@ -1036,6 +1061,16 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
         method: "integrations.connect",
         policy: Owner,
         tier: Standard,
+    },
+    M {
+        method: "integrations.github_login",
+        policy: Owner,
+        tier: Spend,
+    },
+    M {
+        method: "integrations.github_poll",
+        policy: Owner,
+        tier: Spend,
     },
     M {
         method: "integrations.disconnect",

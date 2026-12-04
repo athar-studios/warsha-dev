@@ -34,6 +34,9 @@ import { useAction } from '../../../actions';
 import { useClient } from '../../../app/ClientContext';
 import { useDataReady } from '../../../app/DataReadyContext';
 
+import { CatalogModelPicker } from './CatalogModelPicker';
+import { CATALOG_TTL_MS, readModelCatalog, saveModelCatalog } from './modelCatalog';
+
 const PROVIDER_KINDS = ['openai', 'anthropic', 'deepseek', 'ollama', 'custom'] as const;
 
 interface ModelOption {
@@ -162,15 +165,35 @@ export function ModelsSection(): React.ReactElement {
       setCustomModels(modList);
       setRoleRoutings(rotList);
 
-      const statuses: Record<string, AuthStatus> = {};
+      // Render cached catalogs immediately, refresh stale providers independently.
       for (const p of provList) {
-        try {
-          statuses[p.name] = await client.providerAuthStatus(p.name);
-        } catch {
-          statuses[p.name] = { kind: 'unauthenticated' };
-        }
+        const cached = readModelCatalog(p);
+        if (cached) setFetchedModels((prev) => ({ ...prev, [p.name]: cached.models }));
       }
-      setAuthStatuses(statuses);
+      void Promise.all(
+        provList.map(async (p) => {
+          try {
+            const status = await client.providerAuthStatus(p.name);
+            setAuthStatuses((prev) => ({ ...prev, [p.name]: status }));
+          } catch {
+            setAuthStatuses((prev) => ({ ...prev, [p.name]: { kind: 'unauthenticated' } }));
+          }
+        })
+      );
+      void Promise.all(
+        provList.map(async (p) => {
+          const cached = readModelCatalog(p);
+          if (cached && Date.now() - cached.fetchedAt < CATALOG_TTL_MS) return;
+          try {
+            const diff = await client.checkProviderModels(p.name);
+            saveModelCatalog(p, diff.updated_catalog);
+            setFetchedModels((prev) => ({ ...prev, [p.name]: diff.updated_catalog }));
+            setCatalogDiffs((prev) => ({ ...prev, [p.name]: diff }));
+          } catch (err) {
+            setFetchErrors((prev) => ({ ...prev, [p.name]: sanitizeSecretError(err) }));
+          }
+        })
+      );
 
       if (provList.length > 0) {
         setModelProvider((prev) => prev || provList[0].name);
@@ -198,6 +221,34 @@ export function ModelsSection(): React.ReactElement {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    const refresh = (): void => {
+      for (const provider of providers) {
+        const cached = readModelCatalog(provider);
+        if (cached && Date.now() - cached.fetchedAt < CATALOG_TTL_MS) continue;
+        void client
+          .checkProviderModels(provider.name)
+          .then((diff) => {
+            if (!active) return;
+            saveModelCatalog(provider, diff.updated_catalog);
+            setFetchedModels((prev) => ({ ...prev, [provider.name]: diff.updated_catalog }));
+            setCatalogDiffs((prev) => ({ ...prev, [provider.name]: diff }));
+          })
+          .catch((error: unknown) => {
+            if (active)
+              setFetchErrors((prev) => ({ ...prev, [provider.name]: sanitizeSecretError(error) }));
+          });
+      }
+    };
+    const timer = setInterval(refresh, 60_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [client, providers]);
 
   const closeAddDialog = (): void => {
     setAddOpen(false);
@@ -333,6 +384,8 @@ export function ModelsSection(): React.ReactElement {
       });
       try {
         const diff = await client.checkProviderModels(providerName);
+        const provider = providers.find((p) => p.name === providerName);
+        if (provider) saveModelCatalog(provider, diff.updated_catalog);
         setCatalogDiffs((prev) => ({ ...prev, [providerName]: diff }));
         setFetchedModels((prev) => ({ ...prev, [providerName]: diff.updated_catalog }));
         setStatusMessage(
@@ -724,6 +777,18 @@ export function ModelsSection(): React.ReactElement {
                         })}
                       </bdi>
                     </div>
+                  )}
+                  {catalog && (
+                    <CatalogModelPicker
+                      models={catalog}
+                      onAdd={async (models) => {
+                        if (!client) return;
+                        for (const model of models)
+                          await client.addCustomModel(p.name, model.id, model.name);
+                        setCustomModels(await client.listCustomModels());
+                        setStatusMessage(t('settings.common.action_done'));
+                      }}
+                    />
                   )}
                   {catalogDiffs[p.name] && (
                     <div

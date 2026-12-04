@@ -19,8 +19,6 @@ import {
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { useAction } from '../../actions';
-import { canEndRuns } from '../../actions/capabilities';
-import { useCapabilities } from '../../app/CapabilitiesContext';
 import { useClient } from '../../app/ClientContext';
 import { useDataReady } from '../../app/DataReadyContext';
 import { notify } from '../../app/toast';
@@ -62,7 +60,7 @@ export {
 export default function InboxPage(): React.ReactElement {
   const t = useT();
   const client = useClient();
-  const capabilities = useCapabilities();
+
   const { setReady } = useDataReady();
   const navigate = useNavigate();
 
@@ -89,8 +87,7 @@ export default function InboxPage(): React.ReactElement {
     bindDecisionClient(client);
   }, [client]);
 
-  // Capability-gated run-ending state: the daemon's own `run_controls` answer.
-  const hasRunEndingCapability = canEndRuns(capabilities);
+  // Gate feedback is always available; RPC refusals surface through useAction.
   const [changesText, setChangesText] = useState('');
   const [rejectReason, setRejectReason] = useState('');
 
@@ -315,6 +312,7 @@ export default function InboxPage(): React.ReactElement {
       if (!target || !changesText.trim()) return;
 
       await client.requestChanges(target.runId, target.gateStage, changesText.trim());
+      await client.resumeRun(target.runId);
       markDecisionDecided(target.id);
       setChangesText('');
       setSelectedDecision(null);
@@ -332,8 +330,9 @@ export default function InboxPage(): React.ReactElement {
       await client.rejectGate(
         target.runId,
         target.gateStage,
-        rejectReason.trim() || 'Rejected by owner'
+        rejectReason.trim() || t('inbox.gate_reject_confirm')
       );
+      await client.resumeRun(target.runId);
       markDecisionDecided(target.id);
       setRejectReason('');
       setSelectedDecision(null);
@@ -702,6 +701,12 @@ export default function InboxPage(): React.ReactElement {
           }}
           title={t('inbox.decision_sheet_title')}
           closeLabel={t('common.close')}
+          resize={{
+            storageKey: 'warsha.decision-panel.width',
+            label: t('inbox.panel_resize'),
+            expandLabel: t('inbox.panel_expand'),
+            restoreLabel: t('inbox.panel_restore'),
+          }}
           data-testid="inbox-decision-sheet"
         >
           {selectedDecision ? (
@@ -732,8 +737,8 @@ export default function InboxPage(): React.ReactElement {
                 </Badge>
               </div>
 
-              {/* Run-ending controls (Amendment §5.5-a: hidden unless capability enabled) */}
-              {hasRunEndingCapability && (
+              {/* Owner feedback remains visible regardless of daemon capability hints. */}
+              {
                 <div className="v3-inbox-changes-box">
                   <TextArea
                     value={changesText}
@@ -776,8 +781,39 @@ export default function InboxPage(): React.ReactElement {
                     {t('inbox.gate_reject_confirm')}
                   </Button>
                 </div>
-              )}
+              }
 
+              <p>{t('inbox.dismiss_consequence')}</p>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  markDecisionDecided(selectedDecision.id);
+                  setSelectedDecision(null);
+                }}
+              >
+                {t('inbox.dismiss')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (!client || !window.confirm(t('inbox.cancel_confirm'))) return;
+                  void client
+                    .cancelRun(selectedDecision.runId, t('inbox.cancel_run'))
+                    .then(() => {
+                      markDecisionDecided(selectedDecision.id);
+                      setSelectedDecision(null);
+                      reload();
+                    })
+                    .catch((err: unknown) =>
+                      notify({
+                        type: 'error',
+                        message: err instanceof Error ? err.message : String(err),
+                      })
+                    );
+                }}
+              >
+                {t('inbox.cancel_run')}
+              </Button>
               {/* Primary action buttons */}
               <div className="v3-inbox-decision-actions">
                 <Button

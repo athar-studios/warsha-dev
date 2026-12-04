@@ -718,6 +718,19 @@ pub trait WarshaApi {
     #[method(name = "coding_backends.list", with_extensions)]
     async fn list_coding_backends(&self) -> RpcResult<Vec<CodingBackendSummary>>;
 
+    #[method(name = "coding_backends.install", with_extensions)]
+    async fn install_coding_backend(
+        &self,
+        name: String,
+        confirmed_command: Vec<String>,
+    ) -> RpcResult<String>;
+
+    #[method(name = "coding_backends.latest_version", with_extensions)]
+    async fn coding_backend_latest_version(&self, name: String) -> RpcResult<String>;
+
+    #[method(name = "coding_backends.install_status", with_extensions)]
+    async fn coding_backend_install_status(&self, id: String) -> RpcResult<serde_json::Value>;
+
     #[method(name = "coding_backends.test", with_extensions)]
     async fn test_coding_backend(&self, name: String) -> RpcResult<CodingBackendDiagnostics>;
 
@@ -731,6 +744,12 @@ pub trait WarshaApi {
         role_backends: Option<std::collections::HashMap<String, String>>,
         project_backends: Option<std::collections::HashMap<String, String>>,
     ) -> RpcResult<crate::runtime::BackendRoutingsConfig>;
+
+    #[method(name = "extensions.catalog", with_extensions)]
+    async fn extension_catalog(&self) -> RpcResult<serde_json::Value>;
+
+    #[method(name = "extensions.install_catalog", with_extensions)]
+    async fn install_catalog_extension(&self, kind: String, id: String) -> RpcResult<()>;
 
     // Wave 2 — skills.
     //
@@ -829,6 +848,13 @@ pub trait WarshaApi {
         id: String,
         config: IntegrationConfig,
     ) -> RpcResult<IntegrationStatus>;
+
+    /// Begin GitHub device authorization; tokens never enter the browser.
+    #[method(name = "integrations.github_login", with_extensions)]
+    async fn github_login(&self, client_id: Option<String>) -> RpcResult<serde_json::Value>;
+
+    #[method(name = "integrations.github_poll", with_extensions)]
+    async fn github_poll(&self) -> RpcResult<serde_json::Value>;
 
     #[method(name = "integrations.disconnect", with_extensions)]
     async fn disconnect_integration(&self, id: String) -> RpcResult<IntegrationStatus>;
@@ -1268,6 +1294,8 @@ pub struct AgentState {
 /// Summary of a registered or cataloged coding backend (R-NEXT GAP-H1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CodingBackendSummary {
+    #[serde(default)]
+    pub install_command: Option<Vec<String>>,
     pub name: String,
     pub display_name: String,
     pub command: String,

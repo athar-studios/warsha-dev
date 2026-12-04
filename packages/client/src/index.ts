@@ -1871,6 +1871,7 @@ export interface HarnessRules {
  * Summary of a registered or cataloged coding backend (R-NEXT GAP-H1).
  */
 export interface CodingBackendSummary {
+  install_command?: string[] | null;
   name: string;
   display_name: string;
   command: string;
@@ -2676,6 +2677,8 @@ export interface WarshaWave2Api {
   refreshCatalog(): Promise<CatalogDiff | null>;
   applyCatalogUpdate(): Promise<void>;
 
+  githubLogin(clientId?: string): Promise<{ user_code: string; verification_uri: string; expires_in: number; interval: number }>;
+  githubPoll(): Promise<{ status: string; interval?: number }>;
   listIntegrations(): Promise<IntegrationStatus[]>;
   connectIntegration(id: string, config: IntegrationConfig): Promise<IntegrationStatus>;
   disconnectIntegration(id: string): Promise<IntegrationStatus>;
@@ -2994,6 +2997,26 @@ export class WarshaClient
     return decodeProjectSummary(row);
   }
 
+  async extensionCatalog(): Promise<{ skills: SkillDefinition[]; plugins: PluginDefinition[] }> {
+    return this.rpc('extensions.catalog', {});
+  }
+
+  async installCatalogExtension(kind: 'skill' | 'plugin', id: string): Promise<void> {
+    return this.rpc('extensions.install_catalog', { kind, id });
+  }
+
+  async codingBackendLatestVersion(name: string): Promise<string> {
+    return this.rpc<string>('coding_backends.latest_version', { name });
+  }
+
+  async installCodingBackend(name: string, confirmedCommand: string[]): Promise<string> {
+    return this.rpc('coding_backends.install', { name, confirmed_command: confirmedCommand });
+  }
+
+  async codingBackendInstallStatus(id: string): Promise<{ status: unknown; stdout: string[]; stderr: string[] }> {
+    return this.rpc('coding_backends.install_status', { id });
+  }
+
   async listCodingBackends(): Promise<CodingBackendSummary[]> {
     return this.rpc<CodingBackendSummary[]>('coding_backends.list');
   }
@@ -3209,6 +3232,12 @@ export class WarshaClient
    */
   async advanceRun(runId: RunId): Promise<RunSummary> {
     const row = await this.rpc<unknown>('runs.advance', { run_id: runId });
+    return decodeRunSummary(row);
+  }
+
+  /** `runs.resume` — rework a paused gate with its recorded owner feedback. */
+  async resumeRun(runId: RunId): Promise<RunSummary> {
+    const row = await this.rpc<unknown>('runs.resume', { run_id: runId });
     return decodeRunSummary(row);
   }
 
@@ -3919,6 +3948,14 @@ export class WarshaClient
   // `providers.add`'s `key`, and no reply carries it back: the daemon keeps it in
   // the OS keychain, `IntegrationStatus` has no token field, and `redactToken`
   // already guards every message this client produces.
+  async githubLogin(clientId?: string): Promise<{ user_code: string; verification_uri: string; expires_in: number; interval: number }> {
+    return this.rpc('integrations.github_login', { client_id: clientId ?? null });
+  }
+
+  async githubPoll(): Promise<{ status: string; interval?: number }> {
+    return this.rpc('integrations.github_poll', {});
+  }
+
   async listIntegrations(): Promise<IntegrationStatus[]> {
     const rows = await this.rpc<unknown>('integrations.list');
     return wave2List(rows, 'integrations.list', decodeIntegrationStatus);
