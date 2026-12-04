@@ -188,7 +188,7 @@ export default function BenchPage(): React.ReactElement {
       reloadRun();
       reloadGates();
       reloadProjectRuns();
-    }, 2500);
+    }, 30_000);
     return () => clearInterval(interval);
   }, [effectiveRunId, run?.status, reloadRun, reloadGates, reloadProjectRuns]);
 

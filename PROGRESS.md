@@ -1,3 +1,14 @@
+## Round 15 — performance/resilience engineering verified (2026-12-04)
+- Isolated branch fix/round15-performance from 69352b7; all roles lead (self-review not independent), direct-only, no proof access/main/push/publish. Plan: /home/moe/tools/round15-plan.json.
+- Events: client.watchEvents (credentials stay inside client); run view and shell apply pushed events incrementally (shell refetches only the affected run + its gates); safety polls 1s/2.5s -> 30s; full history fetched only when the local log is empty. Browser check: a 3.5s window on /projects adds <=1 runs.list call.
+- Resilience: transient 5xx now waits the configured backoff (no zero-delay fast retry); failed runs can be resumed (Failed|Paused), re-dispatching the failed stage while earlier artifacts are kept. Provider probe bound 8s -> 20s and the Test button shows "Still checking" while pending (en/ar).
+- Scale: new VirtualList used for the fetched-model picker (3000 models -> <40 mounted, scroll reaches the tail); projects board windows 60 cards with Show more (150 projects -> 60/120/150). NOT virtualized: run and artifact lists (no unbounded list found there; left unchanged).
+- Size: removed the 6.4 MB include_str of data/catalog/api.json (no production caller); parse_catalog/get_catalog_digest now take bytes.
+- Gate C: Code stage records a code_diff artifact (git diff of run worktree vs project HEAD, .warsha/.agents excluded); GateArtifacts renders it in DiffView.
+- Presets: Google Gemini and Mistral (OpenAI-compatible endpoints, default models) in backend one-click, onboarding and Settings.
+- Gates: workspace 1561 passed/13 ignored/0 failed; frontend 970 desktop (+22/215/64/445/231 packages) passed; fmt/clippy/build, UI lint (existing warnings only)/types/build passed; Playwright 6 passed on isolated port 5194 (/home/moe/tools/round15-playwright.log). Fixes during gates: hardcoded 8rem length ratchet; 4 Project tests still advancing for the old 1s poll. Evidence /home/moe/tools/round15-*.log.
+- Limits: WS push is exercised with the harness event stub and unit tests, not a live daemon; the 5xx backoff and failed-resume are fake-provider tests; no real provider/model calls.
+
 ## Round 14 — owner UX engineering verified (2026-12-04)
 - Isolated branch fix/round14-owner-ux from c0e3fb9; all roles lead (self-review not independent), direct-only, no proof access/main/push/publish. Frozen scope and gates: /home/moe/tools/round14-plan.json. Round15 follows the local integration merge.
 - Model catalog: per-provider/endpoint persistent local cache (15-minute TTL), parallel incremental refresh/auth status, minute background stale-cache check, manual refresh, searchable multi-select/default non-chat filter/show-all. Browser verifies two fetched models added and cache survives reload. No selected custom-model overwrite.

@@ -1332,3 +1332,137 @@ async fn scripted_pomodoro_files_reach_checkout_and_rejections_are_durable() {
         }
     }
 }
+
+fn route_coder_to(router: &mut warsha_providers::ProviderRouter, id: &str) {
+    router.set_role_routing(RoleRouting {
+        role: Role::Coder,
+        targets: vec![RoutingTarget {
+            provider_id: id.into(),
+            model_id: "scripted-model".into(),
+            weight: 100,
+        }],
+        fallback_enabled: false,
+        budget_cents_per_run: None,
+    });
+}
+
+async fn run_with_checkout(
+    engine: &PipelineEngine<SettingsStore>,
+    store: &Arc<Store>,
+    dir: &tempfile::TempDir,
+    project: &Project,
+) -> (warsha_core::Run, crate::worktree::RunWorktree) {
+    let mut run = engine
+        .start_run(project.id, "a simple pomodoro timer web page")
+        .await
+        .expect("start");
+    let checkout = crate::worktree::create_run_worktree(
+        std::path::Path::new(project.repo_path.as_deref().expect("repo")),
+        &dir.path().join("worktrees"),
+        &run.id.0.to_string(),
+        "HEAD",
+    )
+    .await
+    .expect("worktree");
+    run.worktree_path = Some(checkout.path.to_string_lossy().into_owned());
+    store.update_run(&run).await.expect("persist worktree");
+    (run, checkout)
+}
+
+/// Round15 #12: the Code stage stores the run's real git diff as a `code_diff` artifact
+/// (what GateC renders), excluding Warsha-internal paths.
+#[tokio::test]
+async fn code_stage_records_the_run_diff_artifact_for_gate_c() {
+    let _env = crate::test_util::lock_clean_llm_env().await;
+    let html = "<!doctype html><html><body><output>25:00</output></body></html>";
+    let (engine, store, dir, project) = fixture(None).await;
+    let (provider, _) =
+        ScriptedProvider::new("diff-coder", &format!("```html index.html\n{html}\n```"));
+    {
+        let mut router = engine.providers.write().await;
+        router.register_provider(Box::new(provider));
+        route_coder_to(&mut router, "diff-coder");
+    }
+    let (run, _checkout) = run_with_checkout(&engine, &store, &dir, &project).await;
+    walk_to_stage(&engine, run.id, Stage::PlanTasks).await;
+    engine
+        .advance_stage(run.id)
+        .await
+        .expect("Code stage succeeds");
+
+    let stored = store.get_run(run.id).await.expect("run");
+    let diff = stored
+        .artifacts
+        .get("code_diff")
+        .expect("Code stage must record a code_diff artifact");
+    assert!(
+        diff.content.contains("+++ b/index.html"),
+        "{}",
+        diff.content
+    );
+    assert!(diff.content.contains("+<output>25:00</output>") || diff.content.contains("25:00"));
+    assert!(
+        !diff.content.contains(".warsha"),
+        "internal paths leaked into the diff"
+    );
+}
+
+/// Round15 #8: a failed stage can be resumed (no dead end); the stage that failed is
+/// re-dispatched, and artifacts produced before the failure are retained.
+#[tokio::test]
+async fn failed_run_resumes_the_failed_stage_and_keeps_earlier_artifacts() {
+    let _env = crate::test_util::lock_clean_llm_env().await;
+    let html = "<!doctype html><html><body><output>25:00</output></body></html>";
+    let (engine, store, dir, project) = fixture(None).await;
+    let (bad, bad_calls) = ScriptedProvider::new("bad-coder", "garbage with no files");
+    let (good, good_calls) =
+        ScriptedProvider::new("good-coder", &format!("```html index.html\n{html}\n```"));
+    {
+        let mut router = engine.providers.write().await;
+        router.register_provider(Box::new(bad));
+        router.register_provider(Box::new(good));
+        route_coder_to(&mut router, "bad-coder");
+    }
+    let (run, checkout) = run_with_checkout(&engine, &store, &dir, &project).await;
+    walk_to_stage(&engine, run.id, Stage::PlanTasks).await;
+    engine
+        .advance_stage(run.id)
+        .await
+        .expect_err("garbage Code output fails the stage");
+    let failed = store.get_run(run.id).await.expect("run");
+    assert_eq!(failed.status, RunStatus::Failed);
+    let kept: Vec<String> = failed.artifacts.keys().cloned().collect();
+    assert!(
+        !kept.is_empty(),
+        "earlier artifacts must exist before resume"
+    );
+    assert_eq!(bad_calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+    // The owner fixes the route, then resumes instead of abandoning the run.
+    {
+        let mut router = engine.providers.write().await;
+        route_coder_to(&mut router, "good-coder");
+    }
+    let resumed = engine
+        .resume_run(run.id)
+        .await
+        .expect("a failed run must be resumable");
+    assert_ne!(
+        resumed.status,
+        RunStatus::Failed,
+        "resume left the run failed"
+    );
+    assert_eq!(
+        good_calls.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "the failed Code stage was not re-dispatched"
+    );
+    assert!(checkout.path.join("index.html").is_file());
+    let after = store.get_run(run.id).await.expect("run");
+    for name in kept {
+        assert!(
+            after.artifacts.contains_key(&name),
+            "artifact {name} was lost"
+        );
+    }
+}

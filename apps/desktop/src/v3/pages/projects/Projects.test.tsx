@@ -301,6 +301,27 @@ describe('ProjectsPage', () => {
     expect(screen.getByTestId('route-inspector').textContent).toBe('/');
   });
 
+  it('mounts a bounded window of a long project list and grows it on demand', async () => {
+    const many = Array.from({ length: 150 }, (_, i) => ({
+      id: `bulk-${i}`,
+      name: `Bulk ${i}`,
+      createdAt: '2026-10-01T08:00:00.000Z',
+      updatedAt: `2026-10-02T09:${String(i % 60).padStart(2, '0')}:00.000Z`,
+    }));
+    const client = makeMockClient({
+      listProjects: vi.fn().mockResolvedValue(many),
+    } as unknown as Partial<WarshaClient>);
+    await renderProjects({ client, locale: 'en', mode: 'simple' });
+    await waitFor(() => expect(screen.getByTestId('projects-grid')).toBeDefined());
+    const grid = screen.getByTestId('projects-grid');
+    expect(grid.querySelectorAll('[data-action="projects.open"]').length).toBe(60);
+    fireEvent.click(screen.getByTestId('projects-show-more'));
+    expect(grid.querySelectorAll('[data-action="projects.open"]').length).toBe(120);
+    fireEvent.click(screen.getByTestId('projects-show-more'));
+    expect(grid.querySelectorAll('[data-action="projects.open"]').length).toBe(150);
+    expect(screen.queryByTestId('projects-show-more')).toBeNull();
+  });
+
   it('filters projects on projects.search submit and shows empty search message if unmatched', async () => {
     await renderProjects({ locale: 'en', mode: 'simple' });
 

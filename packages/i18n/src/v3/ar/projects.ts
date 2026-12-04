@@ -13,6 +13,7 @@ export default {
   'projects.open': 'افتح المشروع',
   'projects.empty': 'لا توجد مشاريع حتى الآن',
   'projects.empty_desc': 'ابدأ أول مشروع، وسيتولّى الفريق تخطيطه وبناءه معك.',
+  'projects.show_more': 'عرض المزيد ({shown} من {total})',
   'projects.empty_search': 'لا مشاريع تطابق بحثك',
   'projects.error_title': 'تعذّر تحميل المشاريع',
   'projects.retry': 'إعادة المحاولة',

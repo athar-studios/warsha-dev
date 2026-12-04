@@ -1,3 +1,10 @@
+## D-RN-R15-1 — push-first updates, bounded backoff, resumable failures (2026-12-04)
+- Direct-only owner mandate merges roles into lead; self-review is not independent. Local integration only.
+- Pushed events are primary; polling is a >=30s safety net because the event socket can drop. Chose per-run getRun+gates refresh over rescanning all projects to keep cost proportional to what changed.
+- Failed runs resume at the failed stage (not restart) so earlier artifacts and spend are kept; budget guard and CAS unchanged. 5xx retries use the configured backoff instead of an immediate retry, which hammered a struggling gateway.
+- Dropped the embedded pricing JSON because nothing in production read it; parsing remains available for callers that supply bytes.
+- code_diff is computed against the project repo HEAD at Code time, excluding internal paths, so Gate C shows what the run changed. Virtualization applied only where lists are unbounded (models, projects); bounded lists untouched.
+
 ## D-RN-R14-1 — explicit owner UX with bounded, reviewed side effects (2026-12-04)
 - Direct-only owner mandate merges implementation/review/verification roles into lead; self-review is not independent. Local integration only; no main/push/publish or proof-project access.
 - Persist discovered model metadata locally per provider/endpoint (15-minute TTL); render immediately and refresh independently, never overwrite selected custom models. Manual and minute background refresh remain available. Global Home does not surface other projects' gates; Inbox badge remains cross-project.

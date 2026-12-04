@@ -20,6 +20,8 @@ export default {
   'onboarding.provider_glm': 'GLM',
   'onboarding.provider_qwen': 'Qwen',
   'onboarding.provider_ollama': 'Ollama',
+  'onboarding.provider_google': 'Google Gemini',
+  'onboarding.provider_mistral': 'Mistral',
   'onboarding.provider_custom': 'Custom endpoint',
   'onboarding.api_key': 'API key',
   'onboarding.api_key_placeholder': 'Enter your API key',

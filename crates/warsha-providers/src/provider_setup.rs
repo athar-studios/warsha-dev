@@ -30,9 +30,9 @@ use crate::{HealthCheck, ModelInfo, ProviderError};
 
 /// How long [`probe_endpoint`] waits for an answer.
 ///
-/// Short on purpose: the owner is looking at a wizard with a spinner, and a
-/// probe that hangs is worse than one that says the endpoint did not answer.
-pub const PROBE_TIMEOUT: Duration = Duration::from_secs(8);
+/// Allow slow local/gateway startup without prematurely declaring a healthy endpoint dead.
+/// The UI remains pending while this bounded probe is in flight.
+pub const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The three checks a setup attempt reports on, with a reason for each failure.
 ///
@@ -201,6 +201,10 @@ pub enum OneClickProvider {
     Glm,
     /// Alibaba Qwen (DashScope compatible mode).
     Qwen,
+    /// Google Gemini's OpenAI-compatible API.
+    Google,
+    /// Mistral's OpenAI-compatible API.
+    Mistral,
     /// Any other OpenAI-compatible endpoint; the owner supplies the URL.
     Custom,
 }
@@ -214,6 +218,8 @@ impl OneClickProvider {
             OneClickProvider::Kimi,
             OneClickProvider::Glm,
             OneClickProvider::Qwen,
+            OneClickProvider::Google,
+            OneClickProvider::Mistral,
             OneClickProvider::Custom,
         ]
     }
@@ -226,6 +232,8 @@ impl OneClickProvider {
             OneClickProvider::Kimi => "kimi",
             OneClickProvider::Glm => "glm",
             OneClickProvider::Qwen => "qwen",
+            OneClickProvider::Google => "google",
+            OneClickProvider::Mistral => "mistral",
             OneClickProvider::Custom => "custom",
         }
     }
@@ -239,6 +247,10 @@ impl OneClickProvider {
             OneClickProvider::Kimi => Some("https://api.moonshot.cn/v1"),
             OneClickProvider::Glm => Some("https://open.bigmodel.cn/api/paas/v4"),
             OneClickProvider::Qwen => Some("https://dashscope.aliyuncs.com/compatible-mode/v1"),
+            OneClickProvider::Google => {
+                Some("https://generativelanguage.googleapis.com/v1beta/openai")
+            }
+            OneClickProvider::Mistral => Some("https://api.mistral.ai/v1"),
             OneClickProvider::Custom => None,
         }
     }
@@ -278,6 +290,8 @@ impl OneClickProvider {
             OneClickProvider::Kimi => Some("moonshot-v1-8k"),
             OneClickProvider::Glm => Some("glm-4"),
             OneClickProvider::Qwen => Some("qwen-plus"),
+            OneClickProvider::Google => Some("gemini-2.5-flash"),
+            OneClickProvider::Mistral => Some("mistral-small-latest"),
             OneClickProvider::Custom => None,
         }
     }
@@ -589,7 +603,27 @@ mod tests {
 
     #[test]
     fn one_click_providers_carry_default_urls() {
-        assert_eq!(OneClickProvider::all().len(), 6);
+        assert_eq!(OneClickProvider::all().len(), 8);
+        assert_eq!(
+            OneClickProvider::Google.default_base_url(),
+            Some("https://generativelanguage.googleapis.com/v1beta/openai")
+        );
+        assert_eq!(
+            OneClickProvider::Mistral.default_base_url(),
+            Some("https://api.mistral.ai/v1")
+        );
+        assert_eq!(
+            OneClickProvider::from_tag("google"),
+            Some(OneClickProvider::Google)
+        );
+        assert_eq!(
+            OneClickProvider::from_tag("Mistral"),
+            Some(OneClickProvider::Mistral)
+        );
+        assert!(OneClickProvider::Google.default_model().is_some());
+        assert!(OneClickProvider::Mistral.default_model().is_some());
+        // A slow provider needs more than the former 8s before it is declared unreachable.
+        assert!(PROBE_TIMEOUT >= Duration::from_secs(15));
 
         assert_eq!(
             OneClickProvider::OpenRouter.default_base_url(),

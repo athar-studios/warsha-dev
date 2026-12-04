@@ -76,6 +76,18 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     labelKey: 'onboarding.provider_ollama',
   },
   {
+    kind: 'google',
+    name: 'google',
+    apiBase: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    labelKey: 'onboarding.provider_google',
+  },
+  {
+    kind: 'mistral',
+    name: 'mistral',
+    apiBase: 'https://api.mistral.ai/v1',
+    labelKey: 'onboarding.provider_mistral',
+  },
+  {
     kind: 'custom',
     name: 'custom',
     apiBase: null,
