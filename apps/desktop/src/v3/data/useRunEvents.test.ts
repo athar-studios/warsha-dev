@@ -40,7 +40,7 @@ describe('useRunEvents', () => {
     const { result, unmount } = renderHook(() => useRunEvents('run-1', {}, client));
     await act(async () => {});
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(30_000);
     });
     expect(subscribeRun).toHaveBeenLastCalledWith('run-1', 9);
     expect(result.current.data).toEqual([event]);
@@ -269,7 +269,7 @@ describe('useRunEvents', () => {
       const { unmount } = renderHook(() => useRunEvents('run-1', {}, client));
       await act(async () => {});
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(30_000);
       });
       expect(subscribeRun).toHaveBeenNthCalledWith(2, 'run-1', 4);
       unmount();
@@ -301,5 +301,51 @@ describe('useRunEvents', () => {
 
     unmount();
     expect(unsubscribeRun).toHaveBeenCalledWith('run-1');
+  });
+  it('applies a pushed event incrementally without polling and closes the stream on unmount', async () => {
+    vi.useFakeTimers();
+    try {
+      const pushed: WarshaEvent = {
+        id: 'pushed',
+        runId: 'run-1' as RunId,
+        stage: 'prd_spec',
+        role: null,
+        kind: 'StageStarted',
+        payload: {},
+        costCents: null,
+        createdAt: '2026-11-26T00:00:00Z',
+        deviceId: null,
+        seq: 12,
+      } as WarshaEvent;
+      let emit: ((event: WarshaEvent) => void) | undefined;
+      const close = vi.fn();
+      const subscribeRun = vi
+        .fn()
+        .mockResolvedValue({ seq: 3, events: [], gap_detected: false, resync_required: false });
+      const getRunEvents = vi.fn().mockResolvedValue([]);
+      const watchEvents = vi.fn((options: { onEvent: (event: WarshaEvent) => void }) => {
+        emit = options.onEvent;
+        return { close };
+      });
+      const client = { subscribeRun, getRunEvents, watchEvents } as unknown as WarshaClient;
+      const { result, unmount } = renderHook(() => useRunEvents('run-1', {}, client));
+      await act(async () => {});
+      const snapshotsBefore = subscribeRun.mock.calls.length;
+      expect(watchEvents).toHaveBeenCalledTimes(1);
+      act(() => emit?.(pushed));
+      expect(result.current.data?.map((event) => event.id)).toContain('pushed');
+      // The push alone updated the view: no extra snapshot/history request was made.
+      expect(subscribeRun.mock.calls.length).toBe(snapshotsBefore);
+      expect(getRunEvents).toHaveBeenCalledTimes(1);
+      // The safety poll is no longer a 1s full scan.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(29_000);
+      });
+      expect(subscribeRun.mock.calls.length).toBe(snapshotsBefore);
+      unmount();
+      expect(close).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

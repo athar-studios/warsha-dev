@@ -1284,16 +1284,9 @@ impl ProviderRouter {
                             && total_attempts < retry.max_total_attempts
                             && !self.budget_exhausted(project_id)
                         {
-                            let delay = if server_downtime {
-                                tracing::warn!(
-                                    provider = %target.provider_id,
-                                    attempt = target_retries + 1,
-                                    "server downtime (503/5xx) on provider, attempting fast retry"
-                                );
-                                0
-                            } else {
-                                backoff_delay_ms(&retry, target_retries, entropy_seed())
-                            };
+                            // Even the single bounded 5xx retry waits: immediately
+                            // repeating a gateway failure amplifies a transient outage.
+                            let delay = backoff_delay_ms(&retry, target_retries, entropy_seed());
                             target_retries = target_retries.saturating_add(1);
                             if delay > 0 {
                                 tokio::time::sleep(Duration::from_millis(delay)).await;
@@ -2115,6 +2108,98 @@ mod tests {
         let printed = format!("{handle:?}");
         assert!(printed.contains("ProviderRouter"));
         assert!(!printed.contains("sk-"), "a router Debug printed a key");
+    }
+
+    /// Round15 #8: a transient 5xx is retried, but only after the configured backoff —
+    /// never as an immediate zero-delay repeat — and the walk then succeeds.
+    #[tokio::test]
+    async fn transient_5xx_retries_after_backoff_then_succeeds() {
+        struct FlakyGateway {
+            calls: Arc<AtomicU32>,
+        }
+
+        #[async_trait]
+        impl ChatProvider for FlakyGateway {
+            fn id(&self) -> &str {
+                "flaky"
+            }
+            fn kind(&self) -> ProviderKind {
+                ProviderKind::CustomOpenAICompatible
+            }
+            async fn list_models(&self) -> Result<Vec<ModelInfo>> {
+                Ok(Vec::new())
+            }
+            async fn health(&self) -> Result<HealthCheck> {
+                Ok(HealthCheck {
+                    healthy: true,
+                    latency_ms: None,
+                    error: None,
+                })
+            }
+            async fn chat(&self, _request: ChatRequest) -> Result<ChatResponse> {
+                if self.calls.fetch_add(1, Ordering::AcqRel) == 0 {
+                    return Err(ProviderError::Http(503, "Service Unavailable".to_string()));
+                }
+                Ok(ChatResponse {
+                    id: "recovered".to_string(),
+                    model: "mock-model".to_string(),
+                    choices: vec![ChatChoice {
+                        index: 0,
+                        message: ChatMessage {
+                            role: MessageRole::Assistant,
+                            content: "recovered".to_string(),
+                        },
+                        finish_reason: Some("stop".to_string()),
+                    }],
+                    usage: TokenUsage {
+                        input: 1,
+                        output: 1,
+                        total: 2,
+                        cost_cents: None,
+                    },
+                })
+            }
+            async fn chat_stream(
+                &self,
+                _request: ChatRequest,
+            ) -> Result<Box<dyn futures::Stream<Item = Result<ChatStreamChunk>> + Send + Unpin>>
+            {
+                Err(ProviderError::Other("not streamed".to_string()))
+            }
+            fn cost_of(&self, _model: &str, _usage: &TokenUsage) -> Result<u64> {
+                Ok(0)
+            }
+            async fn get_quota(&self) -> Result<ProviderQuota> {
+                Ok(ProviderQuota::Unknown)
+            }
+        }
+
+        let calls = Arc::new(AtomicU32::new(0));
+        let mut router = ProviderRouter::new();
+        router.set_retry_policy(RetryPolicy {
+            max_retries_per_target: 2,
+            max_total_attempts: 3,
+            base_backoff_ms: 300,
+            max_backoff_ms: 300,
+            jitter: false,
+        });
+        router.register_provider(Box::new(FlakyGateway {
+            calls: Arc::clone(&calls),
+        }));
+        router.set_role_routing(coder_routing(vec![target("flaky")], false));
+
+        let started = Instant::now();
+        let outcome = router
+            .chat_with_fallback(Role::Coder, "project-1", request())
+            .await
+            .expect("the single transient 503 is retried and the walk succeeds");
+        assert_eq!(outcome.choices[0].message.content, "recovered");
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "exactly one retry");
+        assert!(
+            started.elapsed() >= Duration::from_millis(300),
+            "the 5xx retry fired immediately instead of waiting the backoff: {:?}",
+            started.elapsed()
+        );
     }
 
     #[test]

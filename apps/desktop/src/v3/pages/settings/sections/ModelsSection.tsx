@@ -37,7 +37,11 @@ import { useDataReady } from '../../../app/DataReadyContext';
 import { CatalogModelPicker } from './CatalogModelPicker';
 import { CATALOG_TTL_MS, readModelCatalog, saveModelCatalog } from './modelCatalog';
 
-const PROVIDER_KINDS = ['openai', 'anthropic', 'deepseek', 'ollama', 'custom'] as const;
+const PROVIDER_KINDS = ['openai', 'anthropic', 'deepseek', 'google', 'mistral', 'ollama', 'custom'] as const;
+const PRESET_ENDPOINTS: Record<string, string> = {
+  google: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  mistral: 'https://api.mistral.ai/v1',
+};
 
 interface ModelOption {
   value: string; // `${provider}::${modelId}`
@@ -735,7 +739,7 @@ export function ModelsSection(): React.ReactElement {
                         void testProviderAction.run(p.name);
                       }}
                     >
-                      {t('settings.providers.test')}
+                      {t(testProviderAction.pending ? 'settings.providers.still_checking' : 'settings.providers.test')}
                     </Button>
                     <Button
                       size="sm"
@@ -1103,7 +1107,10 @@ export function ModelsSection(): React.ReactElement {
           <Select
             label={t('settings.providers.form.kind')}
             value={formKind}
-            onChange={(e) => setFormKind(e.target.value)}
+            onChange={(e) => {
+              setFormKind(e.target.value);
+              setFormApiBase(PRESET_ENDPOINTS[e.target.value] ?? '');
+            }}
             options={PROVIDER_KINDS.map((k) => ({
               value: k,
               label: t(`settings.providers.kind.${k}`),

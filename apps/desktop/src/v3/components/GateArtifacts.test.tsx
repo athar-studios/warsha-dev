@@ -14,6 +14,12 @@ vi.mock('../data', () => ({
         version: 1,
         content: Array.from({ length: 20 }, (_, i) => `Specification line ${i}`).join('\n'),
       },
+      {
+        name: 'code_diff',
+        stage: 'code',
+        version: 1,
+        content: '--- a/index.html\n+++ b/index.html\n@@ -0,0 +1,1 @@\n+<output>25:00</output>',
+      },
     ],
   }),
 }));
@@ -29,4 +35,14 @@ it('shows Gate B specification inline with bounded collapsed expansion and autom
   fireEvent.click(screen.getByText('Expand full artifact'));
   expect(details.open).toBe(true);
   expect(container.querySelector('pre[dir="auto"]')).toBeTruthy();
+});
+
+it('shows the run diff artifact through DiffView on Gate C', () => {
+  render(
+    <I18nProvider initialLocale="en">
+      <GateArtifacts runId={'run' as RunId} stage="gate_c" />
+    </I18nProvider>
+  );
+  expect(screen.getByTestId('gate-code-diff')).toBeTruthy();
+  expect(screen.getByText('<output>25:00</output>')).toBeTruthy();
 });

@@ -2729,6 +2729,11 @@ export class WarshaClient
     this.token = token;
   }
 
+  /** Open the authenticated event stream without exposing connection credentials to UI code. */
+  watchEvents(options: Omit<SubscribeEventsOptions, 'url' | 'token'>): EventSubscription {
+    return subscribeEvents({ ...options, url: this.baseUrl, token: this.token });
+  }
+
   private async rpc<T>(method: string, params?: unknown): Promise<T> {
     const endpoint = `${this.baseUrl}/rpc`;
     const response = await this.postRpc(endpoint, method, params);

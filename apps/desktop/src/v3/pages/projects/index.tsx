@@ -143,6 +143,9 @@ export function filterProjects(
   });
 }
 
+/** Projects mounted at once; a larger list grows on demand instead of mounting every card. */
+const PROJECT_WINDOW = 60;
+
 export default function ProjectsPage(): React.ReactElement {
   const t = useT();
   const { locale } = useLocale();
@@ -151,6 +154,7 @@ export default function ProjectsPage(): React.ReactElement {
   const { setReady } = useDataReady();
   const { mode } = useDensity();
 
+  const [visibleCount, setVisibleCount] = useState(PROJECT_WINDOW);
   const [searchDraft, setSearchDraft] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [sortIndex, setSortIndex] = useState(0);
@@ -548,7 +552,7 @@ export default function ProjectsPage(): React.ReactElement {
         {/* Simple mode: Card Grid */}
         {hasProjects && !isSearchEmpty && mode === 'simple' && (
           <div className="v3-projects-grid" data-testid="projects-grid">
-            {filteredAndSortedProjects.map((project) => {
+            {filteredAndSortedProjects.slice(0, visibleCount).map((project) => {
               const runs = runsByProject[project.id];
               const waiting = waitingGatesByProject[project.id] ?? 0;
               const { status, stageKey } = computeProjectStatus(runs, waiting);
@@ -607,7 +611,7 @@ export default function ProjectsPage(): React.ReactElement {
         {hasProjects && !isSearchEmpty && mode === 'developers' && (
           <DataTable
             columns={tableColumns}
-            data={filteredAndSortedProjects}
+            data={filteredAndSortedProjects.slice(0, visibleCount)}
             keyExtractor={(row) => row.id}
             ariaLabel={t('projects.table_label')}
             sortColumn={activeSortCol}
@@ -616,6 +620,20 @@ export default function ProjectsPage(): React.ReactElement {
             compact
             data-testid="projects-table"
           />
+        )}
+
+        {hasProjects && !isSearchEmpty && filteredAndSortedProjects.length > visibleCount && (
+          <Button
+            variant="ghost"
+            data-action="projects.show_more"
+            data-testid="projects-show-more"
+            onClick={() => setVisibleCount((count) => count + PROJECT_WINDOW)}
+          >
+            {t('projects.show_more', {
+              shown: String(Math.min(visibleCount, filteredAndSortedProjects.length)),
+              total: String(filteredAndSortedProjects.length),
+            })}
+          </Button>
         )}
       </div>
     </div>

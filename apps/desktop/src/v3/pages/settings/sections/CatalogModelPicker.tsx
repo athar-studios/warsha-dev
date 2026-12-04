@@ -3,6 +3,8 @@ import { useT } from '@warsha/i18n/v3';
 import { Button, TextField } from '@warsha/ui/v3';
 import React, { useMemo, useState } from 'react';
 
+import { VirtualList } from '../../../components/VirtualList';
+
 import { isChatModel } from './modelCatalog';
 
 export function CatalogModelPicker({
@@ -44,7 +46,7 @@ export function CatalogModelPicker({
         aria-label={t('settings.models.catalog_choose')}
         style={{ maxBlockSize: 280, overflow: 'auto' }}
       >
-        {visible.map((m) => (
+        <VirtualList items={visible} rowHeight={32} height={280} itemKey={(m) => m.id} renderRow={(m) => (
           <label key={m.id} style={{ display: 'block' }}>
             <input
               type="checkbox"
@@ -61,7 +63,7 @@ export function CatalogModelPicker({
             />
             <bdi>{m.id}</bdi>
           </label>
-        ))}
+        )} />
       </div>
       {error && <p role="alert">{error}</p>}
       <Button

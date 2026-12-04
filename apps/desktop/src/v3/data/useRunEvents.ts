@@ -58,11 +58,10 @@ export function useRunEvents(
       try {
         const [sync, persisted]: [RunStreamSync, WarshaEvent[]] = await Promise.all([
           client.subscribeRun(runId as RunId, cursorRef.current),
-          // The ring may be empty after restart; persisted history also closes
-          // the snapshot/subscription race on first mount.
-          Promise.resolve()
-            .then(() => client.getRunEvents(runId as RunId))
-            .catch(() => []),
+          // Full history is read on mount/resync only, not on every safety poll.
+          eventsRef.current.length === 0
+            ? Promise.resolve().then(() => client.getRunEvents(runId as RunId)).catch(() => [])
+            : Promise.resolve([]),
         ]);
 
         if (!active) return;
@@ -89,7 +88,7 @@ export function useRunEvents(
         // its cursor so asynchronous intake pauses and gate entry stay visible.
         timerId = setTimeout(() => {
           if (active) void pollOrSubscribe();
-        }, 1000);
+        }, 30_000);
       } catch (err) {
         if (!active) return;
         const errObj = err instanceof Error ? err : new Error(String(err));
@@ -107,9 +106,26 @@ export function useRunEvents(
       }
     };
 
+    const stream = typeof client.watchEvents === 'function' ? client.watchEvents({
+      runId: runId as RunId,
+      sinceSeq: cursorRef.current,
+      onEvent: (event) => {
+        if (!active) return;
+        const rows = new Map(eventsRef.current.map((row) => [row.id, row]));
+        rows.set(event.id, event);
+        eventsRef.current = [...rows.values()];
+        if (event.seq !== undefined) cursorRef.current = Math.max(cursorRef.current ?? 0, event.seq);
+        setData(eventsRef.current);
+        setStatus('ready');
+        setError(null);
+      },
+      onResyncRequired: () => { eventsRef.current = []; void pollOrSubscribe(); },
+      onGap: () => { eventsRef.current = []; void pollOrSubscribe(); },
+    }) : null;
     void pollOrSubscribe();
 
     return () => {
+      stream?.close();
       active = false;
       if (timerId !== null) {
         clearTimeout(timerId);

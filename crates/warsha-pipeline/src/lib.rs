@@ -1267,6 +1267,52 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             .await;
         }
 
+        let code_diff = if stage == Stage::Code {
+            if let Some(checkout) = run.worktree_path.as_deref() {
+                let project = self.store.get_project(run.project_id).await?;
+                if let Some(repo) = project.repo_path.as_deref() {
+                    let base = tokio::process::Command::new("git")
+                        .arg("-C")
+                        .arg(repo)
+                        .args(["rev-parse", "HEAD"])
+                        .output()
+                        .await
+                        .map_err(anyhow::Error::from)?;
+                    if base.status.success() {
+                        let base = String::from_utf8_lossy(&base.stdout).trim().to_string();
+                        let output = tokio::process::Command::new("git")
+                            .arg("-C")
+                            .arg(checkout)
+                            .args([
+                                "diff",
+                                "--no-ext-diff",
+                                &base,
+                                "HEAD",
+                                "--",
+                                ".",
+                                ":(exclude).warsha",
+                                ":(exclude).agents",
+                            ])
+                            .output()
+                            .await
+                            .map_err(anyhow::Error::from)?;
+                        output
+                            .status
+                            .success()
+                            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
         if stage == Stage::Release {
             let state_guard = ctrl.state_lock.lock().await;
             if *ctrl.cancel_tx.borrow() {
@@ -1338,6 +1384,24 @@ impl<S: SettingsProvider> PipelineEngine<S> {
                 ));
             }
 
+            if let Some(content) = code_diff {
+                let version = latest
+                    .artifacts
+                    .get("code_diff")
+                    .map_or(1, |a| a.version + 1);
+                latest.artifacts.insert(
+                    "code_diff".into(),
+                    Artifact {
+                        name: "code_diff".into(),
+                        content,
+                        stage,
+                        role: Some(role),
+                        created_at: Utc::now(),
+                        updated_at: Utc::now(),
+                        version,
+                    },
+                );
+            }
             let artifact_content = artifact_body;
 
             let artifact_name = stage_to_string(stage).to_lowercase();
@@ -2269,6 +2333,7 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         let ctrl = self.control_for(run_id).await;
         let _exec_guard = ctrl.exec_lock.lock().await;
 
+        let retry_failed_stage = self.store.get_run(run_id).await?.status == RunStatus::Failed;
         let (mut run, mut version, gate_feedback_opt) = {
             let _state_guard = ctrl.state_lock.lock().await;
             let (mut run, version) = self.store.get_run_versioned(run_id).await?;
@@ -2281,12 +2346,9 @@ impl<S: SettingsProvider> PipelineEngine<S> {
                     )));
                 }
                 RunStatus::Running => return Ok(run),
-                RunStatus::Failed => {
-                    return Err(PipelineError::Other(
-                        "Cannot resume a failed run".to_string(),
-                    ));
-                }
-                RunStatus::Paused => {}
+                // Failed runs retain their current stage and upstream artifacts. Explicit
+                // owner resume re-dispatches that stage rather than starting a new run.
+                RunStatus::Failed | RunStatus::Paused => {}
             }
 
             if let Some(budget) = run.budget_cents {
@@ -2449,7 +2511,9 @@ impl<S: SettingsProvider> PipelineEngine<S> {
                 specfile_skips_intake
             };
             if !specfile_skips_intake
-                && (needs_exec || (stage == Stage::Idea && !intake_already_done))
+                && (retry_failed_stage
+                    || needs_exec
+                    || (stage == Stage::Idea && !intake_already_done))
             {
                 // Re-dispatch. NoProviderRouted records provider_required and
                 // pauses again; do not fabricate a Done session. The pause is the

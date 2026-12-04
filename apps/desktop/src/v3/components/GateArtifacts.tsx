@@ -1,5 +1,6 @@
 import type { RunId } from '@warsha/client';
 import { useT } from '@warsha/i18n/v3';
+import { DiffView } from '@warsha/ui/v3';
 
 import { useArtifacts } from '../data';
 
@@ -9,7 +10,7 @@ export function GateArtifacts({ runId, stage }: { runId?: RunId; stage: string }
   const names: Record<string, string[]> = {
     gate_a: ['brief', 'idea'],
     gate_b: ['research', 'prd_spec'],
-    gate_c: ['design', 'plan_tasks', 'code', 'review_qa_security'],
+    gate_c: ['design', 'plan_tasks', 'code', 'code_diff', 'review_qa_security'],
     gate_d: ['release'],
   };
   const artifacts = (result.data ?? []).filter((artifact) =>
@@ -20,6 +21,9 @@ export function GateArtifacts({ runId, stage }: { runId?: RunId; stage: string }
   return (
     <section aria-label={t('gate.artifacts')} data-testid="gate-artifacts">
       {artifacts.map((artifact) => {
+        if (artifact.name.replace(/\.md$/, '') === 'code_diff') {
+          return <DiffView key={`${artifact.name}-${artifact.version}`} diff={artifact.content} data-testid="gate-code-diff" />;
+        }
         const text = artifact.content.slice(0, 50000);
         const lines = text.split('\n');
         const preview = (

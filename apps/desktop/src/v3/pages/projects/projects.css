@@ -128,6 +128,8 @@
   color: var(--w-text);
   cursor: pointer;
   box-sizing: border-box;
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--w-space-12);
   transition: box-shadow var(--w-dur-fast) var(--w-ease), border-color var(--w-dur-fast) var(--w-ease);
 }
 

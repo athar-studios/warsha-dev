@@ -13,6 +13,7 @@ export default {
   'projects.open': 'Open project',
   'projects.empty': 'No projects yet',
   'projects.empty_desc': 'Start your first project and the team will plan and build it with you.',
+  'projects.show_more': 'Show more ({shown} of {total})',
   'projects.empty_search': 'No projects matched your search',
   'projects.error_title': 'Failed to load projects',
   'projects.retry': 'Retry',

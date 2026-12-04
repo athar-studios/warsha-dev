@@ -2,11 +2,11 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-pub const CATALOG_JSON: &str = include_str!("../../../data/catalog/api.json");
-
-pub fn get_catalog_digest() -> String {
+/// Hash a catalog loaded by the caller; the unused pricing snapshot is not
+/// embedded into every daemon/desktop build.
+pub fn get_catalog_digest(catalog_json: &[u8]) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(CATALOG_JSON.as_bytes());
+    hasher.update(catalog_json);
     hex::encode(hasher.finalize())
 }
 
@@ -35,8 +35,8 @@ pub struct Vendor {
 
 pub type Catalog = HashMap<String, Vendor>;
 
-pub fn parse_catalog() -> anyhow::Result<Catalog> {
-    serde_json::from_str(CATALOG_JSON)
+pub fn parse_catalog(catalog_json: &[u8]) -> anyhow::Result<Catalog> {
+    serde_json::from_slice(catalog_json)
         .map_err(|e| anyhow::anyhow!("Failed to parse catalog: {}", e))
 }
 
@@ -194,7 +194,7 @@ mod tests {
     #[allow(clippy::unwrap_used, clippy::expect_used)]
     #[test]
     fn test_malformed_download() {
-        let current = parse_catalog().expect("catalog exists");
+        let current = parse_catalog(b"{}").expect("catalog exists");
         let bytes = b"{ malformed: json ]";
         let result = refresh_catalog(bytes, &current);
         assert!(result.is_err());
@@ -205,7 +205,7 @@ mod tests {
     #[allow(clippy::unwrap_used, clippy::expect_used)]
     #[test]
     fn test_custom_model_survives_refresh() {
-        let current = parse_catalog().expect("catalog exists");
+        let current = parse_catalog(b"{}").expect("catalog exists");
         let mut overrides = HashMap::new();
         let custom_model = Model {
             id: "custom-m1".to_string(),

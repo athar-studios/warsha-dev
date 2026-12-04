@@ -285,7 +285,7 @@ describe('live gate regressions', () => {
         expect(screen.queryByTestId('project-decision-card')).toBeNull();
         atGate = true;
         await act(async () => {
-          await vi.advanceTimersByTimeAsync(3000);
+          await vi.advanceTimersByTimeAsync(30_100);
         });
         expect(screen.queryByTestId('project-decision-card')).not.toBeNull();
         expect(screen.getByTestId('project-decision-card').textContent).toContain('Fake Intake Summary\n\nBrief\nGoal, audience and constraints recorded for gate A.');

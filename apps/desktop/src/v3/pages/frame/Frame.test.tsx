@@ -222,11 +222,51 @@ describe('frame live run status', () => {
       });
       listRuns.mockResolvedValue([makeRun('r1', 'p1', 'idea', status)]);
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1100);
+        await vi.advanceTimersByTimeAsync(30_100);
       });
       expect(container.querySelector('[data-action="frame.project.open"]')).toHaveTextContent(
         label
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('frame pushed run updates', () => {
+  it('updates only the affected run from a pushed event, with no polling wait', async () => {
+    vi.useFakeTimers();
+    try {
+      let emit: ((event: { runId?: string }) => void) | undefined;
+      const close = vi.fn();
+      const listRuns = vi.fn().mockResolvedValue([makeRun('r1', 'p1', 'idea', 'running')]);
+      const getRun = vi.fn().mockResolvedValue(makeRun('r1', 'p1', 'idea', 'paused'));
+      const { container, unmount } = await renderFrame({
+        locale: 'en',
+        initialPath: '/p/p1',
+        client: makeMockClient({
+          listProjects: vi.fn().mockResolvedValue([makeProject('p1', 'Test')]),
+          listRuns,
+          getRun,
+          watchEvents: vi.fn((options: { onEvent: (event: { runId?: string }) => void }) => {
+            emit = options.onEvent;
+            return { close };
+          }),
+        } as unknown as Partial<WarshaClient>),
+      });
+      const listCallsBefore = listRuns.mock.calls.length;
+      await act(async () => {
+        emit?.({ runId: 'r1' });
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      expect(getRun).toHaveBeenCalledWith('r1');
+      expect(container.querySelector('[data-action="frame.project.open"]')).toHaveTextContent(
+        'Paused'
+      );
+      // The full all-projects scan did not run again for the push.
+      expect(listRuns.mock.calls.length).toBe(listCallsBefore);
+      unmount();
+      expect(close).toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

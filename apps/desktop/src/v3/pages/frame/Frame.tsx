@@ -221,13 +221,35 @@ export function Frame({ children }: FrameProps): React.ReactElement {
         // runs.start returns before intake finishes; project actions also update the
         // daemon independently of this frame. Read authoritative rows, never infer
         // status from an error event (provider_required is a pause, not a failure).
-        timer = setTimeout(() => void loadData(), 1000);
+        timer = setTimeout(() => void loadData(), 30_000);
       }
     };
 
+    const stream = typeof client.watchEvents === 'function' ? client.watchEvents({
+      onEvent: (event) => {
+        if (!event.runId || !active) return;
+        void client.getRun(event.runId).then(async (run) => {
+          if (!active) return;
+          setRunsByProject((previous) => {
+            const rows = previous[run.projectId] ?? [];
+            return { ...previous, [run.projectId]: [...rows.filter((row) => row.id !== run.id), run] };
+          });
+          const gates = await client.getGates(run.id);
+          if (!active) return;
+          setWaitingInputs((previous) => ({ ...previous, gatesByRun: { ...previous.gatesByRun, [run.id]: gates } }));
+          setWaitingRunIds((previous) => {
+            const next = new Set(previous);
+            if (countPendingGatesAtCurrentStage(gates, run.stage) > 0) next.add(run.id);
+            else next.delete(run.id);
+            return next;
+          });
+        }).catch(() => { /* The bounded safety snapshot repairs unavailable rows. */ });
+      },
+    }) : null;
     void loadData();
 
     return () => {
+      stream?.close();
       active = false;
       clearTimeout(timer);
     };
