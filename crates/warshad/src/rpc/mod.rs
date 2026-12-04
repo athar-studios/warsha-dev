@@ -41,12 +41,25 @@ pub(crate) fn provider_refusal(message: impl Into<String>) -> ErrorObjectOwned {
 pub struct WarshaRpc {
     pub(crate) state: Arc<DaemonState>,
     pub(crate) start_time: std::time::Instant,
+    pub(crate) github_login: tokio::sync::Mutex<Option<GithubLogin>>,
+}
+
+pub(crate) struct GithubLogin {
+    pub client_id: String,
+    pub device_code: String,
+    pub expires: std::time::Instant,
+    pub next_poll: std::time::Instant,
+    pub interval: u64,
 }
 
 impl WarshaRpc {
     pub fn new(state: Arc<DaemonState>) -> Self {
         let start_time = state.start_time;
-        Self { state, start_time }
+        Self {
+            state,
+            start_time,
+            github_login: tokio::sync::Mutex::new(None),
+        }
     }
 
     /// Resolve the Secretary's daily spend cap in cents:

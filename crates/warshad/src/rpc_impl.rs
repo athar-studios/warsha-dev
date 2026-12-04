@@ -1073,6 +1073,32 @@ impl WarshaApiServer for WarshaRpc {
         self.list_coding_backends_impl(ext).await
     }
 
+    async fn install_coding_backend(
+        &self,
+        ext: &RpcExtensions,
+        name: String,
+        confirmed_command: Vec<String>,
+    ) -> RpcResult<String> {
+        self.install_coding_backend_impl(ext, name, confirmed_command)
+            .await
+    }
+
+    async fn coding_backend_latest_version(
+        &self,
+        ext: &RpcExtensions,
+        name: String,
+    ) -> RpcResult<String> {
+        self.coding_backend_latest_version_impl(ext, name).await
+    }
+
+    async fn coding_backend_install_status(
+        &self,
+        ext: &RpcExtensions,
+        id: String,
+    ) -> RpcResult<serde_json::Value> {
+        self.coding_backend_install_status_impl(ext, id).await
+    }
+
     async fn test_coding_backend(
         &self,
         ext: &RpcExtensions,
@@ -1104,6 +1130,19 @@ impl WarshaApiServer for WarshaRpc {
     /// Every row, enabled or not: a screen that could only see the enabled ones could
     /// not switch one back on. `skill_catalog()` remains the in-process registry the
     /// agent loop runs, built from exactly these rows with the disabled ones dropped.
+    async fn extension_catalog(&self, ext: &RpcExtensions) -> RpcResult<serde_json::Value> {
+        self.extension_catalog_impl(ext).await
+    }
+
+    async fn install_catalog_extension(
+        &self,
+        ext: &RpcExtensions,
+        kind: String,
+        id: String,
+    ) -> RpcResult<()> {
+        self.install_catalog_extension_impl(ext, kind, id).await
+    }
+
     async fn list_skills(&self, ext: &RpcExtensions) -> RpcResult<Vec<SkillDefinition>> {
         self.list_skills_impl(ext).await
     }
@@ -1231,6 +1270,18 @@ impl WarshaApiServer for WarshaRpc {
         config: IntegrationConfig,
     ) -> RpcResult<IntegrationStatus> {
         self.connect_integration_impl(ext, id, config).await
+    }
+
+    async fn github_login(
+        &self,
+        ext: &RpcExtensions,
+        client_id: Option<String>,
+    ) -> RpcResult<serde_json::Value> {
+        self.github_login_impl(ext, client_id).await
+    }
+
+    async fn github_poll(&self, ext: &RpcExtensions) -> RpcResult<serde_json::Value> {
+        self.github_poll_impl(ext).await
     }
 
     /// Disconnect one service: the credentials go, the shape stays.

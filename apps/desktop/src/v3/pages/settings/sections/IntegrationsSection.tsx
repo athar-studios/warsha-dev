@@ -1,4 +1,6 @@
 // apps/desktop/src/v3/pages/settings/sections/IntegrationsSection.tsx
+import { isTauri } from '@tauri-apps/api/core';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import type { IntegrationConfig, IntegrationStatus } from '@warsha/client';
 import { useT } from '@warsha/i18n/v3';
 import {
@@ -24,12 +26,25 @@ export function IntegrationsSection(): React.ReactElement {
   const client = useClient();
   const { setReady } = useDataReady();
 
+  const [githubClientId, setGithubClientId] = useState('');
+  const [githubLogin, setGithubLogin] = useState<{
+    user_code: string;
+    verification_uri: string;
+    expires_in: number;
+    interval: number;
+  } | null>(null);
+  const [githubError, setGithubError] = useState<string | null>(null);
+  const [githubBusy, setGithubBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<{ id: string; status: string; message: string } | null>(null);
+  const [testResult, setTestResult] = useState<{
+    id: string;
+    status: string;
+    message: string;
+  } | null>(null);
 
   // Connect / configure modal state
   const [connectOpen, setConnectOpen] = useState(false);
@@ -71,6 +86,52 @@ export function IntegrationsSection(): React.ReactElement {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!githubLogin || !client) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = Date.now() + githubLogin.expires_in * 1000;
+    let interval = githubLogin.interval;
+    const poll = async (): Promise<void> => {
+      if (Date.now() >= deadline) {
+        setGithubError(t('settings.integrations.github_expired'));
+        setGithubLogin(null);
+        return;
+      }
+      try {
+        const result = await client.githubPoll();
+        if (!active) return;
+        if (result.status === 'connected') {
+          setGithubLogin(null);
+          await loadData();
+          return;
+        }
+        interval = result.interval ?? interval;
+        timer = setTimeout(
+          () => {
+            void poll();
+          },
+          Math.max(1, interval) * 1000
+        );
+      } catch (error) {
+        if (active) {
+          setGithubError(error instanceof Error ? error.message : String(error));
+          setGithubLogin(null);
+        }
+      }
+    };
+    timer = setTimeout(
+      () => {
+        void poll();
+      },
+      Math.max(1, interval) * 1000
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [githubLogin, client, loadData, t]);
 
   const closeConnectModal = (): void => {
     setConnectOpen(false);
@@ -139,7 +200,14 @@ export function IntegrationsSection(): React.ReactElement {
         description={t('settings.section.integrations.desc')}
         scope={<span className="v3-settings-scope">{t('settings.scope.daemon')}</span>}
       >
-        <div style={{ padding: 'var(--w-space-4)', display: 'flex', flexDirection: 'column', gap: 'var(--w-space-3)' }}>
+        <div
+          style={{
+            padding: 'var(--w-space-4)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--w-space-3)',
+          }}
+        >
           <Skeleton variant="text" />
           <Skeleton variant="text" />
         </div>
@@ -165,10 +233,69 @@ export function IntegrationsSection(): React.ReactElement {
           </Button>
         }
       >
+        <div style={{ padding: 'var(--w-space-4)' }}>
+          <Button
+            disabled={githubBusy || githubLogin !== null}
+            onClick={() => {
+              if (!client) return;
+              setGithubBusy(true);
+              setGithubError(null);
+              void client
+                .githubLogin(githubClientId.trim() || undefined)
+                .then(setGithubLogin)
+                .catch((error: unknown) =>
+                  setGithubError(error instanceof Error ? error.message : String(error))
+                )
+                .finally(() => setGithubBusy(false));
+            }}
+          >
+            {t('settings.integrations.github_login')}
+          </Button>
+          <details>
+            <summary>{t('settings.integrations.github_advanced')}</summary>
+            <TextField
+              label={t('settings.integrations.github_client_id')}
+              value={githubClientId}
+              onChange={(event) => setGithubClientId(event.target.value)}
+            />
+          </details>
+          {githubLogin && (
+            <Banner variant="info">
+              <p>
+                {t('settings.integrations.github_code')}: <strong>{githubLogin.user_code}</strong>
+              </p>
+              <a
+                href={githubLogin.verification_uri}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(event) => {
+                  if (isTauri()) {
+                    event.preventDefault();
+                    void openUrl(githubLogin.verification_uri).catch(() =>
+                      setGithubError(t('settings.integrations.github_browser'))
+                    );
+                  }
+                }}
+              >
+                {t('settings.integrations.github_browser')}
+              </a>
+              <p>{t('settings.integrations.github_waiting')}</p>
+            </Banner>
+          )}
+          {githubError && <Banner variant="danger">{githubError}</Banner>}
+        </div>
         {loadFailed && (
           <div style={{ padding: 'var(--w-space-4)' }}>
             <Banner variant="danger">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--w-space-3)', flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 'var(--w-space-3)',
+                  flexWrap: 'wrap',
+                }}
+              >
                 <span>{loadError ?? t('common.error')}</span>
                 <Button
                   size="sm"
@@ -210,7 +337,11 @@ export function IntegrationsSection(): React.ReactElement {
         ) : (
           <div>
             {integrations.map((item) => (
-              <div key={item.id} className="v3-settings-row" data-testid={`integration-row-${item.id}`}>
+              <div
+                key={item.id}
+                className="v3-settings-row"
+                data-testid={`integration-row-${item.id}`}
+              >
                 <span className="v3-settings-row-icon" aria-hidden="true">
                   <IconLink size={18} />
                 </span>
@@ -220,7 +351,9 @@ export function IntegrationsSection(): React.ReactElement {
                   </div>
                   {item.configuredAt && (
                     <div className="v3-settings-row-subtitle">
-                      <span>{t('settings.devices.paired_at')}: {item.configuredAt}</span>
+                      <span>
+                        {t('settings.devices.paired_at')}: {item.configuredAt}
+                      </span>
                     </div>
                   )}
                 </div>

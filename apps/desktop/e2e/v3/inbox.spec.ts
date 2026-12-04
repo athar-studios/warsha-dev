@@ -258,7 +258,7 @@ test.describe('Inbox action ids', () => {
     });
   });
 
-  test('hides the run-ending controls when the daemon answers run_controls: false', async ({
+  test('keeps gate recovery controls visible when the daemon answers run_controls: false', async ({
     page,
   }) => {
     await openV3(page, '/inbox', { lang: 'en', fixtures: { health: NO_RUN_CONTROLS_HEALTH } });
@@ -266,8 +266,8 @@ test.describe('Inbox action ids', () => {
 
     await expect(page.locator('[data-testid="inbox-decision-sheet"]')).toBeVisible();
     await expect(page.locator('[data-action="inbox.gate.approve"]').first()).toBeVisible();
-    await expect(page.locator('[data-action="inbox.gate.changes.send"]')).toHaveCount(0);
-    await expect(page.locator('[data-action="inbox.gate.reject.confirm"]')).toHaveCount(0);
+    await expect(page.locator('[data-action="inbox.gate.changes.send"]')).toBeVisible();
+    await expect(page.locator('[data-action="inbox.gate.reject.confirm"]')).toBeVisible();
   });
 
   test('inbox.retry re-dials projects.list', async ({ page }) => {

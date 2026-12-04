@@ -1,4 +1,11 @@
 export default {
+  'inbox.panel_resize': 'تغيير عرض لوحة القرار',
+  'inbox.panel_expand': 'توسيع إلى العرض الكامل',
+  'inbox.panel_restore': 'استعادة عرض اللوحة',
+  'inbox.dismiss': 'إخفاء القرار',
+  'inbox.dismiss_consequence': 'الإخفاء يخفي القرار ويبقى التشغيل متوقفًا مؤقتًا. إلغاء التشغيل يوقف التنفيذ صراحةً.',
+  'inbox.cancel_run': 'إلغاء التشغيل',
+  'inbox.cancel_confirm': 'هل تريد إلغاء التشغيل؟ تبقى المخرجات محفوظة لكن يتوقف التنفيذ.',
   'inbox.title': 'صندوق القرارات',
   'inbox.subtitle': 'كل ما يحتاج الفريق إلى قرارك فيه قبل أن يتابع.',
   'inbox.empty': 'لا شيء ينتظرك الآن',

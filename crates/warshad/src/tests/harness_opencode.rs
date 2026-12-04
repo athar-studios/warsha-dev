@@ -51,6 +51,57 @@ async fn test_list_backends_returns_opencode_entry() {
     let _installed: bool = opencode.installed;
 }
 
+/// Catalog actions reject arbitrary commands before any process can start.
+#[tokio::test]
+async fn round14_catalog_installers_are_reviewed_and_extensions_preserve_edits() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = crate::tests::test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state);
+    let owner = owner();
+    let catalog = rpc.extension_catalog(&owner).await.unwrap();
+    assert!(catalog["skills"].as_array().unwrap().len() >= 12);
+    assert!(catalog["plugins"].as_array().unwrap().len() >= 7);
+    let skill_id = catalog["skills"][0]["id"].as_str().unwrap().to_string();
+    // Test stores may already contain bundled presets. Remove only this fixture.
+    rpc.delete_skill(&owner, skill_id.clone()).await.unwrap();
+    rpc.install_catalog_extension(&owner, "skill".into(), skill_id.clone())
+        .await
+        .unwrap();
+    assert!(rpc
+        .install_catalog_extension(&owner, "skill".into(), skill_id)
+        .await
+        .is_err());
+    assert!(rpc
+        .install_catalog_extension(&owner, "plugin".into(), "not-shipped".into())
+        .await
+        .is_err());
+    assert!(rpc
+        .install_coding_backend(
+            &owner,
+            "claude-code".into(),
+            vec!["sh".into(), "-c".into(), "touch /tmp/not-allowed".into()]
+        )
+        .await
+        .is_err());
+    assert!(rpc
+        .install_coding_backend(&owner, "not-shipped".into(), vec![])
+        .await
+        .is_err());
+    assert!(rpc
+        .coding_backend_latest_version(&owner, "not-shipped".into())
+        .await
+        .is_err());
+    assert!(rpc
+        .coding_backend_latest_version(&RpcExtensions::new(), "claude-code".into())
+        .await
+        .is_err());
+    assert!(rpc.extension_catalog(&RpcExtensions::new()).await.is_err());
+    assert!(rpc
+        .install_coding_backend(&RpcExtensions::new(), "claude-code".into(), vec![])
+        .await
+        .is_err());
+}
+
 /// (b) set/get routing round-trip persists
 #[tokio::test]
 async fn test_set_get_backend_routing_round_trip_persists() {

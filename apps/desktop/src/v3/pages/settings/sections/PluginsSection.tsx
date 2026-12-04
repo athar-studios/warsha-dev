@@ -21,6 +21,8 @@ import { useClient } from '../../../app/ClientContext';
 import { useDataReady } from '../../../app/DataReadyContext';
 import { usePlugins } from '../../../data';
 
+import { ExtensionCatalog } from './ExtensionCatalog';
+
 export function PluginsSection(): React.ReactElement {
   const t = useT();
   const client = useClient();
@@ -132,6 +134,7 @@ export function PluginsSection(): React.ReactElement {
         description={t('settings.section.plugins.desc')}
         scope={<span className="v3-settings-scope">{t('settings.scope.daemon')}</span>}
       >
+        <ExtensionCatalog kind="plugin" installedIds={(plugins ?? []).map((plugin) => plugin.id)} onInstalled={reload} />
         {status === 'error' && (
           <div style={{ padding: 'var(--w-space-4)' }}>
             <Banner variant="danger">

@@ -30,6 +30,7 @@ import { matchRoute, RouterProvider, useRoute } from '../../router';
 
 import HomePage, {
   buildNeedsYou,
+  projectDecisionRows,
   computeMiniSegments,
   computeProjectStatus,
   deriveProjectName,
@@ -185,6 +186,7 @@ async function renderHome(
     locale?: 'ar' | 'en';
     mode?: 'simple' | 'developers';
     providerAvailable?: boolean;
+    initialPath?: string;
   } = {}
 ) {
   const {
@@ -192,6 +194,7 @@ async function renderHome(
     locale = 'ar',
     mode = 'simple',
     providerAvailable = true,
+    initialPath = '/',
   } = options;
 
   let utils!: ReturnType<typeof render>;
@@ -217,7 +220,7 @@ async function renderHome(
           <I18nProvider initialLocale={locale}>
             <DensityProvider initialMode={mode}>
               <DataReadyProvider>
-                <RouterProvider initialPath="/">
+                <RouterProvider initialPath={initialPath}>
                   <RouteInspector />
                   <ReadyInspector />
                   <HomePage />
@@ -618,8 +621,14 @@ describe('HomePage', () => {
     expect(screen.getByTestId('route-inspector').textContent).toBe('/settings/models');
   });
 
-  it('counts only current-stage pending gates in inbox banner (amendment §5.5-b)', async () => {
+  it('keeps other project decisions out of the global Home banner', async () => {
     await renderHome({ locale: 'en' });
+    await waitFor(() => expect(screen.getByTestId('home-project-card-proj-1')).toBeDefined());
+    expect(screen.queryByTestId('home-inbox-banner')).toBeNull();
+  });
+
+  it('counts only current-stage pending gates for the open project in inbox banner', async () => {
+    await renderHome({ locale: 'en', initialPath: '/p/proj-2' });
 
     await waitFor(() => {
       expect(screen.getByTestId('home-inbox-banner')).toBeDefined();
@@ -1023,7 +1032,7 @@ describe('Round 12 F2 + F13: Home screen gate cards with real client', () => {
     });
 
     const realClient = createClient('http://127.0.0.1:8766', 'test-token');
-    await renderHome({ client: realClient, locale: 'en' });
+    await renderHome({ client: realClient, locale: 'en', initialPath: '/p/proj-1' });
 
     await waitFor(() => {
       expect(screen.getByTestId('home-needsyou')).toBeInTheDocument();
@@ -1090,7 +1099,7 @@ describe('Round 12 F2 + F13: Home screen gate cards with real client', () => {
     });
 
     const realClient = createClient('http://127.0.0.1:8766', 'test-token');
-    await renderHome({ client: realClient, locale: 'ar' });
+    await renderHome({ client: realClient, locale: 'ar', initialPath: '/p/proj-1' });
 
     await waitFor(() => {
       expect(screen.getByTestId('home-needsyou')).toBeInTheDocument();
@@ -1122,7 +1131,7 @@ describe('Round 12 F2 + F13: Home screen gate cards with real client', () => {
     });
 
     const realClient = createClient('http://127.0.0.1:8766', 'test-token');
-    await renderHome({ client: realClient, locale: 'en' });
+    await renderHome({ client: realClient, locale: 'en', initialPath: '/p/proj-1' });
 
     await waitFor(() => {
       expect(screen.getByTestId('home-projects-grid')).toBeInTheDocument();
@@ -1152,7 +1161,7 @@ describe('Round 12 F2 + F13: Home screen gate cards with real client', () => {
     });
 
     const realClient = createClient('http://127.0.0.1:8766', 'test-token');
-    await renderHome({ client: realClient, locale: 'en' });
+    await renderHome({ client: realClient, locale: 'en', initialPath: '/p/proj-1' });
 
     await waitFor(() => {
       expect(screen.getByTestId('home-projects-grid')).toBeInTheDocument();
@@ -1194,7 +1203,7 @@ describe('Round 12 F2 + F13: Home screen gate cards with real client', () => {
       });
 
       const realClient = createClient('http://127.0.0.1:8766', 'test-token');
-      await renderHome({ client: realClient, locale: 'en' });
+      await renderHome({ client: realClient, locale: 'en', initialPath: '/p/proj-1' });
 
       await waitFor(() => {
         expect(screen.getByTestId('home-needsyou')).toBeInTheDocument();
@@ -1243,7 +1252,7 @@ describe('Round 12 F2 + F13: Home screen gate cards with real client', () => {
       });
 
       const realClient = createClient('http://127.0.0.1:8766', 'test-token');
-      await renderHome({ client: realClient, locale: 'ar' });
+      await renderHome({ client: realClient, locale: 'ar', initialPath: '/p/proj-1' });
 
       await waitFor(() => {
         expect(screen.getByTestId('home-needsyou')).toBeInTheDocument();
@@ -1307,6 +1316,19 @@ describe('buildNeedsYou failure cards (4, 5a)', () => {
       []
     );
     expect(rows.filter((r) => r.kind === 'failed')).toEqual([]);
+  });
+});
+
+describe('project decision scope', () => {
+  it('never shows global or another project decisions on Home', () => {
+    const rows = buildNeedsYou((key) => key, [
+      { id: 'a', projectId: 'project-a', status: 'failed', stage: 'code', startedAt: '2026-10-01T00:00:00Z', runMode: 'agent', updatedAt: '2026-10-01T00:00:00Z' },
+      { id: 'b', projectId: 'project-b', status: 'failed', stage: 'code', startedAt: '2026-10-01T00:00:00Z', runMode: 'agent', updatedAt: '2026-10-01T00:00:00Z' },
+    ] as RunSummary[], {}, []);
+    const decisions = rows.map((row) => ({ ...row, kind: 'gate' as const }));
+    expect(projectDecisionRows(decisions, null)).toEqual([]);
+    expect(projectDecisionRows(decisions, 'project-a').map((row) => row.projectId)).toEqual(['project-a']);
+    expect(projectDecisionRows(rows, null)).toHaveLength(2); // Failure recovery is not a gate decision.
   });
 });
 

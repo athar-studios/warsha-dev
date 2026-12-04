@@ -23,11 +23,16 @@ import { useAction } from '../../../actions';
 import { useClient } from '../../../app/ClientContext';
 import { useDataReady } from '../../../app/DataReadyContext';
 
+import { isEngineBehind } from './engineVersion';
+
 export function CodingEnginesSection(): React.ReactElement {
   const t = useT();
   const client = useClient();
   const { setReady } = useDataReady();
 
+  const [installer, setInstaller] = useState<{ id: string; name: string } | null>(null);
+  const [installLog, setInstallLog] = useState('');
+  const [latestVersions, setLatestVersions] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [backends, setBackends] = useState<CodingBackendSummary[]>([]);
@@ -82,6 +87,13 @@ export function CodingEnginesSection(): React.ReactElement {
         client.getBackendRouting(),
       ]);
       setBackends(list);
+      for (const backend of list.filter((item) => item.installed && item.install_command)) {
+        void handleTestBackend(backend.name);
+        void client
+          .codingBackendLatestVersion(backend.name)
+          .then((version) => setLatestVersions((prev) => ({ ...prev, [backend.name]: version })))
+          .catch(() => undefined);
+      }
       setCurrentConfig(routing);
       const configured = routing.default_backend;
       setSelectedEngine(configured && configured.trim() ? configured : 'native');
@@ -91,11 +103,49 @@ export function CodingEnginesSection(): React.ReactElement {
       setLoading(false);
       setReady(true);
     }
-  }, [client, setReady, t]);
+  }, [client, setReady, t, handleTestBackend]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!installer || !client) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async (): Promise<void> => {
+      try {
+        const result = await client.codingBackendInstallStatus(installer.id);
+        if (!active) return;
+        setInstallLog([...result.stdout, ...result.stderr].join('\n'));
+        if (
+          result.status === 'stopped' ||
+          result.status === 'failed' ||
+          result.status === 'crashed'
+        ) {
+          setInstaller(null);
+          await handleTestBackend(installer.name);
+          await loadData();
+          if (result.status !== 'stopped')
+            setLoadError(t('settings.coding_engines.install_failed'));
+          return;
+        }
+        timer = setTimeout(() => {
+          void poll();
+        }, 1000);
+      } catch (error) {
+        if (active) {
+          setLoadError(error instanceof Error ? error.message : String(error));
+          setInstaller(null);
+        }
+      }
+    };
+    void poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [installer, client, handleTestBackend, loadData, t]);
 
   const engineOptions: SelectOption[] = useMemo(
     () => [
@@ -114,10 +164,7 @@ export function CodingEnginesSection(): React.ReactElement {
   );
 
   useEffect(() => {
-    if (
-      selectedEngine !== 'native' &&
-      !engineOptions.some((opt) => opt.value === selectedEngine)
-    ) {
+    if (selectedEngine !== 'native' && !engineOptions.some((opt) => opt.value === selectedEngine)) {
       setSelectedEngine('native');
     }
   }, [engineOptions, selectedEngine]);
@@ -179,6 +226,17 @@ export function CodingEnginesSection(): React.ReactElement {
         )}
 
         {statusMessage && <Banner variant="success">{statusMessage}</Banner>}
+        {installer && (
+          <Banner variant="info">{t('settings.coding_engines.install_running')}</Banner>
+        )}
+        {installLog && (
+          <pre
+            aria-live="polite"
+            style={{ maxBlockSize: 240, overflow: 'auto', whiteSpace: 'pre-wrap' }}
+          >
+            {installLog}
+          </pre>
+        )}
 
         <div
           style={{
@@ -273,6 +331,15 @@ export function CodingEnginesSection(): React.ReactElement {
                             data-testid={`backend-diag-badge-${backend.name}`}
                           >
                             {t('settings.coding_engines.test_login_required')}
+                            {' · '}
+                            {t('settings.coding_engines.login_next', {
+                              command:
+                                backend.name === 'claude-code'
+                                  ? 'claude auth login'
+                                  : backend.name === 'codex-cli'
+                                    ? 'codex login'
+                                    : backend.command,
+                            })}
                           </Badge>
                         ) : (
                           <Badge
@@ -296,6 +363,43 @@ export function CodingEnginesSection(): React.ReactElement {
                             : t('settings.coding_engines.not_installed')}
                         </Badge>
                       )}
+                      {backend.install_command &&
+                        (!backend.installed ||
+                          isEngineBehind(
+                            diagnostics[backend.name]?.version ?? backend.version,
+                            latestVersions[backend.name]
+                          )) && (
+                          <Button
+                            disabled={installer !== null}
+                            onClick={() => {
+                              const command = backend.install_command;
+                              if (
+                                !client ||
+                                !command ||
+                                !window.confirm(
+                                  `${t('settings.coding_engines.install_confirm')}\n\n${command.join(' ')}`
+                                )
+                              )
+                                return;
+                              setInstallLog('');
+                              setLoadError(null);
+                              void client
+                                .installCodingBackend(backend.name, command)
+                                .then((id) => setInstaller({ id, name: backend.name }))
+                                .catch((error: unknown) =>
+                                  setLoadError(
+                                    error instanceof Error ? error.message : String(error)
+                                  )
+                                );
+                            }}
+                          >
+                            {t(
+                              backend.installed
+                                ? 'settings.coding_engines.update'
+                                : 'settings.coding_engines.install'
+                            )}
+                          </Button>
+                        )}
                       <Button
                         variant="secondary"
                         size="sm"

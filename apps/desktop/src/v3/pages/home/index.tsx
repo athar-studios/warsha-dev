@@ -45,7 +45,7 @@ import { useDefaultBudget, useModels, useProjects, useQuotaGauge, useRoles } fro
 import { markInterviewEntry } from '../../data/interviewEntry';
 import { describeRpcError, type DescribedRpcError } from '../../data/rpcErrors';
 import { useResource } from '../../data/useResource';
-import { useNavigate } from '../../router';
+import { useNavigate, useRoute } from '../../router';
 import { selectFailedRunCards } from '../../state';
 import { RunModeChip, toRunModeChip } from '../bench/components/RunModeChip';
 import { countPendingGatesAtCurrentStage } from '../frame/Frame';
@@ -481,6 +481,10 @@ export function computeMiniSegments(
 }
 
 /** One row of the home needs-you strip: a gate wait or an approval ask, oldest first. */
+export function projectDecisionRows(rows: NeedsYouRow[], projectId: string | null): NeedsYouRow[] {
+  return rows.filter((row) => row.kind === 'failed' || (projectId !== null && row.projectId === projectId));
+}
+
 export interface NeedsYouRow {
   key: string;
   kind: 'gate' | 'ask' | 'failed';
@@ -643,6 +647,8 @@ export default function HomePage(): React.ReactElement {
   const t = useT();
   const { locale } = useLocale();
   const navigate = useNavigate();
+  const { params: routeParams } = useRoute();
+  const openProjectId = routeParams.projectId ?? null;
   const client = useClient();
   const { setReady } = useDataReady();
   const { mode } = useDensity();
@@ -923,7 +929,7 @@ export default function HomePage(): React.ReactElement {
               }
             }
             waitingMap[project.id] = projectWaiting;
-            totalWaiting += projectWaiting;
+            if (project.id === openProjectId) totalWaiting += projectWaiting;
           } catch {
             // Ignore single project run failure
           }
@@ -956,7 +962,7 @@ export default function HomePage(): React.ReactElement {
         setRunsByProject(runsMap);
         setWaitingGatesByProject(waitingMap);
         setTotalWaitingGates(totalWaiting);
-        setNeedsYou(buildNeedsYou(t, allRuns, gateRows, asks, projectList));
+        setNeedsYou(projectDecisionRows(buildNeedsYou(t, allRuns, gateRows, asks, projectList), openProjectId));
         // Calculate max spend percent
         let maxSpendPercent: number | null = null;
         await Promise.all(
@@ -985,7 +991,7 @@ export default function HomePage(): React.ReactElement {
     return () => {
       active = false;
     };
-  }, [client, projectsResult.data, t, runsReloadTick]);
+  }, [client, projectsResult.data, t, runsReloadTick, openProjectId]);
 
   const createProjectWithRepo = async (
     projectName: string,

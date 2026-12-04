@@ -57,6 +57,9 @@ pub struct CatalogEntry {
     pub display_name: String,
     /// Binary executable name on PATH (e.g. "claude").
     pub command: String,
+    /// Reviewed argv for an owner-confirmed installer; never evaluated as a shell.
+    #[serde(default)]
+    pub install_command: Option<Vec<String>>,
     /// Argument template with a "{prompt}" placeholder.
     pub args_template: Vec<String>,
     /// Expected output format.
@@ -220,6 +223,8 @@ struct RawCatalogEntry {
     name: String,
     display_name: String,
     command: String,
+    #[serde(default)]
+    install_command: Option<Vec<String>>,
     args_template: Vec<String>,
     output_format: String,
     tier: String,
@@ -337,6 +342,7 @@ impl EngineCatalog {
                 name: raw.name,
                 display_name: raw.display_name,
                 command: raw.command,
+                install_command: raw.install_command,
                 args_template: raw.args_template,
                 output_format,
                 tier,
@@ -457,6 +463,7 @@ mod tests {
             output_format: OutputFormat::Plain,
             tier: VerificationTier::C,
             permission_mapping: None,
+            install_command: None,
         };
         let err = entry.validate().unwrap_err();
         assert_eq!(
@@ -475,6 +482,7 @@ mod tests {
             output_format: OutputFormat::Plain,
             tier: VerificationTier::C,
             permission_mapping: None,
+            install_command: None,
         };
         let err = entry.validate().unwrap_err();
         assert_eq!(
@@ -496,6 +504,7 @@ mod tests {
             output_format: OutputFormat::Plain,
             tier: VerificationTier::C,
             permission_mapping: None,
+            install_command: None,
         };
         let err = entry.validate().unwrap_err();
         assert_eq!(

@@ -112,6 +112,8 @@ function createMockClient(overrides: Partial<Record<string, unknown>> = {}): War
     advanceRun: vi.fn().mockResolvedValue({ ...AWAITING_GATE_RUN, stage: 'research', status: 'running' }),
     requestChanges: vi.fn().mockResolvedValue(undefined),
     rejectGate: vi.fn().mockResolvedValue(undefined),
+    resumeRun: vi.fn().mockResolvedValue(undefined),
+    cancelRun: vi.fn().mockResolvedValue(undefined),
     mcpApprovalsList: vi.fn().mockResolvedValue([]),
     mcpAllowOnce: vi.fn().mockResolvedValue({
       id: 'mcp-approval-1',
@@ -507,7 +509,7 @@ describe('InboxPage component journeys and states', () => {
     });
   });
 
-  it('hides the run-ending controls when the daemon does not advertise them', async () => {
+  it('always shows gate controls even without daemon capability advertisement', async () => {
     const client = createMockClient();
     renderInbox(client);
 
@@ -521,8 +523,19 @@ describe('InboxPage component journeys and states', () => {
       expect(screen.getByTestId('inbox-decision-sheet')).toBeDefined();
     });
 
-    expect(document.querySelector('[data-action="inbox.gate.changes.send"]')).toBeNull();
-    expect(document.querySelector('[data-action="inbox.gate.reject.confirm"]')).toBeNull();
+    expect(document.querySelector('[data-action="inbox.gate.changes.send"]')).not.toBeNull();
+    expect(document.querySelector('[data-action="inbox.gate.reject.confirm"]')).not.toBeNull();
+    expect(screen.getByRole('separator', { name: 'Resize decision panel' })).toBeDefined();
+    const panel = screen.getByTestId('inbox-decision-sheet');
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft' });
+    expect(localStorage.getItem('warsha.decision-panel.width')).toBe('352');
+    fireEvent.click(screen.getByText('Expand full width'));
+    expect(panel.style.width).toBe('100%');
+    fireEvent.click(screen.getByText('Restore panel width'));
+    expect(panel.style.width).toBe('352px');
+    fireEvent.click(screen.getByText('Dismiss decision'));
+    expect(client.cancelRun).not.toHaveBeenCalled();
+    expect(client.rejectGate).not.toHaveBeenCalled();
   });
 
   it('renders changes and reject controls when the daemon advertises run controls', async () => {
@@ -552,6 +565,7 @@ describe('InboxPage component journeys and states', () => {
 
     await waitFor(() => {
       expect(client.requestChanges).toHaveBeenCalledWith('run-gate-a', 'gate_a', 'Revise idea');
+      expect(client.resumeRun).toHaveBeenCalledWith('run-gate-a');
     });
   });
 
@@ -594,6 +608,7 @@ describe('InboxPage component journeys and states', () => {
 
     await waitFor(() => {
       expect(client.rejectGate).toHaveBeenCalledWith('run-gate-a', 'gate_a', 'Out of scope');
+      expect(client.resumeRun).toHaveBeenCalledWith('run-gate-a');
     });
   });
 });

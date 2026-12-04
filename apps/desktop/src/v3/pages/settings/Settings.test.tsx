@@ -711,6 +711,20 @@ describe('SettingsPage (Slice 1)', () => {
     await waitFor(() => expect(client.removePlugin).toHaveBeenCalledWith('plugin-1'));
   });
 
+  it('shows GitHub browser code immediately and polls to connected without exposing tokens', async () => {
+    const client = createMockClient({
+      githubLogin: vi.fn().mockResolvedValue({ user_code: 'TEST-CODE', verification_uri: 'https://github.com/login/device', expires_in: 600, interval: 0.01 }),
+      githubPoll: vi.fn().mockResolvedValue({ status: 'connected' }),
+    });
+    renderSettings('/settings/integrations', client, 'developers', 'en');
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in with GitHub' }));
+    await screen.findByText('TEST-CODE');
+    expect(screen.getByRole('link', { name: 'Open GitHub authorization' }).getAttribute('href')).toBe('https://github.com/login/device');
+    await waitFor(() => expect(client.githubPoll).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('TEST-CODE')).toBeNull());
+    expect(client.connectIntegration).not.toHaveBeenCalled();
+  });
+
   it('handles integration connect dialog, test, and disconnect dialog in IntegrationsSection', async () => {
     const client = createMockClient();
     renderSettings('/settings/integrations', client, 'developers');
