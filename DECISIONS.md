@@ -4216,3 +4216,13 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - Mask secrets before taking at most 8000 characters for tracing and durable AgentStep `code_stage_rejected` evidence. Reject invalid contracts and file application errors with failed sessions/runs.
 - Require `run.worktree_path`; never fall back to the project repository. Reject symlink roots and descendants. Offline scripted tests assert original repository isolation, write failures, absent checkout and bounded rejection evidence.
 - Repair 1 follows owner review: prior warning-only write failures and JSON duplicate bypass were unsafe. Earlier checkpoint omissions and the interruption/timeout gap are preserved in `bridge-io/policy/2026-12-02-e2e-code-contract/state.json`; historical logs are not final acceptance. Roles are explicitly merged, not independent. No commit/push under the correction request. In-app index.html acceptance remains owner work.
+
+## 2026-12-02 — D-RN-REL-CKSUM-1: release checksums are flat basenames; duplicate basenames fail
+
+- **Problem**: `release.yml` "Generate SHA256 checksums" ran `sha256sum` on `find .` paths inside `artifacts/`, so nested installers were listed as `./appimage/Warsha_0.4.0_amd64.AppImage` while the release uploads assets flat. `sha256sum -c` in the release directory and the basename lookup in `scripts/verify-release-artifacts.mjs` could not match those entries.
+- **Decisions**:
+  1. Keep the file selection (the NUL-delimited `find` array and the empty-set guard) untouched; only the output format changes. Each file is hashed from inside its own directory (`(cd "$(dirname -- "$f")" && sha256sum -- "${f##*/}")`), so digests are identical and names are basenames, including names with spaces.
+  2. Duplicate basenames across the nested tree fail the step before any hashing (`::error::duplicate artifact basename …`), because they would collapse into one flat release asset. Chosen over "last wins" or "keep the path" because either hides an asset or breaks the flat format.
+  3. `scripts/verify-release-artifacts.mjs` is not changed (it already looks up by basename). The regression `scripts/test-release-checksums.mjs` runs the real step text extracted from the workflow, not a copy.
+  4. The local v0.4.0 `dist/checksums.sha256` was regenerated from its 14 sibling assets (no self-entry), basenames only; the old file is kept as `/home/moe/tools/rel040/checksums-original.sha256` (outside `dist`). The 14 digests equal the original ones.
+- **Not run**: the GitHub workflow itself (no push/dispatch permitted).
