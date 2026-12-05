@@ -87,6 +87,9 @@ pub struct ShellState {
     settings_path: PathBuf,
     log_path: PathBuf,
     data_dir: PathBuf,
+    /// Serializes `retry_daemon`: a second press of Retry waits for the first to finish and then
+    /// finds the daemon it started, instead of racing it into a second start.
+    retry_gate: Mutex<()>,
 }
 
 impl ShellState {
@@ -186,34 +189,53 @@ impl ShellState {
         &self,
         config_override: Option<DaemonConfig>,
     ) -> Result<DaemonEndpoint, String> {
-        // First, check if we have an owned daemon that is still responsive
-        let (current_endpoint, has_owned_handle) = {
+        self.retry_daemon_with_probe(config_override, &probe_owned_daemon)
+    }
+
+    /// Retry with an injectable health probe, so a slow answer can be tested without a slow daemon.
+    ///
+    /// The rule: a daemon this shell owns and that is still serving is NEVER restarted. A probe
+    /// that is slow, times out or fails on a daemon that is running means "busy", not "dead"; only
+    /// a daemon whose servers have really stopped (or that this shell never started) is started
+    /// again.
+    fn retry_daemon_with_probe(
+        &self,
+        config_override: Option<DaemonConfig>,
+        probe_owned: &dyn Fn(&DaemonEndpoint) -> Result<String, String>,
+    ) -> Result<DaemonEndpoint, String> {
+        // One retry at a time. This runs off the UI thread, so waiting here never freezes the
+        // window; the waiter then sees the daemon the first retry started.
+        let _retry_guard = self.retry_gate.lock().unwrap_or_else(|e| e.into_inner());
+
+        let (current_endpoint, owned_state) = {
             let process_guard = self.process.lock().map_err(|e| e.to_string())?;
             let endpoint_guard = self.endpoint.lock().map_err(|e| e.to_string())?;
-            (endpoint_guard.clone(), process_guard.is_some())
+            (
+                endpoint_guard.clone(),
+                process_guard.as_ref().map(DaemonHandle::is_running),
+            )
         };
 
-        if has_owned_handle {
-            // Probe the current endpoint with an authorized request
-            let host = current_endpoint.base_url.trim_start_matches("http://");
-            let probe = raw_request(
-                host,
-                &rpc_request(host, &current_endpoint.token, "projects.list"),
-            );
-            if probe
-                .as_ref()
-                .is_ok_and(|r| r.contains("jsonrpc") && r.contains("result"))
-            {
-                // Owned daemon is healthy — clear any startup error and return the endpoint
-                if let Ok(mut err) = self.startup_error.lock() {
-                    *err = None;
+        if let Some(still_serving) = owned_state {
+            let healthy = probe_owned(&current_endpoint)
+                .is_ok_and(|r| r.contains("jsonrpc") && r.contains("result"));
+            if healthy || still_serving {
+                if healthy {
+                    self.note("retry: the daemon this shell started is healthy");
+                } else {
+                    self.note(
+                        "retry: the daemon this shell started is running but slow to answer; \
+                         left running (not restarted)",
+                    );
+                }
+                if healthy {
+                    if let Ok(mut err) = self.startup_error.lock() {
+                        *err = None;
+                    }
                 }
                 return Ok(current_endpoint);
             }
-        }
-
-        // No healthy owned daemon — clear dead handle if any, then retry startup
-        if has_owned_handle {
+            // The owned daemon has really stopped: drop its dead handle and start again.
             if let Ok(mut process_guard) = self.process.lock() {
                 *process_guard = None;
             }
@@ -552,9 +574,33 @@ fn parse_endpoint_file(data_dir: &Path) -> Option<(u32, String, String)> {
     Some((pid, rpc_url, ws_url))
 }
 
-/// Probe a given RPC URL with an authorized JSON-RPC `projects.list` request.
-/// Returns the base_url and ws_url on success, or an error message on failure.
-fn probe_rpc_url(rpc_url: &str, ws_url: &str, token: &str) -> Result<(String, String), String> {
+/// How an authorized probe of a sibling's endpoint failed.
+///
+/// The difference is the whole point of the fail-closed check: a sibling that is not answering
+/// *yet* (nothing listening, connection refused, a timeout, an empty reply) may still be
+/// starting, while one that answered and said no (wrong token, a non-JSON-RPC reply) is a
+/// stranger or a broken instance and must never be attached to.
+enum ProbeFailure {
+    /// No usable answer: the endpoint may simply not be up yet.
+    NotAnswering(String),
+    /// An answer arrived and it was a refusal.
+    Rejected(String),
+}
+
+impl ProbeFailure {
+    fn message(&self) -> &str {
+        match self {
+            ProbeFailure::NotAnswering(message) | ProbeFailure::Rejected(message) => message,
+        }
+    }
+}
+
+/// One authorized probe of `rpc_url`, with the failure classified.
+fn probe_rpc_url_classified(
+    rpc_url: &str,
+    ws_url: &str,
+    token: &str,
+) -> Result<(String, String), ProbeFailure> {
     use std::io::{Read, Write};
     use std::net::{SocketAddr, TcpStream};
     use std::time::Duration;
@@ -563,24 +609,29 @@ fn probe_rpc_url(rpc_url: &str, ws_url: &str, token: &str) -> Result<(String, St
     let host = rpc_url
         .strip_prefix("http://")
         .or_else(|| rpc_url.strip_prefix("https://"))
-        .ok_or_else(|| format!("invalid rpc_url scheme: {rpc_url}"))?;
+        .ok_or_else(|| ProbeFailure::Rejected(format!("invalid rpc_url scheme: {rpc_url}")))?;
 
     let addr: SocketAddr = host
         .parse()
-        .map_err(|error| format!("invalid rpc address {host}: {error}"))?;
+        .map_err(|error| ProbeFailure::Rejected(format!("invalid rpc address {host}: {error}")))?;
     let timeout = Duration::from_secs(2);
     let mut stream = TcpStream::connect_timeout(&addr, timeout)
-        .map_err(|error| format!("connect {host}: {error}"))?;
+        .map_err(|error| ProbeFailure::NotAnswering(format!("connect {host}: {error}")))?;
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
     let req = rpc_request(host, token, "projects.list");
     stream
         .write_all(req.as_bytes())
-        .map_err(|error| format!("write to {host}: {error}"))?;
+        .map_err(|error| ProbeFailure::NotAnswering(format!("write to {host}: {error}")))?;
     let mut response = String::new();
     stream
         .read_to_string(&mut response)
-        .map_err(|error| format!("read from {host}: {error}"))?;
+        .map_err(|error| ProbeFailure::NotAnswering(format!("read from {host}: {error}")))?;
+    if response.is_empty() {
+        return Err(ProbeFailure::NotAnswering(format!(
+            "endpoint {host} closed the connection without answering"
+        )));
+    }
     let status_ok = response
         .lines()
         .next()
@@ -588,11 +639,34 @@ fn probe_rpc_url(rpc_url: &str, ws_url: &str, token: &str) -> Result<(String, St
     if status_ok && rpc_json_body(&response).is_some() {
         Ok((rpc_url.to_string(), ws_url.to_string()))
     } else {
-        Err(format!(
+        Err(ProbeFailure::Rejected(format!(
             "endpoint {host} rejected or failed authorized probe ({})",
             first_line(&response)
-        ))
+        )))
     }
+}
+
+/// Probe a given RPC URL with an authorized JSON-RPC `projects.list` request.
+/// Returns the base_url and ws_url on success, or an error message on failure.
+#[allow(dead_code)]
+fn probe_rpc_url(rpc_url: &str, ws_url: &str, token: &str) -> Result<(String, String), String> {
+    probe_rpc_url_classified(rpc_url, ws_url, token)
+        .map_err(|failure| failure.message().to_string())
+}
+
+/// How long a live sibling that is not answering yet is given to come up before the shell reports
+/// it, and how often it is probed again meanwhile.
+const SIBLING_START_GRACE: std::time::Duration = std::time::Duration::from_secs(8);
+const SIBLING_PROBE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The health probe of a daemon this shell owns: bounded, so a busy daemon cannot hang Retry.
+fn probe_owned_daemon(endpoint: &DaemonEndpoint) -> Result<String, String> {
+    let host = endpoint.base_url.trim_start_matches("http://");
+    raw_request_timeout(
+        host,
+        &rpc_request(host, &endpoint.token, "projects.list"),
+        std::time::Duration::from_secs(3),
+    )
 }
 
 /// Verify that a lock holder is a real live sibling by probing the endpoint file's rpc_url.
@@ -600,6 +674,22 @@ fn probe_rpc_url(rpc_url: &str, ws_url: &str, token: &str) -> Result<(String, St
 /// if the holder is alive and the endpoint answers authorized probe.
 /// Otherwise returns an actionable error message.
 fn verify_lock_holder(config: &DaemonConfig, reason: &str) -> Result<DaemonEndpoint, String> {
+    verify_lock_holder_with_grace(config, reason, SIBLING_START_GRACE)
+}
+
+/// [`verify_lock_holder`] with an explicit grace for a sibling that is alive but not answering yet.
+///
+/// Three outcomes, kept apart on purpose:
+/// - the sibling answers the authorized probe: attach to it (unowned);
+/// - it answers and refuses (wrong token, not JSON-RPC): fail closed at once, never attach;
+/// - it is alive but silent (still starting): probe again until `grace` runs out, then report
+///   that it is *still starting* — a state in which Retry is safe, because nothing was started,
+///   stopped or deleted.
+fn verify_lock_holder_with_grace(
+    config: &DaemonConfig,
+    reason: &str,
+    grace: std::time::Duration,
+) -> Result<DaemonEndpoint, String> {
     let data_dir = &config.data_dir;
 
     // First, try to read pid from the endpoint file
@@ -662,18 +752,37 @@ fn verify_lock_holder(config: &DaemonConfig, reason: &str) -> Result<DaemonEndpo
         return Err(format!("lock holder pid {pid} is dead"));
     }
 
-    // Probe the selected RPC URL
-    match probe_rpc_url(&selected_rpc_url, &selected_ws_url, &config.auth_token) {
-        Ok((base_url, ws_url)) => Ok(DaemonEndpoint {
-            base_url,
-            ws_url,
-            token: config.auth_token.clone(),
-            owned: false,
-        }),
-        Err(probe_err) => Err(format!(
-            "Warsha is already running as pid {pid} (holding {}): could not connect ({probe_err}). Close that instance before launching again.",
-            data_dir.display()
-        )),
+    // Probe the selected RPC URL; a sibling that is alive but silent is given time to come up.
+    let deadline = std::time::Instant::now() + grace;
+    loop {
+        match probe_rpc_url_classified(&selected_rpc_url, &selected_ws_url, &config.auth_token) {
+            Ok((base_url, ws_url)) => {
+                return Ok(DaemonEndpoint {
+                    base_url,
+                    ws_url,
+                    token: config.auth_token.clone(),
+                    owned: false,
+                })
+            }
+            Err(ProbeFailure::Rejected(probe_err)) => {
+                return Err(format!(
+                    "Warsha is already running as pid {pid} (holding {}): could not connect ({probe_err}). Close that instance before launching again.",
+                    data_dir.display()
+                ));
+            }
+            Err(ProbeFailure::NotAnswering(probe_err)) => {
+                if !is_pid_alive(pid) {
+                    return Err(format!("lock holder pid {pid} is dead"));
+                }
+                if std::time::Instant::now() >= deadline {
+                    return Err(format!(
+                        "Warsha is still starting as pid {pid} (holding {}) and is not answering yet ({probe_err}). Wait a few seconds, then press Retry.",
+                        data_dir.display()
+                    ));
+                }
+                std::thread::sleep(SIBLING_PROBE_INTERVAL);
+            }
+        }
     }
 }
 
@@ -805,6 +914,32 @@ fn raw_request(addr: &str, request: &str) -> Result<String, String> {
 
     let mut stream =
         std::net::TcpStream::connect(addr).map_err(|error| format!("connect {addr}: {error}"))?;
+    stream
+        .write_all(request.as_bytes())
+        .map_err(|error| format!("write to {addr}: {error}"))?;
+    let mut response = String::new();
+    stream
+        .read_to_string(&mut response)
+        .map_err(|error| format!("read from {addr}: {error}"))?;
+    Ok(response)
+}
+
+/// [`raw_request`] with every socket step bounded by `timeout`, for probes that must not hang.
+fn raw_request_timeout(
+    addr: &str,
+    request: &str,
+    timeout: std::time::Duration,
+) -> Result<String, String> {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+
+    let socket: SocketAddr = addr
+        .parse()
+        .map_err(|error| format!("invalid address {addr}: {error}"))?;
+    let mut stream = TcpStream::connect_timeout(&socket, timeout)
+        .map_err(|error| format!("connect {addr}: {error}"))?;
+    let _ = stream.set_read_timeout(Some(timeout));
+    let _ = stream.set_write_timeout(Some(timeout));
     stream
         .write_all(request.as_bytes())
         .map_err(|error| format!("write to {addr}: {error}"))?;
@@ -1382,9 +1517,14 @@ async fn pick_folder(
 }
 
 /// `retry_daemon` — retry daemon startup if the current state is failed or the owned daemon is unreachable.
+///
+/// Async on purpose: the retry probes sockets and may start a daemon, which can take seconds. It
+/// runs on the blocking pool, so the webview and the command channel stay responsive meanwhile.
 #[tauri::command]
-fn retry_daemon(state: State<'_, ShellState>) -> Result<DaemonEndpoint, String> {
-    state.retry_daemon()
+async fn retry_daemon(app: tauri::AppHandle) -> Result<DaemonEndpoint, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<ShellState>().retry_daemon())
+        .await
+        .map_err(|error| format!("the daemon retry did not finish: {error}"))?
 }
 
 /// Build and run the app: guard single-instance, start the daemon, publish where it is, and reap it on exit.
@@ -1446,6 +1586,7 @@ pub fn run() -> anyhow::Result<()> {
                         settings_path,
                         log_path,
                         data_dir,
+                        retry_gate: Mutex::new(()),
                     };
                     app.manage(shell);
                     Ok(())
@@ -1534,6 +1675,7 @@ mod tests {
             settings_path: directory.join(SETTINGS_FILE),
             log_path: directory.join(LOG_FILE),
             data_dir: directory.to_path_buf(),
+            retry_gate: Mutex::new(()),
         }
     }
 
@@ -2146,6 +2288,7 @@ mod tests {
             settings_path,
             log_path,
             data_dir,
+            retry_gate: Mutex::new(()),
         };
 
         // Verify initial state
@@ -2190,5 +2333,314 @@ mod tests {
 
         // Clean up
         tauri::async_runtime::block_on(handle.shutdown());
+    }
+
+    /// A silent listener: accepts connections and never answers, like a daemon whose health probe
+    /// takes longer than the shell is willing to wait.
+    fn silent_listener() -> (
+        u16,
+        std::sync::Arc<std::sync::atomic::AtomicBool>,
+        std::thread::JoinHandle<()>,
+    ) {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind silent listener");
+        let port = listener.local_addr().expect("local addr").port();
+        listener.set_nonblocking(true).expect("nonblocking");
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = stop.clone();
+        let thread = std::thread::spawn(move || {
+            let mut held = Vec::new();
+            while !flag.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => held.push(stream),
+                    Err(_) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                }
+            }
+        });
+        (port, stop, thread)
+    }
+
+    #[test]
+    fn retry_never_restarts_an_owned_daemon_that_is_running_but_slow_to_answer() {
+        // Leftover (b): a health probe slower than the shell waits used to look like a dead
+        // daemon, so Retry dropped the live handle and started a second daemon. A running owned
+        // daemon must be left alone however slow its answer is.
+        let dir = scratch("retry-slow-owned");
+        let cfg = with_webview_origins(test_daemon_config(&dir, 0, 0, "slow-owned-token"));
+        let handle = tauri::async_runtime::block_on(warshad::start_daemon(cfg))
+            .expect("start the owned daemon");
+        assert!(handle.is_running(), "a freshly started daemon is running");
+        let endpoint = owned_endpoint("slow-owned-token", &handle);
+        let rpc_port = handle.rpc_port();
+
+        let shell = shell(&dir);
+        *shell.endpoint.lock().expect("endpoint lock") = endpoint.clone();
+        *shell.process.lock().expect("process lock") = Some(handle);
+        *shell.startup_error.lock().expect("error lock") = Some("health check timed out".into());
+
+        // The probe times out, exactly as a daemon busy for more than 2s would.
+        let slow_probe = |_: &DaemonEndpoint| -> Result<String, String> {
+            Err("read from 127.0.0.1: timed out".to_string())
+        };
+        let result = shell
+            .retry_daemon_with_probe(None, &slow_probe)
+            .expect("retry keeps the running daemon");
+
+        assert!(result.owned, "the daemon stays owned by this shell");
+        assert_eq!(
+            result.base_url, endpoint.base_url,
+            "same daemon, not a new one"
+        );
+        let process = shell.process.lock().expect("process lock");
+        let kept = process
+            .as_ref()
+            .expect("the owned handle must NOT be dropped");
+        assert_eq!(kept.rpc_port(), rpc_port, "still the very same daemon");
+        assert!(kept.is_running(), "the daemon is still serving");
+        drop(process);
+
+        // And it really still answers.
+        let host = endpoint.base_url.trim_start_matches("http://");
+        let reply = raw_request(host, &rpc_request(host, &endpoint.token, "projects.list"))
+            .expect("the daemon is still reachable");
+        assert!(rpc_json_body(&reply).is_some(), "still answers: {reply}");
+
+        let handle = shell.process.lock().expect("process lock").take();
+        if let Some(handle) = handle {
+            tauri::async_runtime::block_on(handle.shutdown());
+        }
+    }
+
+    #[test]
+    fn retry_restarts_an_owned_daemon_only_when_it_has_really_stopped() {
+        // The counterpart of (b): a daemon whose servers are gone IS restarted.
+        let dir = scratch("retry-stopped-owned");
+        let cfg = with_webview_origins(test_daemon_config(&dir, 0, 0, "stopped-owned-token"));
+        let handle = tauri::async_runtime::block_on(warshad::start_daemon(cfg.clone()))
+            .expect("start the owned daemon");
+        let endpoint = owned_endpoint("stopped-owned-token", &handle);
+        tauri::async_runtime::block_on(handle.shutdown());
+
+        let shell = shell(&dir);
+        *shell.endpoint.lock().expect("endpoint lock") = endpoint;
+        // No handle any more (shut down): the shell has nothing running, so retry starts one.
+        let result = shell
+            .retry_daemon_with_probe(Some(cfg), &|_: &DaemonEndpoint| Err("down".to_string()))
+            .expect("retry starts a daemon again");
+        assert!(result.owned, "the shell started a fresh daemon");
+        let handle = shell.process.lock().expect("process lock").take();
+        let handle = handle.expect("the fresh daemon handle is kept");
+        assert!(handle.is_running());
+        tauri::async_runtime::block_on(handle.shutdown());
+    }
+
+    #[test]
+    fn a_live_sibling_that_is_still_starting_is_waited_for_and_then_attached() {
+        // Leftover (c): the sibling's pid is alive but nothing answers yet. The old check failed
+        // closed on the first refused connection; now it waits, and attaches once it answers.
+        use std::io::Write;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+
+        let dir = scratch("sibling-still-starting");
+        // Reserve a port, release it, and only start serving on it after a delay.
+        let probe_listener = std::net::TcpListener::bind("127.0.0.1:0").expect("reserve a port");
+        let port = probe_listener.local_addr().expect("local addr").port();
+        drop(probe_listener);
+        let pid = std::process::id();
+        std::fs::write(
+            dir.join("warshad.endpoint"),
+            format!(
+                r#"{{"pid":{pid},"rpc_url":"http://127.0.0.1:{port}","ws_url":"ws://127.0.0.1:{port}"}}"#
+            ),
+        )
+        .expect("write endpoint file");
+
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = stop.clone();
+        let server = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(900));
+            let Ok(listener) = std::net::TcpListener::bind(("127.0.0.1", port)) else {
+                return;
+            };
+            listener.set_nonblocking(true).expect("nonblocking");
+            while !flag.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        use std::io::Read;
+                        let mut buf = [0u8; 2048];
+                        let _ = stream.read(&mut buf);
+                        let body = r#"{"jsonrpc":"2.0","id":1,"result":[]}"#;
+                        let _ = stream.write_all(
+                            format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                                body.len()
+                            )
+                            .as_bytes(),
+                        );
+                    }
+                    Err(_) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                }
+            }
+        });
+
+        let cfg = test_daemon_config(&dir, 0, 0, "starting-token");
+        let reason = format!(
+            "another warshad holds \"{}\" (pid {pid})",
+            dir.join("warshad.lock").display()
+        );
+        let started = std::time::Instant::now();
+        let endpoint =
+            verify_lock_holder_with_grace(&cfg, &reason, std::time::Duration::from_secs(10))
+                .expect("a sibling that comes up within the grace is attached to");
+        assert!(!endpoint.owned, "attached, not owned");
+        assert!(
+            started.elapsed() >= std::time::Duration::from_millis(800),
+            "the first probe was refused, so the check must have waited"
+        );
+        stop.store(true, Ordering::Relaxed);
+        let _ = server.join();
+    }
+
+    #[test]
+    fn a_live_sibling_that_never_answers_is_reported_as_still_starting_not_as_failed() {
+        // Leftover (c), other half: when the grace runs out the message says "still starting"
+        // and says Retry is safe; it does not claim the sibling failed.
+        let dir = scratch("sibling-never-answers");
+        let probe_listener = std::net::TcpListener::bind("127.0.0.1:0").expect("reserve a port");
+        let port = probe_listener.local_addr().expect("local addr").port();
+        drop(probe_listener);
+        let pid = std::process::id();
+        std::fs::write(
+            dir.join("warshad.endpoint"),
+            format!(
+                r#"{{"pid":{pid},"rpc_url":"http://127.0.0.1:{port}","ws_url":"ws://127.0.0.1:{port}"}}"#
+            ),
+        )
+        .expect("write endpoint file");
+        let cfg = test_daemon_config(&dir, 0, 0, "starting-token");
+        let reason = format!(
+            "another warshad holds \"{}\" (pid {pid})",
+            dir.join("warshad.lock").display()
+        );
+        let err =
+            verify_lock_holder_with_grace(&cfg, &reason, std::time::Duration::from_millis(600))
+                .expect_err("nothing answers within the grace");
+        assert!(
+            err.contains("still starting"),
+            "must say it is still starting: {err}"
+        );
+        assert!(
+            err.contains("Retry"),
+            "must say Retry is the safe next step: {err}"
+        );
+        assert!(
+            !err.contains("Close that instance"),
+            "must not tell the owner to kill it: {err}"
+        );
+        assert!(dir.join("warshad.endpoint").exists(), "nothing was deleted");
+    }
+
+    #[test]
+    fn a_sibling_that_answers_with_a_refusal_still_fails_closed_at_once() {
+        // The fail-closed guarantee is kept: an answer that refuses the token is not "starting".
+        use std::io::Write;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::Arc;
+
+        let dir = scratch("sibling-refuses");
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("local addr").port();
+        listener.set_nonblocking(true).expect("nonblocking");
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = stop.clone();
+        let server = std::thread::spawn(move || {
+            while !flag.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        // Read the request first: closing with unread data would RST the client.
+                        use std::io::Read;
+                        let _ = stream.set_nonblocking(false);
+                        let _ =
+                            stream.set_read_timeout(Some(std::time::Duration::from_millis(500)));
+                        let mut buf = [0u8; 2048];
+                        let _ = stream.read(&mut buf);
+                        let _ = stream.write_all(
+                            b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+                        );
+                    }
+                    Err(_) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                }
+            }
+        });
+        let pid = std::process::id();
+        std::fs::write(
+            dir.join("warshad.endpoint"),
+            format!(
+                r#"{{"pid":{pid},"rpc_url":"http://127.0.0.1:{port}","ws_url":"ws://127.0.0.1:{port}"}}"#
+            ),
+        )
+        .expect("write endpoint file");
+        let cfg = test_daemon_config(&dir, 0, 0, "wrong-token");
+        let reason = format!(
+            "another warshad holds \"{}\" (pid {pid})",
+            dir.join("warshad.lock").display()
+        );
+        let started = std::time::Instant::now();
+        let err = verify_lock_holder_with_grace(&cfg, &reason, std::time::Duration::from_secs(10))
+            .expect_err("a refusal is a failure");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(3),
+            "no waiting on a refusal"
+        );
+        assert!(
+            err.contains("already running") && err.contains("pid"),
+            "{err}"
+        );
+        stop.store(true, Ordering::Relaxed);
+        let _ = server.join();
+    }
+
+    #[test]
+    fn a_second_retry_waits_for_the_first_instead_of_racing_it() {
+        // Leftover (a)/(b): overlapping Retry presses are serialized by the gate, and the
+        // command itself runs on the blocking pool (see `retry_daemon`), so the UI is not held.
+        let dir = scratch("retry-serialized");
+        let shell = std::sync::Arc::new(shell(&dir));
+        let (port, stop, thread) = silent_listener();
+        let _ = port;
+        let guard = shell.retry_gate.lock().expect("first retry holds the gate");
+        let other = shell.clone();
+        let waiter = std::thread::spawn(move || {
+            other
+                .retry_daemon_with_probe(
+                    Some(test_daemon_config(
+                        &other.data_dir,
+                        0,
+                        0,
+                        "serialized-token",
+                    )),
+                    &|_: &DaemonEndpoint| Err("n/a".to_string()),
+                )
+                .map(|e| e.owned)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(
+            !waiter.is_finished(),
+            "the second retry must wait for the first"
+        );
+        drop(guard);
+        let owned = waiter
+            .join()
+            .expect("waiter thread")
+            .expect("second retry then starts the daemon");
+        assert!(owned);
+        let handle = shell.process.lock().expect("process lock").take();
+        if let Some(handle) = handle {
+            tauri::async_runtime::block_on(handle.shutdown());
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        let _ = thread.join();
     }
 }

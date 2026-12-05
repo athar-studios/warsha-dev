@@ -9,6 +9,7 @@ export default {
   'inbox.staffing.hr_assessment': 'HR expert assessment',
   'inbox.staffing.roster': 'Team roster',
   'inbox.staffing.provisioning': 'Skills, tools and audited sources',
+  'inbox.staffing.source_builtin': 'Built into Warsha',
   'inbox.staffing.approve': 'Approve team and specification',
   'inbox.staffing.restaff': 'Re-staff with HR',
   'inbox.staffing.core_preset': 'Use Core team preset',

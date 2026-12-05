@@ -24,6 +24,7 @@ import { useDataReady } from '../../app/DataReadyContext';
 import { readDefaultBudget } from '../../app/defaultBudget';
 import { notify } from '../../app/toast';
 import { useDefaultBudget, useProviders } from '../../data';
+import { setPendingStart } from '../../data/pendingStart';
 import { reloadAllProjects } from '../../data/useProjects';
 import { useNavigate } from '../../router';
 
@@ -463,7 +464,6 @@ export default function OnboardingPage(): React.ReactElement {
         ? await client.createProject(projectName, trimmed, locale, cleanRepo)
         : await client.createProject(projectName, trimmed, locale);
       reloadAllProjects();
-      await client.startRun(project.id, trimmed);
 
       // Read the stored value fresh at the moment of starting, so a slow first read cannot start the project
       // with the fresh-install default.
@@ -485,8 +485,13 @@ export default function OnboardingPage(): React.ReactElement {
         });
       }
 
+      // F3: the Secretary evaluates the project and consults HR first; the run starts when the
+      // owner approves the proposed team in the Inbox.
+      setPendingStart(project.id, { idea: trimmed, budgetCents });
+      await client.restaffStaffing(project.id);
+
       await markOnboardingComplete();
-      navigate(`/p/${project.id}`);
+      navigate('/inbox');
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('onboarding.error_title');
       setStartError(msg);

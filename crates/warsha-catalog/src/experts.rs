@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 
 const INDEX_JSON: &str = include_str!("../../../data/experts/index.json");
 const TEAMS_JSON: &str = include_str!("../../../data/experts/teams.json");
+const NAMES_AR_JSON: &str = include_str!("../../../data/experts/names_ar.json");
 const PERSONAS_GZ: &[u8] = include_bytes!("../../../data/experts/personas.ndjson.gz");
 
 /// The mandatory HR expert the Secretary consults when staffing a project.
@@ -25,6 +26,9 @@ pub const MAX_TEAM: usize = 8;
 pub struct Expert {
     pub id: String,
     pub name: String,
+    /// Natural Arabic job title shown in the Arabic UI (`data/experts/names_ar.json`).
+    #[serde(default)]
+    pub name_ar: String,
     pub category: String,
     pub icon: String,
     pub description: String,
@@ -55,6 +59,12 @@ struct IndexFile {
     count: usize,
     categories: Vec<String>,
     experts: Vec<Expert>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NamesArFile {
+    schema: u32,
+    names: HashMap<String, String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -107,6 +117,15 @@ fn parse() -> Result<ExpertCatalog> {
             index.count,
             index.experts.len()
         );
+    }
+    let names_ar: NamesArFile =
+        serde_json::from_str(NAMES_AR_JSON).context("expert names_ar.json")?;
+    if names_ar.schema != 1 {
+        bail!("unsupported expert Arabic names schema");
+    }
+    let mut index = index;
+    for expert in &mut index.experts {
+        expert.name_ar = names_ar.names.get(&expert.id).cloned().unwrap_or_default();
     }
     let known: HashSet<&str> = index.experts.iter().map(|e| e.id.as_str()).collect();
     if known.len() != index.experts.len() {
@@ -187,6 +206,27 @@ mod tests {
             assert!(
                 c.experts.iter().any(|e| &e.category == cat),
                 "category {cat} has no expert"
+            );
+        }
+    }
+
+    #[test]
+    fn every_expert_has_a_natural_arabic_name() {
+        let c = catalog().expect("catalog parses");
+        for e in &c.experts {
+            assert!(
+                e.name_ar
+                    .chars()
+                    .any(|ch| ('\u{0600}'..='\u{06FF}').contains(&ch)),
+                "{} has no Arabic name: {:?}",
+                e.id,
+                e.name_ar
+            );
+            assert!(
+                !e.name_ar.contains('/') && !e.name_ar.contains("-"),
+                "{} Arabic name looks like an id: {}",
+                e.id,
+                e.name_ar
             );
         }
     }

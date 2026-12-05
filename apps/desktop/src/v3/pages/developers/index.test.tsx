@@ -522,7 +522,8 @@ describe('DevelopersPage (E4)', () => {
     );
 
     const row = await screen.findByTestId('developers-provisioning-row');
-    expect(row).toHaveTextContent('agent-pm');
+    // F4: a raw agent id is never shown; the role-based name is.
+    expect(row).not.toHaveTextContent('agent-pm');
     expect(row).toHaveTextContent('Product Manager');
     expect(row).toHaveTextContent('secretary-interview');
     expect(row).toHaveTextContent('runs.list');

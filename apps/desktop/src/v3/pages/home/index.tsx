@@ -43,6 +43,7 @@ import { notify } from '../../app/toast';
 import { getSimpleStageLabelKey, toSimpleStage, type SimpleStage } from '../../copy/stages';
 import { useDefaultBudget, useModels, useProjects, useQuotaGauge, useRoles } from '../../data';
 import { markInterviewEntry } from '../../data/interviewEntry';
+import { setPendingStart } from '../../data/pendingStart';
 import { describeRpcError, type DescribedRpcError } from '../../data/rpcErrors';
 import { useResource } from '../../data/useResource';
 import { useNavigate, useRoute } from '../../router';
@@ -1101,14 +1102,17 @@ export default function HomePage(): React.ReactElement {
       setComposerPendingProject(null);
       projectsResult.reload();
 
-      // 2. runs.start — the budget the owner entered is the budget the run records.
-      await client.startRun(project.id, trimmedIdea, undefined, undefined, budgetCents);
-
-      // 3. budget.set
+      // 2. budget.set — the budget the owner entered is the budget the run will record.
       await client.setProjectBudget(project.id, budgetCents);
 
-      // Navigate to /p/:id
-      navigate(`/p/${project.id}`);
+      // 3. staffing.restaff (F3) — the Secretary evaluates the project and consults the HR
+      // expert; the SPEC KIT + TEAM ROSTER wait for the owner's approval in the Inbox before
+      // any work starts (`runs.start` happens at approval).
+      setPendingStart(project.id, { idea: trimmedIdea, budgetCents });
+      await client.restaffStaffing(project.id);
+
+      // The team card lives in the Inbox.
+      navigate('/inbox');
     } catch (err) {
       if (err instanceof ConfirmNeeded) return;
       setComposerError(describeRpcError(err, t));
@@ -1147,13 +1151,14 @@ export default function HomePage(): React.ReactElement {
         navigate(`/p/${project.id}`);
         return;
       }
-      // start flow — MUST keep create -> runs.start -> budget.set order.
+      // start flow (F3) — create -> budget.set -> staffing.restaff; the run starts at approval.
       const budgetCents = Math.round(Number(defaultBudget) * 100);
       const project = await createProjectWithRepo(pendingProject, pendingIdea, repoPath);
       projectsResult.reload();
-      await client.startRun(project.id, pendingIdea, undefined, undefined, budgetCents);
       await client.setProjectBudget(project.id, budgetCents);
-      navigate(`/p/${project.id}`);
+      setPendingStart(project.id, { idea: pendingIdea, budgetCents });
+      await client.restaffStaffing(project.id);
+      navigate('/inbox');
     } catch (err) {
       setComposerError(describeRpcError(err, t));
       throw err;

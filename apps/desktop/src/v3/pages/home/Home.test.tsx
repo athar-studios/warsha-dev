@@ -162,6 +162,7 @@ function makeMockClient(overrides: Partial<WarshaClient> = {}): WarshaClient {
     createProject: vi.fn().mockResolvedValue(createdProject),
     setProjectBudget: vi.fn().mockResolvedValue(undefined),
     startRun: vi.fn().mockResolvedValue(startedRun),
+    restaffStaffing: vi.fn().mockResolvedValue(null),
     getGithubStatus: vi.fn().mockResolvedValue({ configured: false, source: null }),
     repoStatus: vi.fn().mockResolvedValue({ exists: false, isRepo: false, hasHead: false }),
     prepareExistingFolder: vi.fn(async (path: string) => ({ repoPath: path })),
@@ -384,17 +385,9 @@ describe('HomePage', () => {
       setProjectBudget: vi.fn().mockImplementation(async (projectId: string, cents: number) => {
         callOrder.push(`budget.set:${projectId}:${cents}`);
       }),
-      startRun: vi.fn().mockImplementation(async (projectId: string, idea: string) => {
-        callOrder.push(`runs.start:${projectId}:${idea.length > 0}`);
-        return {
-          id: 'run-seq' as RunId,
-          projectId: projectId as ProjectId,
-          stage: 'idea',
-          status: 'running',
-          runMode: 'agent',
-          startedAt: '2026-10-05T08:00:00.000Z',
-          updatedAt: '2026-10-05T08:00:00.000Z',
-        };
+      restaffStaffing: vi.fn().mockImplementation(async (projectId: string) => {
+        callOrder.push(`staffing.restaff:${projectId}`);
+        return null;
       }),
     });
 
@@ -414,27 +407,22 @@ describe('HomePage', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('route-inspector').textContent).toBe('/p/proj-seq');
+      expect(screen.getByTestId('route-inspector').textContent).toBe('/inbox');
     });
 
+    // F3: a project started from Home is first evaluated by the Secretary and HR
+    // (staffing.restaff) — the run does NOT start until the owner approves the team.
     expect(callOrder).toEqual([
       'projects.create:متجر كتب إلكتروني:ar',
-      'runs.start:proj-seq:true',
       'budget.set:proj-seq:2500',
+      'staffing.restaff:proj-seq',
     ]);
+    expect(client.startRun).not.toHaveBeenCalled();
   });
 
-  it('succeeds on first run for brand-new project: runs.start executes and projects list reloads', async () => {
+  it('F3: first start of a brand-new project goes through Secretary + HR staffing, not runs.start, and the projects list reloads', async () => {
     let listCount = 0;
-    const startRunMock = vi.fn().mockResolvedValue({
-      id: 'run-new' as RunId,
-      projectId: 'proj-first' as ProjectId,
-      stage: 'idea',
-      status: 'running',
-      runMode: 'agent',
-      startedAt: '2026-10-05T08:00:00.000Z',
-      updatedAt: '2026-10-05T08:00:00.000Z',
-    });
+    const restaffMock = vi.fn().mockResolvedValue(null);
 
     const client = makeMockClient({
       listProjects: vi.fn().mockImplementation(async () => {
@@ -455,7 +443,7 @@ describe('HomePage', () => {
         createdAt: '2026-10-05T08:00:00.000Z',
         updatedAt: '2026-10-05T08:00:00.000Z',
       }),
-      startRun: startRunMock,
+      restaffStaffing: restaffMock,
       setProjectBudget: vi.fn().mockResolvedValue(undefined),
     });
 
@@ -474,17 +462,12 @@ describe('HomePage', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('route-inspector').textContent).toBe('/p/proj-first');
+      expect(screen.getByTestId('route-inspector').textContent).toBe('/inbox');
     });
 
-    // Proves N2 fix: runs.start was reached and executed on the brand new project without error
-    expect(startRunMock).toHaveBeenCalledWith(
-      'proj-first',
-      expect.stringContaining('فكرة مشروع جديد'),
-      undefined,
-      undefined,
-      2500
-    );
+    // F3: the Secretary evaluates the project and consults HR before any run exists.
+    expect(restaffMock).toHaveBeenCalledWith('proj-first');
+    expect(client.startRun).not.toHaveBeenCalled();
     // Proves N3 fix: project list was reloaded after createProject
     expect(listCount).toBeGreaterThan(1);
   });
@@ -1508,8 +1491,9 @@ describe('HomePage provider health gating & error honesty (CLEAN-6 DEFECT 2)', (
 
     await waitFor(() => {
       expect(client.createProject).toHaveBeenCalledTimes(1);
-      expect(client.startRun).toHaveBeenCalledTimes(1);
+      expect(client.restaffStaffing).toHaveBeenCalledTimes(1);
     });
+    expect(client.startRun).not.toHaveBeenCalled();
   });
 
   it('keeps project-only creation usable when provider health blocks runs', async () => {

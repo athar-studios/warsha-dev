@@ -1,9 +1,12 @@
-import type { ExpertDefinition, StaffingProposalRecord } from '@warsha/client';
-import { useT } from '@warsha/i18n/v3';
+import type { ExpertDefinition, ProjectId, StaffingProposalRecord } from '@warsha/client';
+import { useLocale, useT } from '@warsha/i18n/v3';
 import { Banner, Button } from '@warsha/ui/v3';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { useClient } from '../../app/ClientContext';
+import { expertLabel, humanizeExpertIds, indexExperts } from '../../copy/experts';
+import { roleLabel } from '../../copy/roles';
+import { clearPendingStart, getPendingStart } from '../../data/pendingStart';
 
 const CORE_TEAM_PRESET: StaffingProposalRecord['proposal']['roster']['members'] = [
   { expert_id: 'product/product-manager', role: 'pm', core: true },
@@ -14,6 +17,7 @@ const CORE_TEAM_PRESET: StaffingProposalRecord['proposal']['roster']['members'] 
 export function StaffingDecisions({ projects, onPendingChange }: { projects: { id: string; name: string }[]; onPendingChange?: (count: number) => void }): React.ReactElement {
   const client = useClient();
   const t = useT();
+  const { locale } = useLocale();
   const [records, setRecords] = useState<StaffingProposalRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -21,6 +25,8 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
   const [members, setMembers] = useState<StaffingProposalRecord['proposal']['roster']['members']>([]);
   const [experts, setExperts] = useState<ExpertDefinition[]>([]);
   const [candidate, setCandidate] = useState('');
+  const index = useMemo(() => indexExperts(experts), [experts]);
+  const nameOf = (id: string, role: string | null): string => expertLabel(id, role, index, locale, t);
   useEffect(() => { onPendingChange?.(records.length); }, [records.length, onPendingChange]);
   useEffect(() => {
     if (!client || typeof client.listExperts !== 'function') return;
@@ -56,14 +62,14 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
       return <article key={record.project_id}>
       <h2>{t('inbox.staffing.title')} · {projects.find((p) => p.id === record.project_id)?.name}</h2>
       <p>{t('inbox.staffing.before_work')}</p>
-      <h3>{t('inbox.staffing.spec')}</h3><pre>{record.proposal.spec_kit}</pre>
-      {record.proposal.hr_assessment && <><h3>{t('inbox.staffing.hr_assessment')}</h3><p><bdi>{record.proposal.hr_consultant}</bdi></p><pre>{record.proposal.hr_assessment}</pre></>}
+      <h3>{t('inbox.staffing.spec')}</h3><pre>{humanizeExpertIds(record.proposal.spec_kit, index, locale, t)}</pre>
+      {record.proposal.hr_assessment && <><h3>{t('inbox.staffing.hr_assessment')}</h3><p><bdi>{nameOf(record.proposal.hr_consultant, 'pm')}</bdi></p><pre>{humanizeExpertIds(record.proposal.hr_assessment, index, locale, t)}</pre></>}
       {suggested.length > 0 && (
         <div data-testid="staffing-suggested-experts">
           <strong>{t('inbox.staffing.suggested_title')}</strong>
           {suggested.map((expert) => (
             <div key={expert.id}>
-              <span><bdi>{expert.id}</bdi> · {expert.name}</span>
+              <span><bdi>{nameOf(expert.id, expert.routing_key)}</bdi></span>
               <Button
                 disabled={busy !== null}
                 onClick={() => {
@@ -81,9 +87,9 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
         </div>
       )}
       <h3>{t('inbox.staffing.roster')}</h3>
-      <ul>{record.proposal.roster.members.map((member) => <li key={member.expert_id}><bdi>{member.expert_id} · {member.role}</bdi></li>)}</ul>
+      <ul>{record.proposal.roster.members.map((member) => <li key={member.expert_id}><bdi>{nameOf(member.expert_id, member.role)}</bdi> · {roleLabel(member.role, t)}</li>)}</ul>
       <details><summary>{t('inbox.staffing.provisioning')}</summary>
-        {record.proposal.provisioning.map((entry) => <div key={entry.agent_id}><strong>{entry.agent_id}</strong><p>{entry.skills.join(', ')} · {entry.tools.join(', ')}</p><p><bdi>{entry.source}</bdi></p></div>)}
+        {record.proposal.provisioning.map((entry) => <div key={entry.agent_id}><strong><bdi>{nameOf(entry.agent_id, entry.role)}</bdi></strong><p>{entry.skills.join(', ')} · {entry.tools.join(', ')}</p><p><bdi>{entry.source === 'builtin' ? t('inbox.staffing.source_builtin') : entry.source}</bdi></p></div>)}
       </details>
       <Button disabled={busy !== null} onClick={() => {
         if (!client) return;
@@ -107,11 +113,11 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
         }}>{t('inbox.staffing.restaff')}</Button>
       )}
       {editing === record.project_id && <div>
-        <ul>{members.map((member) => <li key={member.expert_id}><bdi>{member.expert_id}</bdi> <Button onClick={() => setMembers((current) => current.filter((entry) => entry.expert_id !== member.expert_id))}>{t('inbox.staffing.remove')}</Button></li>)}</ul>
+        <ul>{members.map((member) => <li key={member.expert_id}><bdi>{nameOf(member.expert_id, member.role)}</bdi> <Button onClick={() => setMembers((current) => current.filter((entry) => entry.expert_id !== member.expert_id))}>{t('inbox.staffing.remove')}</Button></li>)}</ul>
         <Button onClick={() => setMembers(CORE_TEAM_PRESET)}>{t('inbox.staffing.core_preset')}</Button>
         <select aria-label={t('inbox.staffing.add')} value={candidate} onChange={(event) => setCandidate(event.target.value)}>
           <option value="">{t('inbox.staffing.add')}</option>
-          {experts.filter((expert) => !members.some((member) => member.expert_id === expert.id)).map((expert) => <option key={expert.id} value={expert.id}>{expert.name}</option>)}
+          {experts.filter((expert) => !members.some((member) => member.expert_id === expert.id)).map((expert) => <option key={expert.id} value={expert.id}>{nameOf(expert.id, expert.routing_key)}</option>)}
         </select>
         <Button disabled={!candidate} onClick={() => { const expert = experts.find((entry) => entry.id === candidate); if (expert) setMembers((current) => [...current, { expert_id: expert.id, role: expert.routing_key, core: false }]); setCandidate(''); }}>{t('inbox.staffing.add')}</Button>
         <Button disabled={busy !== null || members.length === 0} onClick={() => {
@@ -126,7 +132,16 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
         if (!client) return;
         setBusy(record.project_id); setError(null);
         void client.approveStaffing(record.project_id, record.revision)
-          .then(() => setRecords((current) => current.filter((v) => v.project_id !== record.project_id)))
+          .then(async () => {
+            // The team is approved: the card is settled even if the start below fails.
+            setRecords((current) => current.filter((v) => v.project_id !== record.project_id));
+            // F3: a project started from Home/onboarding waits for this approval to run.
+            const pending = getPendingStart(record.project_id);
+            if (pending) {
+              await client.startRun(record.project_id as ProjectId, pending.idea, undefined, undefined, pending.budgetCents);
+              clearPendingStart(record.project_id);
+            }
+          })
           .catch((cause: unknown) => setError(String(cause))).finally(() => setBusy(null));
       }}>{t('inbox.staffing.approve')}</Button>
     </article>;
