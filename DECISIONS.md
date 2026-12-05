@@ -1,3 +1,9 @@
+## D-RN-PKGB-1 — bundled 331-expert catalog, HR consultation, and approval-frozen staffing (2026-12-05)
+- Direct-only owner mandate merges roles into lead; self-review is not independent. Local `r-next/integration` merge only; `main` untouched; no push/publish/proof access.
+- Expert catalog (`data/experts/*`) stores metadata in `index.json`/`teams.json` and compresses persona bodies in `personas.ndjson.gz` (lazy-loaded on demand), avoiding bloated binary/bundle includes. Built-in experts and teams are read-only; customizations duplicate into `custom/*` rows.
+- Interview completion consults `hr/hr-recruiter` under Secretary daily-cap accounting; Software domain proposals include `engineering/engineering-software-architect` (`Coder`) and `engineering/engineering-devops-automator` (`Release`) so deliverables fast-forward cleanly to the project checkout. Runs refuse `proposed` rosters; approval atomically snapshots resolved builtin/custom personas so later edits never mutate approved or active runs.
+- Secretary `@expert` and `@team` mentions validate enablement before spend checks or persistence, inject advisory-only personas without tools/hiring/action authorization, and fall back to `Role::Secretary` routing when a specialist role has no explicit route configured.
+
 ## D-RN-P2-1 — window with Show more instead of scroll virtualization for grouped lists (2026-12-05)
 - Variable-height nested lists (project groups, artifact cards with previews) cannot use the fixed-row VirtualList without measuring; a window of 50 plus an explicit Show more bounds the DOM and keeps keyboard order, find-in-page and RTL layout intact.
 - Numbering uses the full list length, so windowing never renumbers a run.

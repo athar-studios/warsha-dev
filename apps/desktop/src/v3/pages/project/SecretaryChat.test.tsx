@@ -692,4 +692,60 @@ describe('SecretaryChat', () => {
       'secretary.proposal.needs_ref'
     );
   });
+
+  it('autocompletes enabled experts and teams on @ and ignores disabled ones', async () => {
+    const client = mockClient({});
+    client.listExperts = vi.fn().mockResolvedValue({
+      experts: [
+        {
+          id: 'engineering/backend-architect',
+          name: 'Backend Architect',
+          category: 'engineering',
+          icon: 'E',
+          description: 'Backend design',
+          routing_key: 'coder',
+          tools_policy: 'none',
+          source: 'builtin',
+          enabled: true,
+        },
+        {
+          id: 'marketing/growth-hacker',
+          name: 'Growth Hacker',
+          category: 'marketing',
+          icon: 'M',
+          description: 'Disabled expert',
+          routing_key: 'launch',
+          tools_policy: 'none',
+          source: 'builtin',
+          enabled: false,
+        },
+      ],
+      teams: [
+        {
+          id: 'team-product',
+          name: 'Product Squad',
+          name_ar: 'فريق المنتج',
+          description: 'Product squad',
+          description_ar: 'فريق المنتج',
+          lead: 'product/product-manager',
+          members: ['product/product-manager', 'engineering/backend-architect'],
+          enabled: true,
+        },
+      ],
+      categories: ['engineering', 'marketing'],
+      categories_ar: {},
+    });
+    renderPanel(client, 'p1' as ProjectId);
+    const input = (await screen.findByTestId('secretary-input')) as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '@' } });
+    await waitFor(() => {
+      expect(screen.getByTestId('secretary-mention-engineering/backend-architect')).toBeTruthy();
+      expect(screen.getByTestId('secretary-mention-team-product')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('secretary-mention-marketing/growth-hacker')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('secretary-mention-team-product'));
+    expect(input.value).toBe('@team-product ');
+    expect(screen.queryByTestId('secretary-mentions')).toBeNull();
+  });
 });

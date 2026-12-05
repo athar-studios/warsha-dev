@@ -9,6 +9,7 @@
 // before any RPC: unquoted instruction content must not move the owner's money.
 import type {
   CostEstimate,
+  ExpertCatalog,
   InterviewState,
   ProvisioningRecord,
   McpApproval,
@@ -21,7 +22,7 @@ import type {
 } from '@warsha/client';
 import { useLocale } from '@warsha/i18n/v3';
 import { Banner, Button, Skeleton } from '@warsha/ui/v3';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useClient } from '../../app/ClientContext';
 import { roleLabel } from '../../copy/roles';
@@ -325,6 +326,7 @@ function GeneralSecretaryChat({
   const [dismissedTurnIds, setDismissedTurnIds] = useState<Set<string>>(new Set());
   const [asksById, setAsksById] = useState<Record<string, AskInfo>>({});
   const [projectsById, setProjectsById] = useState<Record<string, string>>({});
+  const [expertCatalog, setExpertCatalog] = useState<ExpertCatalog | null>(null);
   // Owner turns built locally when the thread re-read failed: never a persisted owner turn.
   const [synthesizedTurnIds, setSynthesizedTurnIds] = useState<ReadonlySet<string>>(new Set());
 
@@ -420,10 +422,47 @@ function GeneralSecretaryChat({
         for (const project of list) next[project.id] = project.name;
         setProjectsById(next);
       });
+    if (typeof contextClient.listExperts === 'function') {
+      void Promise.resolve()
+        .then(() => contextClient.listExperts())
+        .catch(() => null)
+        .then((catalog) => {
+          if (active && catalog !== null) setExpertCatalog(catalog);
+        });
+    }
     return () => {
       active = false;
     };
   }, [contextClient, lastProposalTurnId]);
+
+  const mentionMatches = useMemo(() => {
+    if (expertCatalog === null) return [];
+    const match = /^@([^\s]*)$/.exec(input);
+    if (match === null) return [];
+    const query = match[1].toLowerCase();
+    const candidates = [
+      ...expertCatalog.experts
+        .filter((expert) => expert.enabled)
+        .map((expert) => ({
+          id: expert.id,
+          label: locale === 'ar' && expert.name_ar ? expert.name_ar : expert.name,
+        })),
+      ...expertCatalog.teams
+        .filter((team) => team.enabled === true)
+        .map((team) => ({
+          id: team.id,
+          label: locale === 'ar' && team.name_ar ? team.name_ar : team.name,
+        })),
+    ];
+    return candidates
+      .filter(
+        (item) =>
+          query === '' ||
+          item.id.toLowerCase().includes(query) ||
+          item.label.toLowerCase().includes(query)
+      )
+      .slice(0, 8);
+  }, [expertCatalog, input, locale]);
 
   useEffect(() => {
     if (contextClient === null) return undefined;
@@ -710,6 +749,30 @@ function GeneralSecretaryChat({
         projectsById={projectsById}
         synthesizedTurnIds={synthesizedTurnIds}
       />
+
+      {mentionMatches.length > 0 && (
+        <div
+          className="v3-secretary-mentions"
+          role="listbox"
+          aria-label={t('secretary.mentions.label')}
+          data-testid="secretary-mentions"
+        >
+          {mentionMatches.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="option"
+              aria-selected={false}
+              className="v3-secretary-mention-item"
+              data-testid={`secretary-mention-${item.id}`}
+              onClick={() => setInput(`@${item.id} `)}
+            >
+              <span className="v3-secretary-mention-id">@{item.id}</span>
+              <span className="v3-secretary-mention-name">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="v3-secretary-composer">
         <label htmlFor="secretary-input" className="v3-secretary-composer-label">

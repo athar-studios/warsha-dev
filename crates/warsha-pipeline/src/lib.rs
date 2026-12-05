@@ -99,6 +99,7 @@ mod scout;
 pub mod scout_registry;
 pub mod settings;
 mod skills;
+mod staffed_stages;
 #[cfg(test)]
 mod status_truth;
 /// Test-only helpers shared by this crate's test modules.
@@ -605,6 +606,14 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         explicit_budget_cents: Option<u64>,
     ) -> Result<Run> {
         let project = self.store.get_project(project_id).await?;
+        let approved_roster = self.store.project_roster(project_id).await?;
+        if let Some(roster) = &approved_roster {
+            if roster.status != "approved" {
+                return Err(PipelineError::Other(
+                    "Staffing proposal requires owner approval before work can start".to_string(),
+                ));
+            }
+        }
 
         // A16.11: validate that any configured coding backend resolves before starting the run.
         // An unknown backend name is a named run-start error, never a fallback to the routed provider.
@@ -688,6 +697,53 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             return Err(PipelineError::Other(
                 "SpecFile path provided for non-SpecFile mode".to_string(),
             ));
+        }
+
+        // Snapshot the approved proposal: later re-staffing must not silently change
+        // an already running pipeline. The project approval gates new runs separately.
+        if let Some(roster) = approved_roster {
+            // Freeze definitions as well as membership: editing a custom expert must
+            // not change the instructions of a run the owner already approved.
+            let mut proposal = roster.proposal;
+            let custom = self.store.expert_definitions().await?;
+            let mut personas = proposal
+                .get("personas")
+                .and_then(serde_json::Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            if let Some(members) = proposal["roster"]["members"].as_array() {
+                for member in members {
+                    if let Some(id) = member["expert_id"].as_str() {
+                        if personas.contains_key(id) {
+                            continue;
+                        }
+                        let builtin = warsha_catalog::experts::persona(id)
+                            .map_err(|error| PipelineError::Other(error.to_string()))?;
+                        let text = custom
+                            .iter()
+                            .find(|definition| definition["id"] == id)
+                            .and_then(|definition| definition["persona"].as_str())
+                            .or(builtin);
+                        if let Some(text) = text {
+                            personas.insert(id.to_owned(), serde_json::json!(text));
+                        }
+                    }
+                }
+            }
+            proposal["personas"] = serde_json::Value::Object(personas);
+            let now = Utc::now();
+            run.artifacts.insert(
+                "approved_staffing".into(),
+                Artifact {
+                    name: "approved_staffing".into(),
+                    content: serde_json::to_string(&proposal)?,
+                    stage: Stage::Idea,
+                    role: Some(Role::Secretary),
+                    created_at: now,
+                    updated_at: now,
+                    version: 1,
+                },
+            );
         }
 
         // Initialize gate states for all gate stages
@@ -835,9 +891,14 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             Self::ensure_budget(&run)?;
 
             let current = run.current_stage;
-            let next = current
-                .next()
-                .ok_or(PipelineError::InvalidTransition(current, current))?;
+            let next = staffed_stages::next(
+                current,
+                run.artifacts
+                    .get("approved_staffing")
+                    .map(|artifact| artifact.content.as_str()),
+            )
+            .map_err(|error| PipelineError::Other(error.to_string()))?
+            .ok_or(PipelineError::InvalidTransition(current, current))?;
 
             // Check if we're at a gate that needs approval
             if current.is_gate() {
@@ -894,7 +955,14 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         feedback: Option<&str>,
     ) -> Result<()> {
         let stage = run.current_stage;
-        let role = match crate::prompts::role_for_stage(stage) {
+        let role = match staffed_stages::role_for_stage(
+            stage,
+            run.artifacts
+                .get("approved_staffing")
+                .map(|artifact| artifact.content.as_str()),
+        )
+        .map_err(|error| PipelineError::Other(error.to_string()))?
+        {
             Some(r) => r,
             None => return Ok(()), // Gates don't execute, they just wait for approval
         };
@@ -998,6 +1066,23 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         // (the project row decides; "en" when it has no language).
         let language = self.project_language(run.project_id).await;
         let mut prompt = self.render_prompt(&prompt_template, &context, &language);
+        if let Some(snapshot) = run.artifacts.get("approved_staffing") {
+            let proposal: serde_json::Value = serde_json::from_str(&snapshot.content)?;
+            if let Some(members) = proposal["roster"]["members"].as_array() {
+                for member in members {
+                    let member_role = serde_json::from_value::<Role>(member["role"].clone())
+                        .map_err(|error| PipelineError::Other(error.to_string()))?;
+                    if member_role != role {
+                        continue;
+                    }
+                    if let Some(id) = member["expert_id"].as_str() {
+                        if let Some(persona) = proposal["personas"][id].as_str() {
+                            prompt.push_str(&format!("\n\n## Hired expert: {id}\n\n{persona}\n"));
+                        }
+                    }
+                }
+            }
+        }
         if stage == Stage::Code {
             prompt.push_str(code_output::CONTRACT);
         }
@@ -2857,6 +2942,11 @@ impl<S: SettingsProvider> PipelineEngine<S> {
 
         // Add all previous artifacts
         for (name, artifact) in &run.artifacts {
+            // Staffing is control metadata, not product context. In particular its
+            // frozen personas must reach only their hired stage, not every model.
+            if name == "approved_staffing" {
+                continue;
+            }
             context.insert(
                 name.clone(),
                 serde_json::json!({
@@ -3404,6 +3494,86 @@ mod tests {
             .unwrap();
         assert_eq!(run.current_stage, Stage::Idea);
         assert!(run.artifacts.contains_key("idea"));
+    }
+
+    #[tokio::test]
+    async fn proposed_staffing_blocks_work_until_revision_is_approved() {
+        let store = temp_store().await;
+        let engine = PipelineEngine::new(
+            store.clone(),
+            Arc::new(RwLock::new(ProviderRouter::new())),
+            setup_settings(),
+        );
+        let project = Project {
+            id: ProjectId::new(),
+            name: "Staffing approval".into(),
+            ..Default::default()
+        };
+        store.create_project(&project).await.unwrap();
+        store.save_expert_definition("custom/frozen", &serde_json::json!({"id": "custom/frozen", "persona": "Original owner-approved definition"})).await.unwrap();
+        store
+            .propose_roster(project.id, &serde_json::json!({"roster": {"members": [{"expert_id": "product/product-manager", "role": "pm"}, {"expert_id": "custom/frozen", "role": "coder"}]}}))
+            .await
+            .unwrap();
+        let error = engine
+            .start_run(project.id, "No unapproved work")
+            .await
+            .unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("Staffing proposal requires owner approval"));
+        assert!(store.list_runs(project.id).await.unwrap().is_empty());
+        let mut approved = store
+            .project_roster(project.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .proposal;
+        approved["personas"] =
+            serde_json::json!({"custom/frozen": "Original owner-approved definition"});
+        assert!(store
+            .approve_roster_snapshot(project.id, 1, &approved)
+            .await
+            .unwrap());
+        store.save_expert_definition("custom/frozen", &serde_json::json!({"id": "custom/frozen", "persona": "Changed before run started"})).await.unwrap();
+        let run = engine.start_run(project.id, "Approved work").await.unwrap();
+        assert_eq!(run.current_stage, Stage::Idea);
+        let snapshot = run.artifacts["approved_staffing"].content.clone();
+        assert!(snapshot.contains("product/product-manager"));
+        store
+            .save_expert_definition(
+                "custom/frozen",
+                &serde_json::json!({"id": "custom/frozen", "persona": "Changed after run started"}),
+            )
+            .await
+            .unwrap();
+        let frozen: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
+        assert_eq!(
+            frozen["personas"]["custom/frozen"],
+            "Original owner-approved definition"
+        );
+        assert!(!snapshot.contains("Changed after run started"));
+        let context = engine.build_context_with_feedback(&run, None);
+        assert!(
+            context.get("approved_staffing").is_none(),
+            "personas must not leak to every stage as product artifacts"
+        );
+        assert!(!frozen["personas"]["product/product-manager"]
+            .as_str()
+            .unwrap()
+            .is_empty());
+        store
+            .propose_roster(project.id, &serde_json::json!({"roster": {"members": [{"expert_id": "product/product-manager", "role": "pm"}]}}))
+            .await
+            .unwrap();
+        assert_eq!(
+            store.get_run(run.id).await.unwrap().artifacts["approved_staffing"].content,
+            snapshot
+        );
+        assert!(engine
+            .start_run(project.id, "Re-staffing requires new consent")
+            .await
+            .is_err());
     }
 
     /// A run at a pending Gate C, with the store and engine that serve it.

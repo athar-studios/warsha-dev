@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "categories_ar": {
+  "academic": "أكاديمي", "company": "الشركة", "design": "التصميم", "engineering": "الهندسة",
+  "finance": "المالية", "game-development": "تطوير الألعاب", "gis": "نظم المعلومات الجغرافية",
+  "healthcare": "الرعاية الصحية", "hr": "الموارد البشرية", "legal": "القانون", "marketing": "التسويق",
+  "paid-media": "الإعلانات المدفوعة", "product": "المنتج", "project-management": "إدارة المشاريع",
+  "research": "البحث", "sales": "المبيعات", "security": "الأمن", "spatial-computing": "الحوسبة المكانية",
+  "specialized": "تخصصات متقدمة", "supply-chain": "سلاسل الإمداد", "support": "الدعم", "testing": "الاختبار"
+ },
+ "teams": [
+  {"id": "team-product", "name": "Product team", "name_ar": "فريق المنتج",
+   "description": "Turn an idea into a scoped product with research, UX and architecture.",
+   "description_ar": "يحوّل الفكرة إلى منتج واضح الحدود: بحث، تجربة استخدام، وهيكل تقني.",
+   "lead": "product/product-manager",
+   "members": ["product/product-manager", "design/design-ux-researcher", "engineering/engineering-software-architect"]},
+  {"id": "team-technical", "name": "Technical team", "name_ar": "الفريق التقني",
+   "description": "Design, secure and verify the build.",
+   "description_ar": "يصمّم البناء ويؤمّنه ويتحقق منه.",
+   "lead": "engineering/engineering-software-architect",
+   "members": ["engineering/engineering-software-architect", "security/security-appsec-engineer", "testing/testing-reality-checker"]},
+  {"id": "team-content", "name": "Content team", "name_ar": "فريق المحتوى",
+   "description": "Write, position and grow the message.",
+   "description_ar": "يكتب الرسالة ويحدّد موقعها وينمّي انتشارها.",
+   "lead": "marketing/marketing-content-creator",
+   "members": ["marketing/marketing-content-creator", "marketing/marketing-growth-hacker", "research/research-synthesist"]},
+  {"id": "team-data", "name": "Data team", "name_ar": "فريق البيانات",
+   "description": "Build pipelines, reports and visualisations.",
+   "description_ar": "يبني مسارات البيانات والتقارير والرسوم البيانية.",
+   "lead": "engineering/engineering-data-engineer",
+   "members": ["engineering/engineering-data-engineer", "support/support-analytics-reporter", "engineering/engineering-data-visualization-engineer"]},
+  {"id": "team-research", "name": "Research team", "name_ar": "فريق البحث",
+   "description": "Synthesise evidence, trends and competing strategies.",
+   "description_ar": "يجمع الأدلة والاتجاهات والاستراتيجيات المتنافسة ويقارن بينها.",
+   "lead": "research/research-synthesist",
+   "members": ["research/research-synthesist", "product/product-trend-researcher", "specialized/specialized-strategy-duel-agent"]}
+ ]
+}

@@ -700,7 +700,15 @@ async fn secretary_interview_completion_writes_one_provisioning_row_per_rostered
     let ids: Vec<&str> = rows.iter().map(|row| row.agent_id.as_str()).collect();
     assert_eq!(
         ids,
-        vec!["data", "pm", "reviewer", "secretary", "security"],
+        vec![
+            "builtin/secretary",
+            "engineering/engineering-devops-automator",
+            "engineering/engineering-software-architect",
+            "product/product-manager",
+            "security/security-appsec-engineer",
+            "support/support-analytics-reporter",
+            "testing/testing-reality-checker"
+        ],
         "one row per rostered agent, ordered by agent id"
     );
     for row in &rows {
@@ -715,7 +723,7 @@ async fn secretary_interview_completion_writes_one_provisioning_row_per_rostered
     }
     let secretary = rows
         .iter()
-        .find(|row| row.agent_id == "secretary")
+        .find(|row| row.agent_id == "builtin/secretary")
         .expect("secretary row");
     assert!(
         secretary.tools.is_empty(),
@@ -723,16 +731,16 @@ async fn secretary_interview_completion_writes_one_provisioning_row_per_rostered
     );
     assert!(rows
         .iter()
-        .any(|row| row.agent_id != "secretary" && !row.tools.is_empty()));
+        .any(|row| row.agent_id != "builtin/secretary" && !row.tools.is_empty()));
     assert_eq!(
         rows.iter()
-            .find(|row| row.agent_id == "security")
+            .find(|row| row.agent_id == "security/security-appsec-engineer")
             .map(|row| row.role.as_str()),
         Some("security")
     );
     assert_eq!(
         rows.iter()
-            .find(|row| row.agent_id == "data")
+            .find(|row| row.agent_id == "support/support-analytics-reporter")
             .map(|row| row.role.as_str()),
         Some("researcher")
     );

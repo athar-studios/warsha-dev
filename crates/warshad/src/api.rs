@@ -745,6 +745,43 @@ pub trait WarshaApi {
         project_backends: Option<std::collections::HashMap<String, String>>,
     ) -> RpcResult<crate::runtime::BackendRoutingsConfig>;
 
+    #[method(name = "experts.list", with_extensions)]
+    async fn list_experts(&self) -> RpcResult<serde_json::Value>;
+
+    #[method(name = "experts.persona", with_extensions)]
+    async fn expert_persona(&self, id: String) -> RpcResult<String>;
+
+    #[method(name = "experts.toggle", with_extensions)]
+    async fn toggle_expert(&self, id: String, enabled: bool) -> RpcResult<()>;
+
+    #[method(name = "experts.save", with_extensions)]
+    async fn save_expert(&self, definition: serde_json::Value) -> RpcResult<()>;
+
+    #[method(name = "experts.teams.save", with_extensions)]
+    async fn save_expert_team(&self, definition: serde_json::Value, enabled: bool)
+        -> RpcResult<()>;
+
+    #[method(name = "staffing.get", with_extensions)]
+    async fn get_staffing(&self, project_id: ProjectId) -> RpcResult<serde_json::Value>;
+
+    #[method(name = "staffing.edit", with_extensions)]
+    async fn edit_staffing(
+        &self,
+        project_id: ProjectId,
+        revision: i64,
+        members: Vec<crate::staffing::RosterMember>,
+    ) -> RpcResult<()>;
+
+    #[method(name = "staffing.approve", with_extensions)]
+    async fn approve_staffing(&self, project_id: ProjectId, revision: i64) -> RpcResult<()>;
+
+    #[method(name = "staffing.restaff", with_extensions)]
+    async fn restaff_staffing(
+        &self,
+        project_id: ProjectId,
+        reason: Option<String>,
+    ) -> RpcResult<serde_json::Value>;
+
     #[method(name = "extensions.catalog", with_extensions)]
     async fn extension_catalog(&self) -> RpcResult<serde_json::Value>;
 

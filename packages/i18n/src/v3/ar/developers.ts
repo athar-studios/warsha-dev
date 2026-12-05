@@ -64,5 +64,6 @@ export default {
   'developers.provisioning.source': 'المصدر',
   'developers.provisioning.audited': 'دُقّق',
   'developers.provisioning.not_audited': 'لم يُدقَّق',
+  'developers.provisioning.spend': 'الإنفاق',
   'developers.provisioning.none': 'لا شيء',
 };

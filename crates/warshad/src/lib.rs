@@ -154,6 +154,7 @@ pub use git_preflight::{
     probe_git, probe_git_program, GitStatus, GIT_MISSING_KIND, GIT_MISSING_MESSAGE,
 };
 mod rpc_agents;
+mod rpc_experts;
 mod rpc_extensions;
 mod rpc_impl;
 mod rpc_preflight;

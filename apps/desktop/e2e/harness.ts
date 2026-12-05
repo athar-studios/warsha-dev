@@ -123,6 +123,11 @@ export const RPC_METHODS = [
   'devices.pair',
   'devices.pair-start',
   'devices.revoke',
+  'experts.list',
+  'experts.persona',
+  'experts.save',
+  'experts.teams.save',
+  'experts.toggle',
   'files.read',
   'files.tree',
   'gates.approve',
@@ -221,6 +226,10 @@ export const RPC_METHODS = [
   'skills.import',
   'skills.list',
   'skills.toggle',
+  'staffing.approve',
+  'staffing.edit',
+  'staffing.get',
+  'staffing.restaff',
   'usage.by_dimension',
   'usage.by_time',
   'usage.subscription_window',
@@ -1715,6 +1724,44 @@ export function rpcResult(
         },
       };
     }
+    case 'experts.list':
+      return {
+        ok: true,
+        result: {
+          categories: [],
+          experts: [],
+          teams: [],
+        },
+      };
+    case 'experts.persona':
+      if (!paramEntry(params, 'id').found) return missingField('id');
+      return { ok: true, result: '' };
+    case 'experts.toggle':
+      if (!paramEntry(params, 'id').found) return missingField('id');
+      if (!paramEntry(params, 'enabled').found) return missingField('enabled');
+      return { ok: true, result: null };
+    case 'experts.save':
+      if (!paramEntry(params, 'definition').found) return missingField('definition');
+      return { ok: true, result: null };
+    case 'experts.teams.save':
+      if (!paramEntry(params, 'definition').found) return missingField('definition');
+      if (!paramEntry(params, 'enabled').found) return missingField('enabled');
+      return { ok: true, result: null };
+    case 'staffing.get':
+      if (!paramEntry(params, 'project_id').found) return missingField('project_id');
+      return { ok: true, result: null };
+    case 'staffing.edit':
+      if (!paramEntry(params, 'project_id').found) return missingField('project_id');
+      if (!paramEntry(params, 'revision').found) return missingField('revision');
+      if (!paramEntry(params, 'members').found) return missingField('members');
+      return { ok: true, result: null };
+    case 'staffing.approve':
+      if (!paramEntry(params, 'project_id').found) return missingField('project_id');
+      if (!paramEntry(params, 'revision').found) return missingField('revision');
+      return { ok: true, result: null };
+    case 'staffing.restaff':
+      if (!paramEntry(params, 'project_id').found) return missingField('project_id');
+      return { ok: true, result: null };
     case 'runs.start':
       // D4: echo the requested mode back so the chip could be exercised. The
       // daemon accepts the mode as a positional Option; unknown words decode

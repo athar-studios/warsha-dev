@@ -6,6 +6,7 @@ import {
   parseWarshaEvent,
   type ProjectId,
   type ProvisioningRecord,
+  type RunId,
   type RunSubtask,
   type RunSummary,
   type Session,
@@ -491,6 +492,19 @@ describe('DevelopersPage (E4)', () => {
     const client = {
       ...createClient(),
       listProvisioning: vi.fn().mockResolvedValue([record]),
+      getRunEvents: vi.fn().mockResolvedValue([
+        {
+          id: 'ev-pm-cost',
+          runId: 'r1' as RunId,
+          stage: 'intake',
+          role: 'pm',
+          kind: 'model_call',
+          message: 'Completed',
+          costCents: 25,
+          tokens: null,
+          createdAt: '2026-11-25T10:01:00.000Z',
+        },
+      ]),
     } as unknown as WarshaClient;
 
     render(
@@ -514,5 +528,6 @@ describe('DevelopersPage (E4)', () => {
     expect(row).toHaveTextContent('runs.list');
     expect(row).toHaveTextContent('builtin:warsha');
     expect(row).toHaveTextContent('Audited');
+    await waitFor(() => expect(row).toHaveTextContent('25 ¢'));
   });
 });

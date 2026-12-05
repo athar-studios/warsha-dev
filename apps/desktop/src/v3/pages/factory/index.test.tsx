@@ -46,6 +46,7 @@ function createMockClient(overrides: Partial<WarshaClient> = {}): WarshaClient {
     listProjects: vi.fn().mockResolvedValue([PROJECT]),
     listRuns: vi.fn().mockResolvedValue([run('run-1', 'running'), run('run-2', 'completed')]),
     getRunEvents: vi.fn().mockResolvedValue([]),
+    getRunArtifacts: vi.fn().mockResolvedValue([]),
     subscribeRun: vi.fn().mockImplementation((runId: string) =>
       Promise.resolve({
         seq: 2,
@@ -132,6 +133,16 @@ describe('Factory floor (E3)', () => {
     await waitFor(() => expect(screen.getByTestId('factory-panel-cost').textContent).toBe('3¢'));
     expect(screen.getByTestId('factory-panel-action').textContent).toContain('git_status');
     expect(screen.getByTestId('factory-panel-file').textContent).toBe('src/main.rs');
+  });
+
+  it('shows only hired roles from the immutable run snapshot', async () => {
+    const client = createMockClient({
+      getRunArtifacts: vi.fn().mockResolvedValue([{ name: 'approved_staffing', content: JSON.stringify({ roster: { members: [{ expert_id: 'custom/coder', role: 'coder' }] } }) }]),
+      getRunEvents: vi.fn().mockResolvedValue([event({ id: 'unhired', role: 'marketer' })]),
+    });
+    renderFactory(client);
+    await screen.findByTestId('factory-agent-run-1:coder');
+    expect(screen.queryByTestId('factory-agent-run-1:marketer')).toBeNull();
   });
 
   it('shows the swarm banner for runs with subtasks', async () => {

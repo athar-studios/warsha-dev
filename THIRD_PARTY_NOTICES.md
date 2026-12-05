@@ -7,6 +7,10 @@ links into the upstream repositories.
 
 Last reviewed: 2026-11-19 (A5 security/dependency/freshness audit).
 
+## Bundled expert personas (Package B)
+
+The 331 persona prompts under `data/experts/` derive from [agency-agents](https://github.com/msitarzewski/agency-agents), baseline `3c9588880b7cafaec325a104899fd8bbe27e7d72`, as redistributed by `@michengai/dsh-agency-agents` v1.3.1. The persona data is MIT, Copyright (c) 2025 AgentLand Contributors; Chinese descriptions originate in [agency-agents-zh](https://github.com/jnMetaCode/agency-agents-zh), Copyright (c) 2026 jnMetaCode. Full licence: `data/experts/LICENSE-agency-agents`; derivation and modifications: `data/experts/ATTRIBUTION.md`. No plugin source code is bundled.
+
 ## Declared components
 
 | Component | Pin in Warsha | License | How Warsha uses it | License text |
