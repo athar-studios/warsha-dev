@@ -13,6 +13,7 @@ import { BudgetsSection } from './sections/BudgetsSection';
 import { CodingEnginesSection } from './sections/CodingEnginesSection';
 import { ConnectionsSection } from './sections/ConnectionsSection';
 import { DevicesSection } from './sections/DevicesSection';
+import { ExpertsSection } from './sections/ExpertsSection';
 import { GeneralSection } from './sections/GeneralSection';
 import { IntegrationsSection } from './sections/IntegrationsSection';
 import { McpPermissionsSection } from './sections/McpPermissionsSection';
@@ -70,6 +71,8 @@ export default function SettingsPage(): React.ReactElement {
         return <WorkflowsSection />;
       case 'skills':
         return <SkillsSection />;
+      case 'experts':
+        return <ExpertsSection />;
       case 'plugins':
         return <PluginsSection />;
       case 'connections':

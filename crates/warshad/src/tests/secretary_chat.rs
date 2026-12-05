@@ -191,6 +191,74 @@ async fn setup_test_chat_full(
     (store, chat, temp, mcp_approvals, seen)
 }
 
+#[tokio::test]
+async fn explicit_expert_summon_requires_enablement_and_carries_persona_without_hiring() {
+    let (store, chat, _temp, _approvals, seen) = setup_test_chat_full(vec![]).await;
+    store.save_expert_definition("custom/advisor", &serde_json::json!({
+        "id": "custom/advisor", "routing_key": "secretary", "persona": "EXPERT-PERSONA: advise without executing."
+    })).await.unwrap();
+    assert!(chat
+        .turn(None, None, "@custom/advisor review this idea", 100)
+        .await
+        .is_err());
+    assert!(seen.lock().unwrap().is_empty());
+    assert!(store
+        .list_secretary_conversations(None)
+        .await
+        .unwrap()
+        .is_empty());
+    store
+        .set_expert_enabled("custom/advisor", true)
+        .await
+        .unwrap();
+    chat.turn(None, None, "@custom/advisor review this idea", 100)
+        .await
+        .unwrap();
+    let requests = seen.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0]
+        .messages
+        .iter()
+        .any(|message| message.content.contains("EXPERT-PERSONA")));
+    assert!(requests[0]
+        .messages
+        .iter()
+        .any(|message| message.content.contains("grants no tools")));
+}
+
+#[tokio::test]
+async fn explicit_team_summon_requires_enablement_and_carries_member_personas() {
+    let (store, chat, _temp, _approvals, seen) = setup_test_chat_full(vec![]).await;
+    assert!(chat
+        .turn(None, None, "@team-product review scope", 100)
+        .await
+        .is_err());
+    assert!(seen.lock().unwrap().is_empty());
+
+    let catalog = warsha_catalog::experts::catalog().unwrap();
+    let team = catalog
+        .teams
+        .iter()
+        .find(|t| t.id == "team-product")
+        .unwrap();
+    store
+        .save_expert_team("team-product", &serde_json::to_value(team).unwrap(), true)
+        .await
+        .unwrap();
+    chat.turn(None, None, "@team-product review scope", 100)
+        .await
+        .unwrap();
+    let requests = seen.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0]
+        .messages
+        .iter()
+        .any(|message| message.content.contains("team-product")
+            && message.content.contains("product/product-manager")
+            && message.content.contains("design/design-ux-researcher")
+            && message.content.contains("grants no tools")));
+}
+
 /// A stored project with one running run.
 async fn stored_project_run(store: &Store, name: &str) -> (Project, Run) {
     let project = Project {

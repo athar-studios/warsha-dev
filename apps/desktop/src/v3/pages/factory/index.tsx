@@ -72,7 +72,26 @@ function useFactoryData(
         );
         if (cancelled) return;
         const merged = eventLists.flatMap((entry) => entry.events);
-        const derived = Array.from(placeWaitingAgents(reduceEvents(merged), active).values());
+        const staffing = await Promise.all(active.map(async (run) => {
+          const artifacts = await client.getRunArtifacts(run.id as RunId);
+          const snapshot = artifacts.find((artifact) => artifact.name === 'approved_staffing');
+          if (!snapshot) return [run.id, null] as const;
+          const proposal: unknown = JSON.parse(snapshot.content);
+          if (typeof proposal !== 'object' || proposal === null || !('roster' in proposal)) throw new Error('Invalid staffing snapshot');
+          const roster = proposal.roster;
+          if (typeof roster !== 'object' || roster === null || !('members' in roster) || !Array.isArray(roster.members)) throw new Error('Invalid staffing members');
+          const roles = new Set(roster.members.map((member: unknown) => {
+            if (typeof member !== 'object' || member === null || !('role' in member) || typeof member.role !== 'string') throw new Error('Invalid staffing role');
+            return member.role;
+          }));
+          return [run.id, roles] as const;
+        }));
+        if (cancelled) return;
+        const hiredByRun = new Map<string, Set<string> | null>(staffing);
+        const derived = Array.from(placeWaitingAgents(reduceEvents(merged), active).values()).filter((agent) => {
+          const hired = hiredByRun.get(agent.runId);
+          return hired == null || (agent.role !== null && hired.has(agent.role));
+        });
         setAgents(derived);
         setEventsByRun(new Map(eventLists.map((entry) => [entry.runId as string, entry.events])));
         setProjectByRun(new Map(runs.map((run) => [run.id, run.projectId])));

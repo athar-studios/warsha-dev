@@ -55,4 +55,5 @@ export default {
   'secretary.role.assistant': 'Assistant',
   'secretary.refused': 'Action refused',
   'secretary.error_no_project': 'No project selected.',
+  'secretary.mentions.label': 'Enabled experts and teams',
 } as const;

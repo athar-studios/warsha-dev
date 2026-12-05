@@ -953,6 +953,51 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
         tier: Standard,
     },
     M {
+        method: "experts.list",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "experts.persona",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "experts.toggle",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "experts.save",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "experts.teams.save",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "staffing.get",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "staffing.edit",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "staffing.approve",
+        policy: Owner,
+        tier: Spend,
+    },
+    M {
+        method: "staffing.restaff",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
         method: "extensions.catalog",
         policy: Owner,
         tier: Standard,

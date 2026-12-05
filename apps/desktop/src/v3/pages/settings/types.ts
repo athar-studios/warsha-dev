@@ -5,6 +5,7 @@ export type SettingsSectionId =
   | 'workflows'
   | 'skills'
   | 'plugins'
+  | 'experts'
   | 'connections'
   | 'mcp'
   | 'integrations'
@@ -58,6 +59,14 @@ export const SETTINGS_SECTIONS: readonly SectionMeta[] = [
     labelKey: 'settings.section.about',
     descKey: 'settings.section.about.desc',
     scopeKey: 'settings.scope.device',
+    isAdvanced: false,
+  },
+
+  {
+    id: 'experts',
+    labelKey: 'settings.section.experts',
+    descKey: 'settings.section.experts.desc',
+    scopeKey: 'settings.scope.daemon',
     isAdvanced: false,
   },
 

@@ -25,9 +25,9 @@ pub const HR_EXPERT_ID: &str = "hr/hr-recruiter";
 /// Core team preset: PM, Secretary, Reviewer (EX1 §3). Owner-adjustable later;
 /// this slice ships the default.
 pub const CORE_TEAM_PRESET: &[(&str, Role)] = &[
-    ("pm", Role::PM),
-    ("secretary", Role::Secretary),
-    ("reviewer", Role::Reviewer),
+    ("product/product-manager", Role::PM),
+    ("builtin/secretary", Role::Secretary),
+    ("testing/testing-reality-checker", Role::Reviewer),
 ];
 
 /// One rostered agent. `expert_id` is stable; `role` is one of the 13 existing
@@ -65,12 +65,19 @@ pub struct StaffingProposal {
     pub provisioning: Vec<ProvisioningRecord>,
     /// The fixed Secretary prompt version this proposal was composed under.
     pub prompt_version: String,
+    #[serde(default)]
+    pub spec_kit: String,
+    #[serde(default)]
+    pub hr_consultant: String,
+    #[serde(default)]
+    pub hr_assessment: String,
 }
 
 /// Domains the assessment can name. A payment or auth domain hires Security;
 /// an analytics domain hires the data expert on the Researcher role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AssessmentDomain {
+    Software,
     Payments,
     Auth,
     Analytics,
@@ -92,6 +99,27 @@ pub struct ProjectAssessment {
 pub fn assess_brief(project_id: Uuid, idea_text: &str) -> ProjectAssessment {
     let text = idea_text.to_lowercase();
     let mut domains = Vec::new();
+    if [
+        "app",
+        "website",
+        "web page",
+        "html",
+        "software",
+        "pomodoro",
+        "timer",
+        "dashboard",
+        "api",
+        "تطبيق",
+        "موقع",
+        "صفحة",
+        "مؤقت",
+        "برمج",
+    ]
+    .iter()
+    .any(|word| text.contains(word))
+    {
+        domains.push(AssessmentDomain::Software);
+    }
     if text.contains("payment") || text.contains("checkout") || text.contains("billing") {
         domains.push(AssessmentDomain::Payments);
     }
@@ -119,18 +147,30 @@ pub fn compose_roster(assessment: &ProjectAssessment) -> TeamRoster {
             core: true,
         })
         .collect();
+    if assessment.domains.contains(&AssessmentDomain::Software) {
+        members.push(RosterMember {
+            expert_id: "engineering/engineering-software-architect".to_string(),
+            role: Role::Coder,
+            core: false,
+        });
+        members.push(RosterMember {
+            expert_id: "engineering/engineering-devops-automator".to_string(),
+            role: Role::Release,
+            core: false,
+        });
+    }
     if assessment.domains.contains(&AssessmentDomain::Payments)
         || assessment.domains.contains(&AssessmentDomain::Auth)
     {
         members.push(RosterMember {
-            expert_id: "security".to_string(),
+            expert_id: "security/security-appsec-engineer".to_string(),
             role: Role::Security,
             core: false,
         });
     }
     if assessment.domains.contains(&AssessmentDomain::Analytics) {
         members.push(RosterMember {
-            expert_id: "data".to_string(),
+            expert_id: "support/support-analytics-reporter".to_string(),
             role: Role::Researcher,
             core: false,
         });
@@ -228,7 +268,7 @@ fn role_wire_name(role: Role) -> String {
     }
 }
 
-fn record_for(
+pub(crate) fn record_for(
     project_id: Uuid,
     member: &RosterMember,
     now: chrono::DateTime<Utc>,
@@ -267,6 +307,9 @@ pub fn propose_staffing(assessment: &ProjectAssessment) -> StaffingProposal {
         roster,
         provisioning,
         prompt_version: STAFFING_PROMPT_VERSION.to_string(),
+        spec_kit: String::new(),
+        hr_consultant: HR_EXPERT_ID.to_string(),
+        hr_assessment: String::new(),
     }
 }
 
@@ -279,6 +322,12 @@ pub async fn persist_proposal(
     for record in &proposal.provisioning {
         store.save_provisioning(record).await?;
     }
+    store
+        .propose_roster(
+            warsha_core::ProjectId(proposal.roster.project_id),
+            &serde_json::to_value(proposal)?,
+        )
+        .await?;
     Ok(())
 }
 
@@ -292,6 +341,33 @@ pub fn hr_partner() -> &'static str {
 #[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn software_briefs_hire_a_coder_but_nonsoftware_does_not() {
+        for brief in ["Build a pomodoro timer web page", "صفحة مؤقت للعمل"] {
+            let proposal = propose_staffing(&assess_brief(Uuid::new_v4(), brief));
+            assert!(proposal
+                .roster
+                .members
+                .iter()
+                .any(|member| member.role == Role::Coder));
+            assert!(
+                proposal
+                    .roster
+                    .members
+                    .iter()
+                    .any(|member| member.role == Role::Release),
+                "software delivery must reach the project checkout"
+            );
+        }
+        let proposal =
+            propose_staffing(&assess_brief(Uuid::new_v4(), "Research recruiting trends"));
+        assert!(!proposal
+            .roster
+            .members
+            .iter()
+            .any(|member| member.role == Role::Coder));
+    }
 
     #[tokio::test]
     async fn staffing_proposal_records_every_rostered_agent_and_round_trips() {
@@ -326,13 +402,31 @@ mod tests {
                     && !record.source.contains("sk-")),
             "a record names an audited source and never a secret"
         );
-        assert!(rostered.contains(&"security"), "payments hires security");
+        assert!(
+            rostered.contains(&"security/security-appsec-engineer"),
+            "payments hires security"
+        );
 
         let dir = tempfile::tempdir().expect("temp dir");
         let store = Store::open_at(dir.path().join("warsha.db"))
             .await
             .expect("store");
+        store
+            .create_project(&warsha_core::Project {
+                id: warsha_core::ProjectId(project_id),
+                name: "Staffing test".into(),
+                ..Default::default()
+            })
+            .await
+            .expect("project");
         persist_proposal(&store, &proposal).await.expect("persist");
+        let stored = store
+            .project_roster(warsha_core::ProjectId(project_id))
+            .await
+            .expect("roster")
+            .expect("proposal");
+        assert_eq!(stored.status, "proposed");
+        assert_eq!(stored.proposal["hr_consultant"], HR_EXPERT_ID);
         let loaded = store.list_provisioning(project_id).await.expect("list");
         assert_eq!(loaded.len(), proposal.provisioning.len());
         for record in &proposal.provisioning {

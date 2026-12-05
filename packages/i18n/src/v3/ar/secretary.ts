@@ -53,4 +53,5 @@ export default {
   'secretary.role.assistant': 'المساعد',
   'secretary.refused': 'إجراء مرفوض',
   'secretary.error_no_project': 'لم يتم اختيار مشروع.',
+  'secretary.mentions.label': 'الخبراء والفرق المفعّلة',
 } as const;

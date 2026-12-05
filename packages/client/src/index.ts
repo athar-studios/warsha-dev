@@ -1966,6 +1966,51 @@ export interface PluginDefinition {
   source: string;
 }
 
+export interface StaffingProposalRecord {
+  project_id: string;
+  revision: number;
+  status: 'proposed' | 'approved';
+  proposal: {
+    spec_kit: string;
+    hr_consultant: string;
+    hr_assessment?: string;
+    roster: { members: { expert_id: string; role: string; core: boolean }[] };
+    provisioning: { agent_id: string; role: string; skills: string[]; tools: string[]; source: string; audited: boolean }[];
+  };
+}
+
+export interface ExpertDefinition {
+  id: string;
+  name: string;
+  name_ar?: string;
+  category: string;
+  icon: string;
+  description: string;
+  description_ar?: string;
+  routing_key: string;
+  tools_policy: 'none' | 'read_only' | 'workspace_write';
+  source: 'builtin' | 'custom' | 'imported';
+  enabled: boolean;
+  persona?: string;
+}
+export interface ExpertTeam {
+  id: string;
+  name: string;
+  name_ar: string;
+  description: string;
+  description_ar: string;
+  lead: string;
+  members: string[];
+  enabled?: boolean;
+  source?: 'builtin' | 'custom' | 'imported';
+}
+export interface ExpertCatalog {
+  experts: ExpertDefinition[];
+  teams: ExpertTeam[];
+  categories: string[];
+  categories_ar: Record<string, string>;
+}
+
 /** A user-registered model on a known provider (`warsha_core::CustomModelRecord`). */
 export interface CustomModelRecord {
   provider: string;
@@ -3012,6 +3057,42 @@ export class WarshaClient
       repo_path: repoPath,
     });
     return decodeProjectSummary(row);
+  }
+
+  async getStaffing(projectId: string): Promise<StaffingProposalRecord | null> {
+    return this.rpc('staffing.get', { project_id: projectId });
+  }
+
+  async saveExpertTeam(definition: ExpertTeam, enabled: boolean): Promise<void> {
+    await this.rpc('experts.teams.save', { definition, enabled });
+  }
+
+  async editStaffing(projectId: string, revision: number, members: StaffingProposalRecord['proposal']['roster']['members']): Promise<void> {
+    await this.rpc('staffing.edit', { project_id: projectId, revision, members });
+  }
+
+  async approveStaffing(projectId: string, revision: number): Promise<void> {
+    return this.rpc('staffing.approve', { project_id: projectId, revision });
+  }
+
+  async restaffStaffing(projectId: string, reason?: string): Promise<StaffingProposalRecord | null> {
+    return this.rpc('staffing.restaff', { project_id: projectId, reason: reason ?? null });
+  }
+
+  async listExperts(): Promise<ExpertCatalog> {
+    return this.rpc('experts.list', {});
+  }
+
+  async expertPersona(id: string): Promise<string> {
+    return this.rpc('experts.persona', { id });
+  }
+
+  async toggleExpert(id: string, enabled: boolean): Promise<void> {
+    return this.rpc('experts.toggle', { id, enabled });
+  }
+
+  async saveExpert(definition: ExpertDefinition & { persona: string }): Promise<void> {
+    return this.rpc('experts.save', { definition });
   }
 
   async extensionCatalog(): Promise<{ skills: SkillDefinition[]; plugins: PluginDefinition[] }> {

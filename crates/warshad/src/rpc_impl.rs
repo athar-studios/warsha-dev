@@ -1130,6 +1130,67 @@ impl WarshaApiServer for WarshaRpc {
     /// Every row, enabled or not: a screen that could only see the enabled ones could
     /// not switch one back on. `skill_catalog()` remains the in-process registry the
     /// agent loop runs, built from exactly these rows with the disabled ones dropped.
+    async fn list_experts(&self, ext: &RpcExtensions) -> RpcResult<serde_json::Value> {
+        self.list_experts_impl(ext).await
+    }
+    async fn expert_persona(&self, ext: &RpcExtensions, id: String) -> RpcResult<String> {
+        self.expert_persona_impl(ext, id).await
+    }
+    async fn toggle_expert(&self, ext: &RpcExtensions, id: String, enabled: bool) -> RpcResult<()> {
+        self.toggle_expert_impl(ext, id, enabled).await
+    }
+    async fn save_expert(
+        &self,
+        ext: &RpcExtensions,
+        definition: serde_json::Value,
+    ) -> RpcResult<()> {
+        self.save_expert_impl(ext, definition).await
+    }
+    async fn save_expert_team(
+        &self,
+        ext: &RpcExtensions,
+        definition: serde_json::Value,
+        enabled: bool,
+    ) -> RpcResult<()> {
+        self.save_expert_team_impl(ext, definition, enabled).await
+    }
+
+    async fn get_staffing(
+        &self,
+        ext: &RpcExtensions,
+        project_id: ProjectId,
+    ) -> RpcResult<serde_json::Value> {
+        self.get_staffing_impl(ext, project_id).await
+    }
+    async fn edit_staffing(
+        &self,
+        ext: &RpcExtensions,
+        project_id: ProjectId,
+        revision: i64,
+        members: Vec<crate::staffing::RosterMember>,
+    ) -> RpcResult<()> {
+        self.edit_staffing_impl(ext, project_id, revision, members)
+            .await
+    }
+
+    async fn approve_staffing(
+        &self,
+        ext: &RpcExtensions,
+        project_id: ProjectId,
+        revision: i64,
+    ) -> RpcResult<()> {
+        self.approve_staffing_impl(ext, project_id, revision).await
+    }
+
+    async fn restaff_staffing(
+        &self,
+        ext: &RpcExtensions,
+        project_id: ProjectId,
+        reason: Option<String>,
+    ) -> RpcResult<serde_json::Value> {
+        self.restaff_staffing_impl(ext, project_id, reason).await
+    }
+
     async fn extension_catalog(&self, ext: &RpcExtensions) -> RpcResult<serde_json::Value> {
         self.extension_catalog_impl(ext).await
     }

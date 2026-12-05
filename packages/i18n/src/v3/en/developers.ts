@@ -64,5 +64,6 @@ export default {
   'developers.provisioning.source': 'Source',
   'developers.provisioning.audited': 'Audited',
   'developers.provisioning.not_audited': 'Not audited',
+  'developers.provisioning.spend': 'Spend',
   'developers.provisioning.none': 'none',
 };

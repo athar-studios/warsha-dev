@@ -102,6 +102,7 @@ function createMockClient(overrides: Partial<Record<string, unknown>> = {}): War
   return {
     health: vi.fn().mockResolvedValue({ status: 'ok', version: '0.3.0' }),
     listProjects: vi.fn().mockResolvedValue([PROJ_1, PROJ_2]),
+    getStaffing: vi.fn().mockResolvedValue(null),
     listRuns: vi.fn().mockImplementation((projectId: string) => {
       if (projectId === 'proj-1') return Promise.resolve([RUNNING_RUN]);
       if (projectId === 'proj-2') return Promise.resolve([AWAITING_GATE_RUN]);

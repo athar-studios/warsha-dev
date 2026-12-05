@@ -4038,10 +4038,12 @@ name = "warsha-catalog"
 version = "0.3.0"
 dependencies = [
  "anyhow",
+ "flate2",
  "hex",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "warsha-core",
 ]
 
 [[package]]
@@ -4113,6 +4115,7 @@ dependencies = [
  "tokio",
  "tracing",
  "ulid",
+ "warsha-catalog",
  "warsha-core",
  "warsha-providers",
  "warsha-store",
@@ -4233,6 +4236,7 @@ dependencies = [
  "ulid",
  "uuid",
  "warsha-backends",
+ "warsha-catalog",
  "warsha-core",
  "warsha-git",
  "warsha-pipeline",

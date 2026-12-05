@@ -25,6 +25,7 @@ use tracing as _;
 use ulid as _;
 use uuid as _;
 use warsha_backends as _;
+use warsha_catalog as _;
 use warsha_core as _;
 use warsha_git as _;
 use warsha_pipeline as _;

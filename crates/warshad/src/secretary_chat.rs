@@ -475,11 +475,20 @@ impl SecretaryChat {
         cost_pid: ProjectId,
         project_key: &str,
         request: ChatRequest,
+        role: Role,
     ) -> Result<String, SecretaryChatError> {
         let (text, provider_id, model, usage, cost_cents) = {
             let router = self.providers.read().await.clone();
+            let effective_role = if router
+                .routing_targets_for(role)
+                .is_some_and(|targets| !targets.is_empty())
+            {
+                role
+            } else {
+                Role::Secretary
+            };
             let response = router
-                .chat_with_fallback(Role::Secretary, project_key, request)
+                .chat_with_fallback(effective_role, project_key, request)
                 .await?;
             let text = response
                 .choices
@@ -487,7 +496,7 @@ impl SecretaryChat {
                 .map(|c| c.message.content.clone())
                 .unwrap_or_default();
             let provider_id = router
-                .routing_targets_for(Role::Secretary)
+                .routing_targets_for(effective_role)
                 .and_then(|targets| {
                     targets
                         .iter()
@@ -585,6 +594,113 @@ impl SecretaryChat {
             .map(|p| p.to_string())
             .unwrap_or_else(|| "global".to_string());
 
+        let mut expert_message = None;
+        let mut requested_role = Role::Secretary;
+        if let Some(id) = message
+            .strip_prefix('@')
+            .and_then(|text| text.split_whitespace().next())
+        {
+            let catalog = warsha_catalog::experts::catalog()
+                .map_err(|error| SecretaryChatError::InvalidParams(error.to_string()))?;
+            let custom = self.store.expert_definitions().await?;
+            let builtin = catalog.experts.iter().find(|expert| expert.id == id);
+            let definition = custom.iter().find(|expert| expert["id"] == id);
+            if builtin.is_some() || definition.is_some() {
+                let enabled = self
+                    .store
+                    .expert_preferences()
+                    .await?
+                    .iter()
+                    .any(|(expert, enabled)| expert == id && *enabled);
+                if !enabled {
+                    return Err(SecretaryChatError::InvalidParams(
+                        "Enable the expert in Settings before summoning it".into(),
+                    ));
+                }
+                let routing = builtin
+                    .map(|expert| expert.routing_key.as_str())
+                    .or_else(|| definition.and_then(|expert| expert["routing_key"].as_str()))
+                    .ok_or_else(|| SecretaryChatError::InvalidParams("Unknown expert".into()))?;
+                requested_role = serde_json::from_value(serde_json::json!(routing))
+                    .map_err(|error| SecretaryChatError::InvalidParams(error.to_string()))?;
+                let persona = warsha_catalog::experts::persona(id)
+                    .map_err(|error| SecretaryChatError::InvalidParams(error.to_string()))?
+                    .or_else(|| definition.and_then(|expert| expert["persona"].as_str()))
+                    .ok_or_else(|| {
+                        SecretaryChatError::InvalidParams("Expert definition is missing".into())
+                    })?;
+                expert_message = Some(ChatMessage { role: MessageRole::System,
+                    content: format!("Consult the explicitly requested expert {id} for this reply only. This grants no tools, roster membership, owner approval, or authority to execute actions.\n\n{persona}") });
+            } else {
+                let stored_teams = self.store.expert_teams().await?;
+                let stored_team = stored_teams.iter().find(|(team_id, _, _)| team_id == id);
+                let builtin_team = catalog.teams.iter().find(|team| team.id == id);
+                if builtin_team.is_none() && stored_team.is_none() {
+                    return Err(SecretaryChatError::InvalidParams(
+                        "Unknown expert or team".into(),
+                    ));
+                }
+                let team_enabled = stored_team.map(|(_, _, enabled)| *enabled).unwrap_or(false);
+                if !team_enabled {
+                    return Err(SecretaryChatError::InvalidParams(
+                        "Enable the team in Settings before summoning it".into(),
+                    ));
+                }
+                let team_name = stored_team
+                    .and_then(|(_, val, _)| val["name"].as_str())
+                    .or_else(|| builtin_team.map(|t| t.name.as_str()))
+                    .unwrap_or(id);
+                let lead_id = stored_team
+                    .and_then(|(_, val, _)| val["lead"].as_str())
+                    .or_else(|| builtin_team.map(|t| t.lead.as_str()))
+                    .ok_or_else(|| {
+                        SecretaryChatError::InvalidParams("Team lead is missing".into())
+                    })?;
+                let member_ids: Vec<&str> = stored_team
+                    .and_then(|(_, val, _)| val["members"].as_array())
+                    .map(|arr| arr.iter().filter_map(|v| v.as_str()).collect())
+                    .or_else(|| {
+                        builtin_team.map(|t| t.members.iter().map(String::as_str).collect())
+                    })
+                    .unwrap_or_default();
+                let lead_routing = catalog
+                    .experts
+                    .iter()
+                    .find(|e| e.id == lead_id)
+                    .map(|e| e.routing_key.as_str())
+                    .or_else(|| {
+                        custom
+                            .iter()
+                            .find(|e| e["id"] == lead_id)
+                            .and_then(|e| e["routing_key"].as_str())
+                    })
+                    .unwrap_or("secretary");
+                requested_role = serde_json::from_value(serde_json::json!(lead_routing))
+                    .map_err(|error| SecretaryChatError::InvalidParams(error.to_string()))?;
+                let mut personas = Vec::new();
+                for member_id in &member_ids {
+                    if let Some(p) = warsha_catalog::experts::persona(member_id)
+                        .map_err(|error| SecretaryChatError::InvalidParams(error.to_string()))?
+                        .or_else(|| {
+                            custom
+                                .iter()
+                                .find(|e| e["id"] == *member_id)
+                                .and_then(|e| e["persona"].as_str())
+                        })
+                    {
+                        personas.push(format!("### {member_id}\n{p}"));
+                    }
+                }
+                expert_message = Some(ChatMessage {
+                    role: MessageRole::System,
+                    content: format!(
+                        "Consult the explicitly requested team {id} ({team_name}, lead {lead_id}) for this reply only. This grants no tools, roster membership, owner approval, or authority to execute actions.\n\n{}",
+                        personas.join("\n\n")
+                    ),
+                });
+            }
+        }
+
         // Refuse before any write: a refused call leaves no orphaned owner turn.
         self.check_cap(cost_pid, daily_cap_cents).await?;
 
@@ -665,7 +781,7 @@ impl SecretaryChat {
                 };
                 // The cap was checked above and no model has been called since.
                 let summary_text = self
-                    .call_model(cost_pid, &project_key, summary_request)
+                    .call_model(cost_pid, &project_key, summary_request, Role::Secretary)
                     .await?;
                 let covers_until = to_summarize
                     .last()
@@ -728,6 +844,9 @@ impl SecretaryChat {
             }
         }
 
+        if let Some(expert_message) = expert_message {
+            prompt_messages.push(expert_message);
+        }
         let request = ChatRequest {
             model: String::new(),
             messages: prompt_messages,
@@ -735,15 +854,23 @@ impl SecretaryChat {
             max_tokens: Some(1000),
             stream: false,
         };
-        let model_reply = self.call_model(cost_pid, &project_key, request).await?;
+        let model_reply = self
+            .call_model(cost_pid, &project_key, request, requested_role)
+            .await?;
 
-        let (proposal, proposal_json, refs_owner) = authorize_proposal(
-            &model_reply,
-            &owner_turn,
-            &existing_turns,
-            &facts,
-            project_id,
-        );
+        // A consulted expert is advisory, never an action-authorizing Secretary.
+        let (proposal, proposal_json, refs_owner) =
+            if requested_role != Role::Secretary || message.starts_with('@') {
+                (None, None, None)
+            } else {
+                authorize_proposal(
+                    &model_reply,
+                    &owner_turn,
+                    &existing_turns,
+                    &facts,
+                    project_id,
+                )
+            };
 
         let sec_turn = self
             .store

@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 warsha-core = { path = "../warsha-core" }
 warsha-store = { path = "../warsha-store" }
+warsha-catalog = { path = "../warsha-catalog" }
 warsha-providers = { path = "../warsha-providers" }
 warsha-pipeline = { path = "../warsha-pipeline" }
 warsha-backends = { path = "../warsha-backends" }

@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 warsha-core = { path = "../warsha-core" }
+warsha-catalog = { path = "../warsha-catalog" }
 warsha-store = { path = "../warsha-store" }
 warsha-providers = { path = "../warsha-providers" }
 thiserror = { workspace = true }

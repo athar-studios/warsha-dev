@@ -595,7 +595,7 @@ impl SecretaryEngine {
             }
 
             if state.open_topics.is_empty() {
-                return self.finalize_and_persist(state).await;
+                return self.finalize_and_persist(state, daily_cap_cents).await;
             }
 
             let next_topic = state.open_topics[0];
@@ -682,7 +682,7 @@ impl SecretaryEngine {
 
         // Owner says "enough" / "يكفي" → finalize immediately with open topics marked.
         if is_stop_signal(&reply_trimmed) {
-            return self.finalize_and_persist(state).await;
+            return self.finalize_and_persist(state, daily_cap_cents).await;
         }
 
         // Check daily spend cap BEFORE calling the model.
@@ -729,7 +729,7 @@ impl SecretaryEngine {
         }
 
         if state.open_topics.is_empty() {
-            return self.finalize_and_persist(state).await;
+            return self.finalize_and_persist(state, daily_cap_cents).await;
         }
 
         let next_topic = state.open_topics[0];
@@ -781,6 +781,14 @@ impl SecretaryEngine {
             stream: false,
         };
 
+        self.request_with_accounting(state, request).await
+    }
+
+    async fn request_with_accounting(
+        &self,
+        state: &InterviewState,
+        request: ChatRequest,
+    ) -> Result<String, SecretaryError> {
         // Snapshot router outside any long await lock.
         let router = self.providers.read().await.clone();
         let project_key = state.project_id.0.to_string();
@@ -830,18 +838,49 @@ impl SecretaryEngine {
     async fn finalize_and_persist(
         &self,
         mut state: InterviewState,
+        daily_cap_cents: u64,
     ) -> Result<TurnOutcome, SecretaryError> {
+        let spent_today = self
+            .store
+            .today_role_cost_cents(state.project_id, Role::Secretary)
+            .await?;
+        if spent_today >= daily_cap_cents {
+            self.persist(&state).await?;
+            return Ok(TurnOutcome::DailyLimitReached {
+                message: DAILY_LIMIT_REACHED_MESSAGE.to_string(),
+                spent_cents: spent_today,
+                cap_cents: daily_cap_cents,
+                state,
+            });
+        }
         finalize_state(&mut state)?;
         let direction_card = state
             .direction_card
             .clone()
             .unwrap_or_else(|| build_direction_card(&state));
         let idea_text = state.brief.to_idea_text(&direction_card);
-        // The roster is presented with the completed brief. There is no later
-        // accept handler, so this is the production write of one provisioning
-        // row per rostered agent. A proposal stays proposed and starts no work.
+        // Persist a proposed roster and the actual completed brief together.
+        // The owner approves this revision before any pipeline work starts.
         let assessment = crate::staffing::assess_brief(state.project_id.0, &idea_text);
-        let proposal = crate::staffing::propose_staffing(&assessment);
+        let mut proposal = crate::staffing::propose_staffing(&assessment);
+        proposal.spec_kit = idea_text.clone();
+        let persona = warsha_catalog::experts::persona(crate::staffing::HR_EXPERT_ID)
+            .map_err(|error| SecretaryError::InvalidBrief(error.to_string()))?
+            .ok_or_else(|| SecretaryError::InvalidBrief("Mandatory HR expert is missing".into()))?;
+        let consultation = self.request_with_accounting(&state, ChatRequest {
+            model: String::new(),
+            messages: vec![
+                ChatMessage { role: MessageRole::System, content: format!("{persona}\n\nAct as the Secretary's HR consultant. Assess the smallest sufficient delivery team for the completed brief. Name missing skills, explain each hire, and flag unnecessary roles. Do not start work, approve a roster, write code, or change tools. Your advice is shown to the owner before approval.") },
+                ChatMessage { role: MessageRole::User, content: format!("Completed brief:\n{idea_text}\n\nCandidate staffing proposal:\n{}", serde_json::to_string(&proposal)?) },
+            ],
+            temperature: Some(0.2), max_tokens: Some(2048), stream: false,
+        }).await?;
+        if consultation.trim().is_empty() {
+            return Err(SecretaryError::InvalidBrief(
+                "HR consultation returned no assessment".into(),
+            ));
+        }
+        proposal.hr_assessment = consultation;
         crate::staffing::persist_proposal(&self.store, &proposal).await?;
         self.persist(&state).await?;
         Ok(TurnOutcome::Done {
@@ -1428,6 +1467,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn completion_consults_real_hr_persona_and_persists_its_assessment() {
+        let seen = Arc::new(std::sync::Mutex::new(String::new()));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (_dir, store, router, project_id) = test_env(Box::new(CountingProvider {
+            id: "mock".into(),
+            calls: calls.clone(),
+            canned_reply: Some("Keep the delivery team small; the owner must approve.".into()),
+            cost_cents_per_call: 1,
+            seen_system: Some(seen.clone()),
+        }))
+        .await;
+        let engine = SecretaryEngine::new(store.clone(), router, None);
+        engine
+            .start(project_id, None, DEFAULT_SECRETARY_DAILY_CAP_CENTS)
+            .await
+            .unwrap();
+        let before = calls.load(Ordering::SeqCst);
+        engine
+            .turn(
+                project_id,
+                "enough".into(),
+                DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            before + 1,
+            "completion performs a real consultation"
+        );
+        let system = seen.lock().unwrap().clone();
+        assert!(system.contains(
+            warsha_catalog::experts::persona(crate::staffing::HR_EXPERT_ID)
+                .unwrap()
+                .unwrap()
+        ));
+        assert!(system.contains("Do not start work"));
+        let stored = store.project_roster(project_id).await.unwrap().unwrap();
+        assert_eq!(stored.status, "proposed");
+        assert_eq!(
+            stored.proposal["hr_consultant"],
+            crate::staffing::HR_EXPERT_ID
+        );
+        assert_eq!(
+            stored.proposal["hr_assessment"],
+            "Keep the delivery team small; the owner must approve."
+        );
+        assert!(!stored.proposal["spec_kit"].as_str().unwrap().is_empty());
+    }
+
+    #[tokio::test]
     async fn enough_finalizes_with_open_topics_marked() {
         let (_dir, store, router, project_id) =
             test_env(Box::new(warsha_providers::MockProvider::new("mock"))).await;
@@ -1530,10 +1620,22 @@ mod tests {
             }
             other => panic!("expected DailyLimitReached, got {other:?}"),
         }
+        let outcome = engine
+            .turn(
+                project_id,
+                "enough".into(),
+                DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+            )
+            .await
+            .unwrap();
+        assert!(
+            matches!(outcome, TurnOutcome::DailyLimitReached { .. }),
+            "completion must respect the same cap"
+        );
         assert_eq!(
             calls.load(Ordering::SeqCst),
             0,
-            "daily spend cap must prevent any model call"
+            "daily spend cap must prevent any model call, including HR consultation"
         );
     }
 

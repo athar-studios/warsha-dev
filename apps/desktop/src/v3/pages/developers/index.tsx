@@ -288,7 +288,17 @@ const DevelopersPage: React.FC = () => {
         setError(t('developers.error'));
       }
     })();
-  }, [client, runId, projectId, events, sessions, subtasks]);
+  }, [client, runId, projectId, events, sessions, subtasks, t]);
+
+  const spendByRole = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const event of events ?? []) {
+      if (event.role === null || event.costCents === null || !Number.isFinite(event.costCents)) continue;
+      const key = canonicalRoleKey(event.role) ?? event.role;
+      totals.set(key, (totals.get(key) ?? 0) + event.costCents);
+    }
+    return totals;
+  }, [events]);
 
   const cost = runCostCents(events ?? []);
   const packets = costPerPacketCents(events ?? [], subtasks ?? []);
@@ -406,10 +416,14 @@ const DevelopersPage: React.FC = () => {
                 <th>{t('developers.provisioning.tools')}</th>
                 <th>{t('developers.provisioning.source')}</th>
                 <th>{t('developers.provisioning.audited')}</th>
+                <th>{t('developers.provisioning.spend')}</th>
               </tr>
             </thead>
             <tbody>
-              {provisioning.map((record) => (
+              {provisioning.map((record) => {
+                const roleKey = canonicalRoleKey(record.role) ?? record.role;
+                const roleSpend = spendByRole.get(roleKey);
+                return (
                 <tr key={record.agentId} data-testid="developers-provisioning-row">
                   <td>{record.agentId}</td>
                   <td>{roleName(record.role)}</td>
@@ -429,8 +443,10 @@ const DevelopersPage: React.FC = () => {
                       ? t('developers.provisioning.audited')
                       : t('developers.provisioning.not_audited')}
                   </td>
+                  <td>{roleSpend === undefined ? '—' : centsLabel(roleSpend, t)}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

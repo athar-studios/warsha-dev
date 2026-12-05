@@ -51,6 +51,97 @@ async fn test_list_backends_returns_opencode_entry() {
     let _installed: bool = opencode.installed;
 }
 
+#[tokio::test]
+async fn expert_staffing_edits_require_owner_and_fresh_proposed_revision() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, store) = crate::tests::test_state(temp.path()).await;
+    let project = warsha_core::Project {
+        id: ProjectId::new(),
+        name: "Staffed".into(),
+        ..Default::default()
+    };
+    store.create_project(&project).await.unwrap();
+    let mut proposal =
+        crate::staffing::propose_staffing(&crate::staffing::assess_brief(project.id.0, "timer"));
+    proposal.spec_kit = "Accessible timer".into();
+    crate::staffing::persist_proposal(&store, &proposal)
+        .await
+        .unwrap();
+    let rpc = WarshaRpc::new(state);
+    let owner = owner();
+    let expected_members = proposal.roster.members.len();
+    let members = proposal.roster.members;
+    assert!(rpc
+        .edit_staffing(&RpcExtensions::new(), project.id, 1, members.clone())
+        .await
+        .is_err());
+    rpc.edit_staffing(&owner, project.id, 1, members.clone())
+        .await
+        .unwrap();
+    assert!(rpc.approve_staffing(&owner, project.id, 1).await.is_err());
+    rpc.approve_staffing(&owner, project.id, 2).await.unwrap();
+    assert!(rpc
+        .edit_staffing(&owner, project.id, 2, members)
+        .await
+        .is_err());
+    let saved = store.project_roster(project.id).await.unwrap().unwrap();
+    assert_eq!(saved.status, "approved");
+    assert!(
+        saved.proposal["personas"]["engineering/engineering-software-architect"]
+            .as_str()
+            .unwrap()
+            .contains("Software")
+    );
+    assert_eq!(
+        saved.proposal["provisioning"].as_array().unwrap().len(),
+        expected_members
+    );
+    let restaffed = rpc
+        .restaff_staffing(&owner, project.id, Some("Add payments billing".into()))
+        .await
+        .unwrap();
+    assert_eq!(restaffed["status"], "proposed");
+    assert_eq!(restaffed["revision"], 3);
+    let members_after: Vec<&str> = restaffed["proposal"]["roster"]["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["expert_id"].as_str())
+        .collect();
+    assert!(members_after.contains(&"security/security-appsec-engineer"));
+}
+
+#[tokio::test]
+async fn expert_teams_validate_members_and_preserve_builtins() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = crate::tests::test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state);
+    let actor = owner();
+    let original =
+        serde_json::to_value(&warsha_catalog::experts::catalog().unwrap().teams[0]).unwrap();
+    assert!(rpc
+        .save_expert_team(&RpcExtensions::new(), original.clone(), true)
+        .await
+        .is_err());
+    rpc.save_expert_team(&actor, original.clone(), true)
+        .await
+        .unwrap();
+    let listed = rpc.list_experts(&actor).await.unwrap();
+    assert_eq!(listed["teams"][0]["enabled"], true);
+    let mut edited = original.clone();
+    edited["name"] = serde_json::json!("Changed built-in");
+    assert!(rpc
+        .save_expert_team(&actor, edited.clone(), true)
+        .await
+        .is_err());
+    edited["id"] = serde_json::json!("custom/team");
+    rpc.save_expert_team(&actor, edited.clone(), false)
+        .await
+        .unwrap();
+    edited["members"] = serde_json::json!([edited["lead"].clone()]);
+    assert!(rpc.save_expert_team(&actor, edited, false).await.is_err());
+}
+
 /// Catalog actions reject arbitrary commands before any process can start.
 #[tokio::test]
 async fn round14_catalog_installers_are_reviewed_and_extensions_preserve_edits() {
