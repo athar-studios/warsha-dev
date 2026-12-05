@@ -1,11 +1,14 @@
 import type { ProjectSummary, RunSummary } from '@warsha/client';
 import { useT } from '@warsha/i18n/v3';
 import { Banner, Button, IconPlus, Skeleton, StatusPill } from '@warsha/ui/v3';
-import React from 'react';
+import React, { useState } from 'react';
 
 import { getStatusLabelKey, mapRunStatusToPill } from '../helpers';
 
 import { RunModeChip } from './RunModeChip';
+
+/** How many runs one project shows before "Show more" — a busy project can hold thousands. */
+export const RUN_WINDOW = 50;
 
 export interface BenchRailProps {
   projects: ProjectSummary[];
@@ -29,6 +32,7 @@ export const BenchRail: React.FC<BenchRailProps> = ({
   onRetryProjects,
 }) => {
   const t = useT();
+  const [shownByProject, setShownByProject] = useState<Record<string, number>>({});
 
   return (
     <nav
@@ -146,7 +150,7 @@ export const BenchRail: React.FC<BenchRailProps> = ({
                     {displayProjectName}
                   </div>
 
-                  {runs.map((run, idx) => {
+                  {runs.slice(0, shownByProject[project.id] ?? RUN_WINDOW).map((run, idx) => {
                     const isSelected = run.id === activeRunId && project.id === activeProjectId;
                     const pillState = mapRunStatusToPill(run.status);
                     return (
@@ -191,6 +195,25 @@ export const BenchRail: React.FC<BenchRailProps> = ({
                       </button>
                     );
                   })}
+                  {runs.length > (shownByProject[project.id] ?? RUN_WINDOW) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-action="bench.runs.show_more"
+                      data-testid={`bench-runs-show-more-${project.id}`}
+                      onClick={() =>
+                        setShownByProject((prev) => ({
+                          ...prev,
+                          [project.id]: (prev[project.id] ?? RUN_WINDOW) + RUN_WINDOW,
+                        }))
+                      }
+                    >
+                      {t('bench.rail.show_more_runs', {
+                        shown: String(Math.min(shownByProject[project.id] ?? RUN_WINDOW, runs.length)),
+                        total: String(runs.length),
+                      })}
+                    </Button>
+                  )}
                 </div>
               );
             })}

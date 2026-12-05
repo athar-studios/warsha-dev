@@ -32,11 +32,11 @@ import { RouterProvider } from '../../router';
 import { AdvancedComposer } from './components/AdvancedComposer';
 import { BenchDecisionCard } from './components/BenchDecisionCard';
 import { BenchHeader } from './components/BenchHeader';
-import { BenchRail } from './components/BenchRail';
+import { BenchRail, RUN_WINDOW } from './components/BenchRail';
 import { BenchTabs } from './components/BenchTabs';
 import { StageStrip } from './components/StageStrip';
 import { getStatusLabelKey, mapRunStatusToPill } from './helpers';
-import { ArtifactsTab } from './tabs/ArtifactsTab';
+import { ARTIFACT_WINDOW, ArtifactsTab } from './tabs/ArtifactsTab';
 import { AssistantTab } from './tabs/AssistantTab';
 import { ChangesTab } from './tabs/ChangesTab';
 import { CostTab } from './tabs/CostTab';
@@ -1394,5 +1394,91 @@ describe("TerminalTab — agent MCP call lines and the run's end (R-EXT-2)", () 
       'Run finished: failed'
     );
     expect(screen.getAllByTestId('bench-terminal-run-finished')).toHaveLength(1);
+  });
+});
+
+describe('Bench list scale (P2)', () => {
+  const manyRuns = (count: number): RunSummary[] =>
+    Array.from({ length: count }, (_, i) => ({
+      ...SAMPLE_RUN,
+      id: `run-${i}` as RunId,
+    }));
+
+  it('BenchRail mounts one window of runs per project and grows by one window per click', () => {
+    const total = RUN_WINDOW * 2 + 20;
+    renderWithProviders(
+      <BenchRail
+        projects={[SAMPLE_PROJECT]}
+        projectsStatus="ready"
+        runsByProject={{ 'proj-1': manyRuns(total) }}
+        activeProjectId="proj-1"
+        activeRunId="run-0"
+        onNewProject={vi.fn()}
+        onSelectRun={vi.fn()}
+        onRetryProjects={vi.fn()}
+      />,
+      undefined,
+      'en'
+    );
+
+    const mounted = (): number => document.querySelectorAll('[data-action="bench.run.select"]').length;
+    expect(mounted()).toBe(RUN_WINDOW);
+    expect(screen.getByText(`Run #${total}`)).toBeInTheDocument();
+    expect(screen.queryByText(`Run #${total - RUN_WINDOW}`)).not.toBeInTheDocument();
+
+    const more = screen.getByTestId('bench-runs-show-more-proj-1');
+    expect(more).toHaveTextContent(`Show more runs (${RUN_WINDOW} of ${total})`);
+    fireEvent.click(more);
+    expect(mounted()).toBe(RUN_WINDOW * 2);
+    // Numbering is positional in the FULL list, so a revealed run keeps its true number.
+    expect(screen.getByText(`Run #${total - RUN_WINDOW}`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('bench-runs-show-more-proj-1'));
+    expect(mounted()).toBe(total);
+    expect(screen.queryByTestId('bench-runs-show-more-proj-1')).not.toBeInTheDocument();
+  });
+
+  it('BenchRail shows no button when the project fits in one window, and windows each project alone', () => {
+    const other = { ...SAMPLE_PROJECT, id: 'proj-2' as ProjectId, name: 'Second' };
+    renderWithProviders(
+      <BenchRail
+        projects={[SAMPLE_PROJECT, other]}
+        projectsStatus="ready"
+        runsByProject={{ 'proj-1': manyRuns(RUN_WINDOW), 'proj-2': manyRuns(RUN_WINDOW + 5) }}
+        activeProjectId="proj-1"
+        activeRunId="run-0"
+        onNewProject={vi.fn()}
+        onSelectRun={vi.fn()}
+        onRetryProjects={vi.fn()}
+      />,
+      undefined,
+      'en'
+    );
+
+    expect(screen.queryByTestId('bench-runs-show-more-proj-1')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('bench-runs-show-more-proj-2'));
+    expect(screen.queryByTestId('bench-runs-show-more-proj-2')).not.toBeInTheDocument();
+  });
+
+  it('ArtifactsTab mounts one window of artifacts and reveals the rest on request', () => {
+    const total = ARTIFACT_WINDOW + 7;
+    const artifacts: RunArtifact[] = Array.from({ length: total }, (_, i) => ({
+      ...SAMPLE_ARTIFACTS[0],
+      name: `artifact_${i}`,
+      version: i + 1,
+    }));
+    renderWithProviders(<ArtifactsTab artifacts={artifacts} />, undefined, 'en');
+
+    expect(screen.getAllByText(/^artifact_\d+$/)).toHaveLength(ARTIFACT_WINDOW);
+    expect(screen.queryByText(`artifact_${ARTIFACT_WINDOW}`)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('bench-artifacts-show-more'));
+    expect(screen.getAllByText(/^artifact_\d+$/)).toHaveLength(total);
+    expect(screen.queryByTestId('bench-artifacts-show-more')).not.toBeInTheDocument();
+  });
+
+  it('ArtifactsTab keeps the small case unchanged: no button at or under one window', () => {
+    renderWithProviders(<ArtifactsTab artifacts={SAMPLE_ARTIFACTS} />, undefined, 'en');
+    expect(screen.queryByTestId('bench-artifacts-show-more')).not.toBeInTheDocument();
   });
 });

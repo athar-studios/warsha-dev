@@ -13,6 +13,9 @@ import React, { useState } from 'react';
 
 import { copyTextToClipboard } from '../helpers';
 
+/** Artifacts rendered before "Show more"; a long run accumulates many versions. */
+export const ARTIFACT_WINDOW = 50;
+
 export interface ArtifactsTabProps {
   artifacts: RunArtifact[];
 }
@@ -20,6 +23,7 @@ export interface ArtifactsTabProps {
 export const ArtifactsTab: React.FC<ArtifactsTabProps> = ({ artifacts }) => {
   const t = useT();
   const [selectedArtifact, setSelectedArtifact] = useState<RunArtifact | null>(null);
+  const [shown, setShown] = useState(ARTIFACT_WINDOW);
 
   const handleCopyPath = (name: string) => {
     copyTextToClipboard(`artifacts/${name}`);
@@ -64,7 +68,7 @@ export const ArtifactsTab: React.FC<ArtifactsTabProps> = ({ artifacts }) => {
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--w-space-2)' }}>
-          {artifacts.map((art) => (
+          {artifacts.slice(0, shown).map((art) => (
             <Card
               key={art.name}
               data-testid={`bench-artifact-item-${art.name}`}
@@ -112,6 +116,20 @@ export const ArtifactsTab: React.FC<ArtifactsTabProps> = ({ artifacts }) => {
               </div>
             </Card>
           ))}
+          {artifacts.length > shown && (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-action="bench.artifacts.show_more"
+              data-testid="bench-artifacts-show-more"
+              onClick={() => setShown((count) => count + ARTIFACT_WINDOW)}
+            >
+              {t('bench.artifacts.show_more', {
+                shown: String(Math.min(shown, artifacts.length)),
+                total: String(artifacts.length),
+              })}
+            </Button>
+          )}
         </div>
       )}
 

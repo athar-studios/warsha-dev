@@ -1,3 +1,7 @@
+## D-RN-P2-1 — window with Show more instead of scroll virtualization for grouped lists (2026-12-05)
+- Variable-height nested lists (project groups, artifact cards with previews) cannot use the fixed-row VirtualList without measuring; a window of 50 plus an explicit Show more bounds the DOM and keeps keyboard order, find-in-page and RTL layout intact.
+- Numbering uses the full list length, so windowing never renumbers a run.
+
 ## D-RN-P1-1 — events listener is a separate, explicit client input (2026-12-05)
 - The events endpoint cannot be derived from the RPC base (two listeners, two ports), so the client takes it as an explicit third argument instead of guessing; an absent value falls back to the RPC base only because the remote app serves both behind one origin.
 - The live-daemon proof is opt-in via WARSHA_LIVE_DAEMON_BIN rather than always on: it needs a built binary and a free loopback port, and a skipped suite is reported as skipped, not as a pass.
