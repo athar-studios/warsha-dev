@@ -313,15 +313,15 @@ pub fn propose_staffing(assessment: &ProjectAssessment) -> StaffingProposal {
     }
 }
 
-/// Persist every provisioning record of a proposal. Re-proposing the same agent
-/// replaces that agent's row; other agents on the project are left as stored.
+/// Persist every provisioning record of a proposal and synchronize the project's
+/// `agent_provisioning` table with the exact rostered members.
 pub async fn persist_proposal(
     store: &Store,
     proposal: &StaffingProposal,
 ) -> Result<(), StoreError> {
-    for record in &proposal.provisioning {
-        store.save_provisioning(record).await?;
-    }
+    store
+        .replace_project_provisioning(proposal.roster.project_id, &proposal.provisioning)
+        .await?;
     store
         .propose_roster(
             warsha_core::ProjectId(proposal.roster.project_id),

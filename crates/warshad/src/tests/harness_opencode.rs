@@ -75,13 +75,19 @@ async fn expert_staffing_edits_require_owner_and_fresh_proposed_revision() {
         .edit_staffing(&RpcExtensions::new(), project.id, 1, members.clone())
         .await
         .is_err());
-    rpc.edit_staffing(&owner, project.id, 1, members.clone())
+    let members_after_edit = vec![members[0].clone()];
+    rpc.edit_staffing(&owner, project.id, 1, members_after_edit.clone())
         .await
         .unwrap();
-    assert!(rpc.approve_staffing(&owner, project.id, 1).await.is_err());
-    rpc.approve_staffing(&owner, project.id, 2).await.unwrap();
+    let provisioned_after_edit = store.list_provisioning(project.id.0).await.unwrap();
+    assert_eq!(provisioned_after_edit.len(), 1);
+    rpc.edit_staffing(&owner, project.id, 2, members.clone())
+        .await
+        .unwrap();
+    assert!(rpc.approve_staffing(&owner, project.id, 2).await.is_err());
+    rpc.approve_staffing(&owner, project.id, 3).await.unwrap();
     assert!(rpc
-        .edit_staffing(&owner, project.id, 2, members)
+        .edit_staffing(&owner, project.id, 3, members)
         .await
         .is_err());
     let saved = store.project_roster(project.id).await.unwrap().unwrap();
@@ -96,12 +102,16 @@ async fn expert_staffing_edits_require_owner_and_fresh_proposed_revision() {
         saved.proposal["provisioning"].as_array().unwrap().len(),
         expected_members
     );
+    assert_eq!(
+        store.list_provisioning(project.id.0).await.unwrap().len(),
+        expected_members
+    );
     let restaffed = rpc
         .restaff_staffing(&owner, project.id, Some("Add payments billing".into()))
         .await
         .unwrap();
     assert_eq!(restaffed["status"], "proposed");
-    assert_eq!(restaffed["revision"], 3);
+    assert_eq!(restaffed["revision"], 4);
     let members_after: Vec<&str> = restaffed["proposal"]["roster"]["members"]
         .as_array()
         .unwrap()

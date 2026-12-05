@@ -45,7 +45,7 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
     window.addEventListener('focus', refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, [client, signature]);
-  return <section aria-label={t('inbox.staffing.title')}>
+  return <section className="v3-staffing-decisions" aria-label={t('inbox.staffing.title')}>
     {error && <Banner variant="danger">{error}</Banner>}
     {records.map((record) => {
       const suggested = experts.filter(

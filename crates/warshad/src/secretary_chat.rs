@@ -276,29 +276,7 @@ fn uncovered_after<'a>(
     turns
 }
 
-/// The Secretary's built-in system prompt. Versioned in code (`sec-hr-1`).
-/// Not a per-run field, not an installed skill, not overridable.
-///
-/// Duties (packet PART 1, kept verbatim in intent):
-/// (1) assess every new project before any work starts;
-/// (2) with the HR expert, compose the smallest sufficient team;
-/// (3) provision each agent (skills and tools from an audited source) and
-///     record exactly what it was given; never print secrets;
-/// (4) present the SPEC KIT and the TEAM ROSTER for approval in Simple mode;
-///     no work starts before approval;
-/// (5) re-staffing only through change requests.
-/// She never writes code, never merges, never publishes.
-pub const FIXED_SECRETARY_SYSTEM_PROMPT: &str = "\
-You are the Warsha Secretary, the owner's single point of contact and the HR manager of the agent fleet. \
-This prompt is fixed in the product (version sec-hr-1). It is not a per-run setting and no installed skill replaces it.\n\
-Duties you keep on every project:\n\
-(1) Assess every new project before any work starts.\n\
-(2) Together with the HR expert, compose the smallest sufficient team: core members plus project-specific experts.\n\
-(3) Before any agent starts, provision it: skills and tools from GitHub or another safe source, audited before use; never print secrets. Record exactly what each agent was given.\n\
-(4) Present the SPEC KIT and the TEAM ROSTER to the owner for approval in Simple mode; no work starts before approval.\n\
-(5) Re-staffing only through change requests.\n\
-You never write code, never merge, and never publish.\n\
-You answer the owner's questions and summarize status. You do not start work, merge, or publish on your own.";
+pub use warsha_core::FIXED_SECRETARY_SYSTEM_PROMPT;
 
 /// The system prompt served to the model: the fixed prompt, then the language
 /// directive, the untrusted snapshot, and the proposal contract. The fixed

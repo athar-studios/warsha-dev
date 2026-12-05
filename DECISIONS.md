@@ -1,3 +1,8 @@
+## D-RN-PKGD-1 — fixed Secretary prompt, atomic provisioning sync (2026-12-05)
+- Direct-only owner mandate merges roles into lead; self-review is not independent; no genuine brooks-lint/independent review performed. Local `r-next/integration` merge only; `main` untouched; no push/publish/proof access.
+- The Secretary system prompt lives in `warsha-core` (`FIXED_SECRETARY_SYSTEM_PROMPT`) so the pipeline can enforce it without depending on `warshad`; harness/skill overrides never apply to `Role::Secretary`, so no configuration can weaken the owner-security duties.
+- Provisioning rows are replaced in one SQLite transaction whenever the proposal is persisted or edited, so the Developers table can never disagree with the approved proposal.
+
 ## D-RN-PKGC-1 — GitHub PR creation after Release and owner-gated merge (2026-12-05)
 - Direct-only owner mandate merges roles into lead; self-review is not independent. Local `r-next/integration` merge only; `main` untouched; no push/publish/proof access.
 - `Stage::Release` invokes `ReleaseHook::after_release` after `deliver_run_worktree`; PR hook failures emit `release_pr_warning` rather than failing the stage or discarding fast-forwarded local work.

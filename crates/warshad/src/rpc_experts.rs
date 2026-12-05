@@ -282,6 +282,7 @@ impl WarshaRpc {
             .iter()
             .map(|member| crate::staffing::record_for(project_id.0, member, chrono::Utc::now()))
             .collect();
+        let provisioning = proposal.provisioning.clone();
         let value = serde_json::to_value(proposal).map_err(rpc_error)?;
         if !self
             .state
@@ -292,6 +293,11 @@ impl WarshaRpc {
         {
             return Err(rpc_invalid_params("Only the current proposed revision can be edited; approved teams require a change request"));
         }
+        self.state
+            .store
+            .replace_project_provisioning(project_id.0, &provisioning)
+            .await
+            .map_err(rpc_error)?;
         Ok(())
     }
 
@@ -392,7 +398,7 @@ impl WarshaRpc {
                 messages: vec![
                     warsha_providers::ChatMessage {
                         role: warsha_providers::MessageRole::System,
-                        content: format!("{persona}\n\nAct as the Secretary's HR consultant. Re-evaluate the smallest sufficient delivery team for this project. Name missing skills, explain each hire, and flag unnecessary roles. Do not approve a roster or start work."),
+                        content: format!("{}\n\nConsulted HR expert ({}):\n{persona}\n\nAct as the Secretary's HR consultant. Re-evaluate the smallest sufficient delivery team for this project. Name missing skills, explain each hire, and flag unnecessary roles. Do not approve a roster or start work.", crate::secretary_chat::FIXED_SECRETARY_SYSTEM_PROMPT, crate::staffing::HR_EXPERT_ID),
                     },
                     warsha_providers::ChatMessage {
                         role: warsha_providers::MessageRole::User,
