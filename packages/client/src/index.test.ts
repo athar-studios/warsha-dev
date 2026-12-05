@@ -3645,3 +3645,42 @@ describe('project source options client methods', () => {
     expect(project.repoUrl).toBe('https://github.com/octo/demo.git');
   });
 });
+
+describe('WarshaClient.watchEvents endpoint', () => {
+  beforeEach(() => {
+    FakeWebSocket.reset();
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('dials the events listener, not the RPC listener, when the daemon reports both', () => {
+    // The daemon serves JSON-RPC and `/events` on two different ports (`warshad.endpoint`
+    // publishes `rpc_url` and `ws_url` separately); dialling the RPC base is refused.
+    const client = createClient('http://127.0.0.1:36063', TOKEN, 'ws://127.0.0.1:37645/');
+    const subscription = client.watchEvents({ onEvent: () => undefined });
+
+    expect(FakeWebSocket.last().url).toBe('ws://127.0.0.1:37645/events');
+    subscription.close();
+  });
+
+  it('falls back to the RPC base only when no events URL is given (one-origin deployments)', () => {
+    for (const eventsUrl of [undefined, '', '   ']) {
+      FakeWebSocket.reset();
+      const client = createClient('http://127.0.0.1:36063/', TOKEN, eventsUrl);
+      const subscription = client.watchEvents({ onEvent: () => undefined });
+
+      expect(FakeWebSocket.last().url).toBe('ws://127.0.0.1:36063/events');
+      subscription.close();
+    }
+  });
+
+  it('never leaks the token into the dialled URL', () => {
+    const client = createClient('http://127.0.0.1:36063', TOKEN, 'ws://127.0.0.1:37645');
+    client.watchEvents({ onEvent: () => undefined }).close();
+
+    expect(FakeWebSocket.last().url).not.toContain(TOKEN);
+  });
+});

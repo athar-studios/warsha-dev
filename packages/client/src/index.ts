@@ -2721,17 +2721,29 @@ export class WarshaClient
   implements WarshaWiringApi, WarshaWave2Api, WarshaMcpApi, WarshaMcpConnectionsApi
 {
   private baseUrl: string;
+  private eventsUrl: string;
   private token: string;
   private requestId = 0;
 
-  constructor(baseUrl: string, token: string) {
+  /**
+   * @param baseUrl the JSON-RPC base (`daemon_url`).
+   * @param token the daemon bearer token.
+   * @param eventsUrl where `/events` is served (`daemon_ws_url`). The daemon serves RPC and
+   *   `/events` on two different listeners, so the stream cannot be derived from `baseUrl`; it
+   *   defaults to `baseUrl` only for deployments that put both behind one origin (the remote app).
+   */
+  constructor(baseUrl: string, token: string, eventsUrl?: string) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.eventsUrl =
+      eventsUrl !== undefined && eventsUrl.trim() !== ''
+        ? eventsUrl.replace(/\/+$/, '')
+        : this.baseUrl;
     this.token = token;
   }
 
   /** Open the authenticated event stream without exposing connection credentials to UI code. */
   watchEvents(options: Omit<SubscribeEventsOptions, 'url' | 'token'>): EventSubscription {
-    return subscribeEvents({ ...options, url: this.baseUrl, token: this.token });
+    return subscribeEvents({ ...options, url: this.eventsUrl, token: this.token });
   }
 
   private async rpc<T>(method: string, params?: unknown): Promise<T> {
@@ -5105,8 +5117,8 @@ export function subscribeEvents(options: SubscribeEventsOptions): EventSubscript
   };
 }
 
-export function createClient(baseUrl: string, token: string): WarshaClient {
-  return new WarshaClient(baseUrl, token);
+export function createClient(baseUrl: string, token: string, eventsUrl?: string): WarshaClient {
+  return new WarshaClient(baseUrl, token, eventsUrl);
 }
 
 /** Wire DTOs for the read-only first-run preflights. */
