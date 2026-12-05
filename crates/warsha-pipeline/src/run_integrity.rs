@@ -14,6 +14,7 @@ impl<S: crate::settings::SettingsProvider> crate::PipelineEngine<S> {
             read_only_backstop: self.read_only_backstop,
             run_controls: self.run_controls.clone(),
             live_sessions: self.live_sessions.clone(),
+            release_hook: self.release_hook.clone(),
         }
     }
 }

@@ -108,6 +108,44 @@ pub fn branch_name_for_run(run_id: RunId) -> String {
     format!("warsha/{run_id}")
 }
 
+/// Extract `(owner, repo)` from a GitHub remote or repository URL.
+pub fn parse_github_owner_repo(url: &str) -> Option<(String, String)> {
+    let trimmed = url.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    let path_part = if let Some(rest) = trimmed.strip_prefix("git@github.com:") {
+        rest
+    } else if let Some(rest) = trimmed.strip_prefix("ssh://git@github.com/") {
+        rest
+    } else {
+        let idx = trimmed.find("://")?;
+        let after_scheme = &trimmed[idx + 3..];
+        let (host_port, rest) = after_scheme.split_once('/')?;
+        let host_without_user = host_port.rsplit_once('@').map_or(host_port, |(_, h)| h);
+        let host = host_without_user
+            .split_once(':')
+            .map_or(host_without_user, |(h, _)| h);
+        if !host.eq_ignore_ascii_case("github.com") {
+            return None;
+        }
+        rest
+    };
+
+    let clean = path_part.strip_suffix(".git").unwrap_or(path_part);
+    let mut parts = clean.split('/').filter(|s| !s.is_empty());
+    let owner = parts.next()?.trim();
+    let repo = parts.next()?.trim();
+    if owner.is_empty() || repo.is_empty() || parts.next().is_some() {
+        return None;
+    }
+    if owner.contains("..") || repo.contains("..") {
+        return None;
+    }
+    Some((owner.to_string(), repo.to_string()))
+}
+
 /// A local Git repository driven through the `git` CLI.
 pub struct GitRepo {
     path: PathBuf,
@@ -193,9 +231,109 @@ impl GitRepo {
 
     /// Push `branch` to `remote`.
     pub fn push(&self, remote: &str, branch: &str) -> Result<()> {
+        self.push_with_token(remote, branch, None)
+    }
+
+    /// Return the currently checked-out branch name (`HEAD` when detached).
+    pub fn current_branch(&self) -> Result<String> {
+        let branch = self.run(&["rev-parse", "--abbrev-ref", "HEAD"])?;
+        Ok(branch.trim().to_string())
+    }
+
+    /// Return the configured URL for `remote`, if present.
+    pub fn remote_url(&self, remote: &str) -> Result<Option<String>> {
+        validate_ref_arg("remote name", remote)?;
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(self.path.as_os_str())
+            .args(["remote", "get-url", remote])
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .map_err(|e| GitError::Git(format!("could not run git: {e}")))?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if url.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(url))
+        }
+    }
+
+    /// Resolve the default branch name for `remote`, falling back to local `main`/`master`.
+    pub fn default_branch(&self, remote: &str) -> Option<String> {
+        if validate_ref_arg("remote name", remote).is_ok() {
+            let ref_name = format!("refs/remotes/{remote}/HEAD");
+            if let Ok(sym) = self.run(&["symbolic-ref", "--short", &ref_name]) {
+                let trimmed = sym.trim();
+                let prefix = format!("{remote}/");
+                let branch = trimmed.strip_prefix(&prefix).unwrap_or(trimmed).trim();
+                if !branch.is_empty() {
+                    return Some(branch.to_string());
+                }
+            }
+        }
+        for candidate in ["main", "master"] {
+            let ref_path = format!("refs/heads/{candidate}");
+            if self
+                .run(&["show-ref", "--verify", "--quiet", &ref_path])
+                .is_ok()
+            {
+                return Some(candidate.to_string());
+            }
+        }
+        None
+    }
+
+    /// Push `branch` to `remote`, injecting a transient HTTP Authorization header
+    /// when `remote` uses HTTP(S) and a token is provided.
+    pub fn push_with_token(&self, remote: &str, branch: &str, token: Option<&str>) -> Result<()> {
         validate_ref_arg("remote name", remote)?;
         validate_ref_arg("branch name", branch)?;
-        self.run(&["push", remote, branch])?;
+        let clean_token = token.map(str::trim).filter(|t| !t.is_empty());
+        let is_http_remote = self
+            .remote_url(remote)?
+            .map(|url| url.starts_with("https://") || url.starts_with("http://"))
+            .unwrap_or(false);
+
+        let mut cmd = Command::new("git");
+        cmd.arg("-C")
+            .arg(self.path.as_os_str())
+            .args(["push", "-u", remote, branch])
+            .env("GIT_TERMINAL_PROMPT", "0");
+
+        if is_http_remote {
+            if let Some(tok) = clean_token {
+                let encoded = encode_base64(format!("x-access-token:{tok}").as_bytes());
+                cmd.env("GIT_CONFIG_COUNT", "1")
+                    .env("GIT_CONFIG_KEY_0", "http.extraHeader")
+                    .env(
+                        "GIT_CONFIG_VALUE_0",
+                        format!("Authorization: Basic {encoded}"),
+                    );
+            }
+        }
+
+        let output = cmd
+            .output()
+            .map_err(|e| GitError::Git(format!("could not run git: {e}")))?;
+
+        if !output.status.success() {
+            let mut stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            if let Some(tok) = clean_token {
+                stderr = stderr.replace(tok, "[REDACTED]");
+            }
+            let detail = if stderr.is_empty() {
+                output.status.to_string()
+            } else {
+                stderr
+            };
+            return Err(GitError::Git(format!(
+                "git push -u {remote} {branch} failed: {detail}"
+            )));
+        }
+
         Ok(())
     }
 
@@ -1109,6 +1247,30 @@ impl ProjectTemplate {
     }
 }
 
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = *chunk.get(1).unwrap_or(&0);
+        let b2 = *chunk.get(2).unwrap_or(&0);
+        let triple = ((b0 as u32) << 16) | ((b1 as u32) << 8) | (b2 as u32);
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 mod tests {
@@ -1323,5 +1485,30 @@ mod tests {
         let without_clone: Repository = serde_json::from_str(r#"{"id":2,"name":"demo2"}"#)
             .expect("deserialize without clone_url");
         assert_eq!(without_clone.clone_url, "");
+    }
+
+    #[test]
+    fn parse_github_owner_repo_supports_https_and_ssh() {
+        assert_eq!(
+            parse_github_owner_repo("https://github.com/acme/warsha-app.git"),
+            Some(("acme".to_string(), "warsha-app".to_string()))
+        );
+        assert_eq!(
+            parse_github_owner_repo("https://github.com/acme/warsha-app/"),
+            Some(("acme".to_string(), "warsha-app".to_string()))
+        );
+        assert_eq!(
+            parse_github_owner_repo("git@github.com:acme/warsha-app.git"),
+            Some(("acme".to_string(), "warsha-app".to_string()))
+        );
+        assert_eq!(
+            parse_github_owner_repo("ssh://git@github.com/acme/warsha-app.git"),
+            Some(("acme".to_string(), "warsha-app".to_string()))
+        );
+        assert_eq!(
+            parse_github_owner_repo("https://gitlab.com/acme/app.git"),
+            None
+        );
+        assert_eq!(parse_github_owner_repo("/tmp/local-repo"), None);
     }
 }

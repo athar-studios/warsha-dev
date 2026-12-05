@@ -946,6 +946,56 @@ pub trait WarshaApi {
         project_id: String,
         rules: ToolRulesReply,
     ) -> RpcResult<ToolRulesReply>;
+
+    /// List pull requests tracked for a project (or all projects when omitted).
+    #[method(name = "prs.list", with_extensions)]
+    async fn list_pull_requests(
+        &self,
+        project_id: Option<ProjectId>,
+    ) -> RpcResult<Vec<PullRequestRecord>>;
+
+    /// Get one tracked pull request by record id.
+    #[method(name = "prs.get", with_extensions)]
+    async fn get_pull_request(&self, id: String) -> RpcResult<Option<PullRequestRecord>>;
+
+    /// Push the run branch and create a GitHub pull request for a run.
+    #[method(name = "prs.create", with_extensions)]
+    async fn create_pull_request(
+        &self,
+        run_id: RunId,
+        title: Option<String>,
+        body: Option<String>,
+        base: Option<String>,
+        draft: Option<bool>,
+    ) -> RpcResult<PullRequestRecord>;
+
+    /// Fetch live GitHub PR state and CI checks for a tracked pull request.
+    #[method(name = "prs.checks", with_extensions)]
+    async fn pull_request_checks(&self, id: String) -> RpcResult<PullRequestChecksSummary>;
+
+    /// Approve the explicit PR merge gate so `prs.merge` can execute.
+    #[method(name = "prs.approve_merge", with_extensions)]
+    async fn approve_pull_request_merge(
+        &self,
+        id: String,
+        merge_method: Option<PullRequestMergeMethod>,
+    ) -> RpcResult<PullRequestRecord>;
+
+    /// Reject / block the explicit PR merge gate with a human reason.
+    #[method(name = "prs.reject_merge", with_extensions)]
+    async fn reject_pull_request_merge(
+        &self,
+        id: String,
+        reason: Option<String>,
+    ) -> RpcResult<PullRequestRecord>;
+
+    /// Merge an approved pull request on GitHub (hard-blocked unless merge gate is approved).
+    #[method(name = "prs.merge", with_extensions)]
+    async fn merge_pull_request(
+        &self,
+        id: String,
+        merge_method: Option<PullRequestMergeMethod>,
+    ) -> RpcResult<PullRequestRecord>;
 }
 
 /// The deny/ask/allow pattern lists one rules scope carries (B3). Patterns are

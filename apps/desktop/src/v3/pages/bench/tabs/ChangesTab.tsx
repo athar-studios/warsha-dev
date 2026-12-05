@@ -15,10 +15,12 @@ import {
 import React, { useState } from 'react';
 
 import { useClient } from '../../../app/ClientContext';
+import { PullRequestPanel } from '../../../components/PullRequestPanel';
 
 import { EvidenceCard } from './EvidenceCard';
 
 export interface ChangesTabProps {
+  projectId?: string;
   runId: string;
   artifacts: RunArtifact[];
   /** The run's current stage: Gate C evidence is collectable only there. */
@@ -32,6 +34,7 @@ export interface ChangesTabProps {
 }
 
 export const ChangesTab: React.FC<ChangesTabProps> = ({
+  projectId,
   runId,
   artifacts,
   runStage = '',
@@ -108,6 +111,10 @@ export const ChangesTab: React.FC<ChangesTabProps> = ({
         onCollect={onCollectEvidence}
         onOpenFile={onOpenFile}
       />
+
+      {projectId ? (
+        <PullRequestPanel projectId={projectId} runId={runId} allowCreate />
+      ) : null}
 
       <Card
         title={t('bench.changes.handoff_title')}

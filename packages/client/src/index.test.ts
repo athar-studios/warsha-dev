@@ -19,6 +19,8 @@ import {
   decodeSecretaryThread,
   decodeSecretaryTurn,
   decodeProjectSummary,
+  decodePullRequestChecksSummary,
+  decodePullRequestRecord,
   decodeRunFinished,
   decodeRoutine,
   decodeRunSummary,
@@ -3682,5 +3684,85 @@ describe('WarshaClient.watchEvents endpoint', () => {
     client.watchEvents({ onEvent: () => undefined }).close();
 
     expect(FakeWebSocket.last().url).not.toContain(TOKEN);
+  });
+});
+
+describe('GitHub pull requests & merge gate RPCs', () => {
+  const samplePr = {
+    id: 'pr-1',
+    project_id: 'proj-1',
+    run_id: 'run-1',
+    owner: 'acme',
+    repo: 'demo-app',
+    pr_number: 42,
+    title: 'Release pomodoro',
+    head_branch: 'warsha/run-1',
+    base_branch: 'main',
+    html_url: 'https://github.com/acme/demo-app/pull/42',
+    state: 'open',
+    draft: false,
+    merge_gate_status: 'pending',
+    approved_by: null,
+    approved_at: null,
+    rejected_reason: null,
+    merge_method: null,
+    merged_at: null,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+
+  it('decodes PullRequestRecord and PullRequestChecksSummary strictly', () => {
+    expect(decodePullRequestRecord(samplePr, 'prs.get')).toEqual(samplePr);
+    expect(() =>
+      decodePullRequestRecord({ ...samplePr, merge_gate_status: 'unknown' }, 'prs.get')
+    ).toThrow(/merge_gate_status/);
+
+    const checksRow = {
+      id: 'pr-1',
+      pr_number: 42,
+      state: 'open',
+      draft: false,
+      html_url: 'https://github.com/acme/demo-app/pull/42',
+      checks: [
+        {
+          name: 'ci/test',
+          status: 'completed',
+          conclusion: 'success',
+          details_url: 'https://github.com/acme/demo-app/actions/runs/1',
+        },
+      ],
+    };
+    expect(decodePullRequestChecksSummary(checksRow, 'prs.checks')).toEqual(checksRow);
+  });
+
+  it('dials prs.list, prs.create, prs.approve_merge, prs.merge with exact wire arguments', async () => {
+    fetchMock.mockResolvedValueOnce(okResponse([samplePr]));
+    await expect(client.listPullRequests('proj-1')).resolves.toEqual([samplePr]);
+    expect(sentMethod(0)).toBe('prs.list');
+    expect(sentParams(0)).toEqual({ project_id: 'proj-1' });
+
+    fetchMock.mockResolvedValueOnce(okResponse(samplePr));
+    await client.createPullRequest({ run_id: 'run-1', title: 'Release' });
+    expect(sentMethod(1)).toBe('prs.create');
+    expect(sentParams(1)).toEqual({
+      run_id: 'run-1',
+      title: 'Release',
+      body: null,
+      base: null,
+      draft: null,
+    });
+
+    fetchMock.mockResolvedValueOnce(okResponse({ ...samplePr, merge_gate_status: 'approved' }));
+    await client.approvePullRequestMerge('pr-1', 'squash');
+    expect(sentMethod(2)).toBe('prs.approve_merge');
+    expect(sentParams(2)).toEqual({ id: 'pr-1', merge_method: 'squash' });
+
+    fetchMock.mockResolvedValueOnce(
+      okResponse({ ...samplePr, state: 'merged', merge_gate_status: 'approved' })
+    );
+    const merged = await client.mergePullRequest('pr-1', 'squash');
+    expect(merged.state).toBe('merged');
+    expect(sentMethod(3)).toBe('prs.merge');
+    expect(sentParams(3)).toEqual({ id: 'pr-1', merge_method: 'squash' });
   });
 });

@@ -2011,6 +2011,57 @@ export interface ExpertCatalog {
   categories_ar: Record<string, string>;
 }
 
+export type PullRequestState = 'open' | 'closed' | 'merged';
+export type MergeGateStatus = 'pending' | 'approved' | 'rejected';
+export type PullRequestMergeMethod = 'merge' | 'squash' | 'rebase';
+
+export interface PullRequestRecord {
+  id: string;
+  project_id: string;
+  run_id: string | null;
+  owner: string;
+  repo: string;
+  pr_number: number;
+  title: string;
+  head_branch: string;
+  base_branch: string;
+  html_url: string;
+  state: PullRequestState;
+  draft: boolean;
+  merge_gate_status: MergeGateStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejected_reason: string | null;
+  merge_method: PullRequestMergeMethod | null;
+  merged_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PullRequestCheckItem {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  details_url: string | null;
+}
+
+export interface PullRequestChecksSummary {
+  id: string;
+  pr_number: number;
+  state: PullRequestState;
+  draft: boolean;
+  html_url: string;
+  checks: PullRequestCheckItem[];
+}
+
+export interface CreatePullRequestInput {
+  run_id: string;
+  title?: string | null;
+  body?: string | null;
+  base?: string | null;
+  draft?: boolean | null;
+}
+
 /** A user-registered model on a known provider (`warsha_core::CustomModelRecord`). */
 export interface CustomModelRecord {
   provider: string;
@@ -4192,6 +4243,64 @@ export class WarshaClient
     });
     return wiringList(rows, 'preferences.record', decodePreference);
   }
+
+  async listPullRequests(projectId?: string): Promise<PullRequestRecord[]> {
+    const rows = await this.rpc<unknown>('prs.list', {
+      project_id: projectId ?? null,
+    });
+    return wiringList(rows, 'prs.list', decodePullRequestRecord);
+  }
+
+  async getPullRequest(id: string): Promise<PullRequestRecord> {
+    const row = await this.rpc<unknown>('prs.get', { id });
+    return decodePullRequestRecord(row, 'prs.get');
+  }
+
+  async createPullRequest(input: CreatePullRequestInput): Promise<PullRequestRecord> {
+    const row = await this.rpc<unknown>('prs.create', {
+      run_id: input.run_id,
+      title: input.title ?? null,
+      body: input.body ?? null,
+      base: input.base ?? null,
+      draft: input.draft ?? null,
+    });
+    return decodePullRequestRecord(row, 'prs.create');
+  }
+
+  async pullRequestChecks(id: string): Promise<PullRequestChecksSummary> {
+    const row = await this.rpc<unknown>('prs.checks', { id });
+    return decodePullRequestChecksSummary(row, 'prs.checks');
+  }
+
+  async approvePullRequestMerge(
+    id: string,
+    mergeMethod?: PullRequestMergeMethod
+  ): Promise<PullRequestRecord> {
+    const row = await this.rpc<unknown>('prs.approve_merge', {
+      id,
+      merge_method: mergeMethod ?? null,
+    });
+    return decodePullRequestRecord(row, 'prs.approve_merge');
+  }
+
+  async rejectPullRequestMerge(id: string, reason?: string): Promise<PullRequestRecord> {
+    const row = await this.rpc<unknown>('prs.reject_merge', {
+      id,
+      reason: reason ?? null,
+    });
+    return decodePullRequestRecord(row, 'prs.reject_merge');
+  }
+
+  async mergePullRequest(
+    id: string,
+    mergeMethod?: PullRequestMergeMethod
+  ): Promise<PullRequestRecord> {
+    const row = await this.rpc<unknown>('prs.merge', {
+      id,
+      merge_method: mergeMethod ?? null,
+    });
+    return decodePullRequestRecord(row, 'prs.merge');
+  }
 }
 
 /** One `warsha_pipeline::CrashReport` as the daemon serialises it (snake_case). */
@@ -4765,6 +4874,79 @@ export function decodeRoutine(value: unknown, method: string): Routine {
     schedule: decodeRoutineSchedule(source['schedule'], method),
     state: decodeRoutineState(source['state'], method),
     lastRunUnix: wiringNullableNumber(source['last_run_unix'], method, 'last_run_unix'),
+  };
+}
+
+function decodePullRequestState(value: unknown, method: string): PullRequestState {
+  if (value === 'open' || value === 'closed' || value === 'merged') return value;
+  throw new Error(`${WIRING_RESULT_ERROR} from ${method}: "state" is not a known PR state`);
+}
+
+function decodeMergeGateStatus(value: unknown, method: string): MergeGateStatus {
+  if (value === 'pending' || value === 'approved' || value === 'rejected') return value;
+  throw new Error(
+    `${WIRING_RESULT_ERROR} from ${method}: "merge_gate_status" is not a known gate status`
+  );
+}
+
+function decodePullRequestMergeMethod(
+  value: unknown,
+  method: string
+): PullRequestMergeMethod | null {
+  if (value === null || value === undefined) return null;
+  if (value === 'merge' || value === 'squash' || value === 'rebase') return value;
+  throw new Error(
+    `${WIRING_RESULT_ERROR} from ${method}: "merge_method" is not a known merge method`
+  );
+}
+
+export function decodePullRequestRecord(value: unknown, method: string): PullRequestRecord {
+  const source = wiringObject(value, method);
+  return {
+    id: wiringString(source['id'], method, 'id'),
+    project_id: wiringString(source['project_id'], method, 'project_id'),
+    run_id: wiringNullableString(source['run_id'], method, 'run_id'),
+    owner: wiringString(source['owner'], method, 'owner'),
+    repo: wiringString(source['repo'], method, 'repo'),
+    pr_number: wiringNumber(source['pr_number'], method, 'pr_number'),
+    title: wiringString(source['title'], method, 'title'),
+    head_branch: wiringString(source['head_branch'], method, 'head_branch'),
+    base_branch: wiringString(source['base_branch'], method, 'base_branch'),
+    html_url: wiringString(source['html_url'], method, 'html_url'),
+    state: decodePullRequestState(source['state'], method),
+    draft: wiringBoolean(source['draft'], method, 'draft'),
+    merge_gate_status: decodeMergeGateStatus(source['merge_gate_status'], method),
+    approved_by: wiringNullableString(source['approved_by'], method, 'approved_by'),
+    approved_at: wiringNullableString(source['approved_at'], method, 'approved_at'),
+    rejected_reason: wiringNullableString(source['rejected_reason'], method, 'rejected_reason'),
+    merge_method: decodePullRequestMergeMethod(source['merge_method'], method),
+    merged_at: wiringNullableString(source['merged_at'], method, 'merged_at'),
+    created_at: wiringString(source['created_at'], method, 'created_at'),
+    updated_at: wiringString(source['updated_at'], method, 'updated_at'),
+  };
+}
+
+export function decodePullRequestChecksSummary(
+  value: unknown,
+  method: string
+): PullRequestChecksSummary {
+  const source = wiringObject(value, method);
+  const checks = wiringArray(source['checks'], method, 'checks').map((item, idx) => {
+    const row = wiringObject(item, method);
+    return {
+      name: wiringString(row['name'], method, `checks[${idx}].name`),
+      status: wiringString(row['status'], method, `checks[${idx}].status`),
+      conclusion: wiringNullableString(row['conclusion'], method, `checks[${idx}].conclusion`),
+      details_url: wiringNullableString(row['details_url'], method, `checks[${idx}].details_url`),
+    };
+  });
+  return {
+    id: wiringString(source['id'], method, 'id'),
+    pr_number: wiringNumber(source['pr_number'], method, 'pr_number'),
+    state: decodePullRequestState(source['state'], method),
+    draft: wiringBoolean(source['draft'], method, 'draft'),
+    html_url: wiringString(source['html_url'], method, 'html_url'),
+    checks,
   };
 }
 
