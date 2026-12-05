@@ -847,6 +847,43 @@ impl Store {
         Ok(())
     }
 
+    /// Replace every provisioning record for a project atomically so dropped
+    /// roster members no longer linger in `Developers` mode.
+    pub async fn replace_project_provisioning(
+        &self,
+        project_id: Uuid,
+        records: &[ProvisioningRecord],
+    ) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("DELETE FROM agent_provisioning WHERE project_id = ?")
+            .bind(project_id.to_string())
+            .execute(&mut *tx)
+            .await?;
+        for record in records {
+            let skills = serde_json::to_string(&record.skills)
+                .map_err(|e| StoreError::ParseError("provisioning skills", e.to_string()))?;
+            let tools = serde_json::to_string(&record.tools)
+                .map_err(|e| StoreError::ParseError("provisioning tools", e.to_string()))?;
+            sqlx::query(
+                "INSERT INTO agent_provisioning \
+                 (project_id, agent_id, role, skills_json, tools_json, source, audited, created_at) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(record.project_id.to_string())
+            .bind(&record.agent_id)
+            .bind(&record.role)
+            .bind(skills)
+            .bind(tools)
+            .bind(&record.source)
+            .bind(i64::from(record.audited))
+            .bind(record.created_at.to_rfc3339())
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// Every provisioning record for a project, ordered by agent id.
     pub async fn list_provisioning(&self, project_id: Uuid) -> Result<Vec<ProvisioningRecord>> {
         let rows = sqlx::query(
@@ -3394,5 +3431,24 @@ mod tests {
         let again = store.list_provisioning(project_id).await.expect("list");
         assert_eq!(again.len(), 1);
         assert_eq!(again[0].tools, vec!["git-mcp".to_string()]);
+
+        // Replacing project provisioning drops removed agents and inserts new ones atomically.
+        let replacement = ProvisioningRecord {
+            project_id,
+            agent_id: "coder".to_string(),
+            role: "coder".to_string(),
+            skills: vec!["test-driven-development".to_string()],
+            tools: vec!["filesystem-mcp".to_string()],
+            source: "github.com/obra/superpowers".to_string(),
+            audited: true,
+            created_at: now,
+        };
+        store
+            .replace_project_provisioning(project_id, &[replacement])
+            .await
+            .expect("replace project provisioning");
+        let after_replace = store.list_provisioning(project_id).await.expect("list");
+        assert_eq!(after_replace.len(), 1);
+        assert_eq!(after_replace[0].agent_id, "coder");
     }
 }

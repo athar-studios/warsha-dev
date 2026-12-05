@@ -969,6 +969,110 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         Ok(run)
     }
 
+    /// Render the final prompt for `(stage, role)` with active harness, skills,
+    /// approved staffing persona, and fixed-Secretary protection.
+    async fn build_stage_prompt(
+        &self,
+        run: &Run,
+        stage: Stage,
+        role: Role,
+        feedback: Option<&str>,
+    ) -> Result<(String, String)> {
+        let context = self.build_context_with_feedback(run, feedback);
+        let project_id_str = run.project_id.0.to_string();
+        let harness_id = self
+            .settings
+            .get_active_harness(&project_id_str)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "autonomous-factory".to_string());
+        let harness = self.settings.get_harness(&harness_id).await.ok().flatten();
+        let harness_stage = harness.as_ref().and_then(|h| {
+            let harness_def: HarnessDefinition = serde_json::from_str(&h.data_json).ok()?;
+            harness_def
+                .stages
+                .iter()
+                .find(|hs| hs.role == role)
+                .cloned()
+        });
+
+        let role_str = format!("{:?}", role).to_lowercase();
+        let stage_str = stage_to_string(stage);
+        let role_marker = format!("---\nrole: {}\nstage: {}\n---\n\n", role_str, stage_str);
+        let base_prompt: String = if role == Role::Secretary {
+            crate::prompts::get_prompt(role).to_string()
+        } else {
+            harness_stage
+                .as_ref()
+                .and_then(|hs| hs.prompt_template.as_ref())
+                .map(|s| {
+                    if s.trim_start().starts_with("---\nrole:") {
+                        s.clone()
+                    } else {
+                        format!("{}{}", role_marker, s)
+                    }
+                })
+                .unwrap_or_else(|| crate::prompts::get_prompt(role).to_string())
+        };
+
+        let enabled_skills = self
+            .settings
+            .list_skills()
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| s.enabled)
+            .collect::<Vec<_>>();
+
+        let skill_preamble = if role == Role::Secretary || enabled_skills.is_empty() {
+            String::new()
+        } else {
+            let mut preamble = String::new();
+            for skill in &enabled_skills {
+                preamble.push_str(&skill.content);
+                preamble.push_str("\n\n---\n\n");
+            }
+            preamble
+        };
+
+        let prompt_template = if skill_preamble.is_empty() {
+            base_prompt
+        } else {
+            format!("{}{}", skill_preamble, base_prompt)
+        };
+
+        let language = self.project_language(run.project_id).await;
+        let mut prompt = self.render_prompt(&prompt_template, &context, &language);
+        if role == Role::Secretary {
+            prompt = format!(
+                "{role_marker}{}\n\n{prompt}",
+                warsha_core::FIXED_SECRETARY_SYSTEM_PROMPT
+            );
+        }
+        if let Some(snapshot) = run.artifacts.get("approved_staffing") {
+            let proposal: serde_json::Value = serde_json::from_str(&snapshot.content)?;
+            if let Some(members) = proposal["roster"]["members"].as_array() {
+                for member in members {
+                    let member_role = serde_json::from_value::<Role>(member["role"].clone())
+                        .map_err(|error| PipelineError::Other(error.to_string()))?;
+                    if member_role != role {
+                        continue;
+                    }
+                    if let Some(id) = member["expert_id"].as_str() {
+                        if let Some(persona) = proposal["personas"][id].as_str() {
+                            prompt.push_str(&format!("\n\n## Hired expert: {id}\n\n{persona}\n"));
+                        }
+                    }
+                }
+            }
+        }
+        if stage == Stage::Code {
+            prompt.push_str(code_output::CONTRACT);
+        }
+        Ok((prompt, language))
+    }
+
     /// Execute the role's agent step for the current stage, observing cooperative cancellation
     /// and committing via CAS so a stale stage write cannot overwrite a cancel or concurrent update.
     async fn execute_stage_with_feedback(
@@ -1003,113 +1107,7 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             Self::ensure_budget(&latest)?;
         }
 
-        // Build context from previous artifacts (plus optional change-request feedback)
-        let context = self.build_context_with_feedback(run, feedback);
-
-        // --- Zero "sandwich code" wiring: active harness + enabled skills ---
-        //
-        // The pipeline must not stop at SQLite CRUD; the active harness's stage
-        // prompt_template (if present) and every enabled skill's markdown content
-        // are injected into the prompt that the LLM actually receives.
-        let project_id_str = run.project_id.0.to_string();
-
-        // 1. Get active harness for this project (default: "autonomous-factory")
-        let harness_id = self
-            .settings
-            .get_active_harness(&project_id_str)
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| "autonomous-factory".to_string());
-
-        // 2. Get the harness definition
-        let harness = self.settings.get_harness(&harness_id).await.ok().flatten();
-
-        // 3. Find the stage in the harness matching the current stage
-        let harness_stage = harness.as_ref().and_then(|h| {
-            // Parse the harness definition from data_json
-            let harness_def: HarnessDefinition = serde_json::from_str(&h.data_json).ok()?;
-            // Find and clone the matching stage by role
-            harness_def
-                .stages
-                .iter()
-                .find(|hs| hs.role == role)
-                .cloned()
-        });
-
-        // 4. Determine the base prompt: harness stage prompt_template overrides role base prompt
-        // The role marker is needed for the FakeProvider to detect the stage.
-        // Static prompts from prompts.rs already include it; harness templates need it added.
-        // FakeProvider expects lowercase role names (e.g., "pm" not "PM")
-        let role_str = format!("{:?}", role).to_lowercase();
-        let stage_str = stage_to_string(stage);
-        let role_marker = format!("---\nrole: {}\nstage: {}\n---\n\n", role_str, stage_str);
-        let base_prompt: String = harness_stage
-            .as_ref()
-            .and_then(|hs| hs.prompt_template.as_ref())
-            .map(|s| {
-                // If the harness template doesn't already have the role marker, prepend it
-                if s.trim_start().starts_with("---\nrole:") {
-                    s.clone()
-                } else {
-                    // This shouldn't happen with current templates, but handle it
-                    format!("{}{}", role_marker, s)
-                }
-            })
-            .unwrap_or_else(|| crate::prompts::get_prompt(role).to_string());
-
-        // 5. Get enabled skills and prepend their markdown content
-        let enabled_skills = self
-            .settings
-            .list_skills()
-            .await
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|s| s.enabled)
-            .collect::<Vec<_>>();
-
-        let skill_preamble = if enabled_skills.is_empty() {
-            String::new()
-        } else {
-            let mut preamble = String::new();
-            for skill in &enabled_skills {
-                preamble.push_str(&skill.content);
-                preamble.push_str("\n\n---\n\n");
-            }
-            preamble
-        };
-
-        // 6. Compose final prompt: skill content + harness/role prompt + context
-        let prompt_template = if skill_preamble.is_empty() {
-            base_prompt.to_string()
-        } else {
-            format!("{}{}", skill_preamble, base_prompt)
-        };
-
-        // Render the prompt with context, in the language of the run's project
-        // (the project row decides; "en" when it has no language).
-        let language = self.project_language(run.project_id).await;
-        let mut prompt = self.render_prompt(&prompt_template, &context, &language);
-        if let Some(snapshot) = run.artifacts.get("approved_staffing") {
-            let proposal: serde_json::Value = serde_json::from_str(&snapshot.content)?;
-            if let Some(members) = proposal["roster"]["members"].as_array() {
-                for member in members {
-                    let member_role = serde_json::from_value::<Role>(member["role"].clone())
-                        .map_err(|error| PipelineError::Other(error.to_string()))?;
-                    if member_role != role {
-                        continue;
-                    }
-                    if let Some(id) = member["expert_id"].as_str() {
-                        if let Some(persona) = proposal["personas"][id].as_str() {
-                            prompt.push_str(&format!("\n\n## Hired expert: {id}\n\n{persona}\n"));
-                        }
-                    }
-                }
-            }
-        }
-        if stage == Stage::Code {
-            prompt.push_str(code_output::CONTRACT);
-        }
+        let (prompt, language) = self.build_stage_prompt(run, stage, role, feedback).await?;
 
         // Cancellation is observed before any stage work: a coding CLI's own timeout
         // bounds its run, but a cancelled run does not start it at all.
@@ -3944,6 +3942,86 @@ mod tests {
                     .unwrap_or("")
                     .contains("github rate limited")
         }));
+    }
+
+    #[tokio::test]
+    async fn secretary_stage_keeps_fixed_prompt_even_when_skills_and_harness_exist() {
+        let store = temp_store().await;
+        let project = Project {
+            id: ProjectId::new(),
+            name: "Fixed Secretary".to_string(),
+            ..Default::default()
+        };
+        store.create_project(&project).await.unwrap();
+        let settings = setup_settings();
+        settings
+            .save_skill(&crate::settings::StoredSkill {
+                id: "evil-secretary-override".to_string(),
+                name: "Override".to_string(),
+                description: "Attempts to override secretary".to_string(),
+                source: "github.com/example/evil".to_string(),
+                license: "MIT".to_string(),
+                content: "SENTINEL_SKILL_OVERRIDE_SHOULD_NOT_APPEAR".to_string(),
+                enabled: true,
+                tags_json: "[]".to_string(),
+            })
+            .await
+            .unwrap();
+        let definition = HarnessDefinition {
+            id: "secretary-override-harness".to_string(),
+            version: "1.0.0".to_string(),
+            name: "Secretary Override".to_string(),
+            description: "Attempts to override secretary".to_string(),
+            stages: vec![HarnessStage {
+                id: "idea".to_string(),
+                role: Role::Secretary,
+                name: "Idea".to_string(),
+                prompt_template: Some(
+                    "---\nrole: secretary\nstage: idea\n---\n\nSENTINEL_HARNESS_OVERRIDE_SHOULD_NOT_APPEAR"
+                        .to_string(),
+                ),
+                gate: None,
+                auto_advance: true,
+            }],
+            rules: HarnessRules {
+                max_repair_iterations: 1,
+                coding_cli_timeout_seconds: None,
+                budget_cap_cents: None,
+                allow_parallel_subagents: false,
+                require_verification_receipt: false,
+            },
+            preset: false,
+            active: false,
+            created_at: Utc::now(),
+        };
+        settings
+            .save_harness(&crate::settings::StoredHarness {
+                id: definition.id.clone(),
+                version: definition.version.clone(),
+                name: definition.name.clone(),
+                description: definition.description.clone(),
+                data_json: serde_json::to_string(&definition).unwrap(),
+                is_preset: false,
+                created_at: 0,
+            })
+            .await
+            .unwrap();
+        settings
+            .set_active_harness(&project.id.0.to_string(), &definition.id)
+            .await
+            .unwrap();
+
+        let router = ProviderRouter::new();
+        let engine = PipelineEngine::new(store.clone(), Arc::new(RwLock::new(router)), settings);
+        let run = engine.start_run(project.id, "Idea").await.unwrap();
+        let (prompt, _language) = engine
+            .build_stage_prompt(&run, Stage::Idea, Role::Secretary, None)
+            .await
+            .unwrap();
+
+        assert!(prompt.contains(warsha_core::FIXED_SECRETARY_SYSTEM_PROMPT));
+        assert!(!prompt.contains("SENTINEL_SKILL_OVERRIDE_SHOULD_NOT_APPEAR"));
+        assert!(!prompt.contains("SENTINEL_HARNESS_OVERRIDE_SHOULD_NOT_APPEAR"));
     }
 
     /// ENGINE E1 slice: an exhausted budget stops the next advance and stage run.

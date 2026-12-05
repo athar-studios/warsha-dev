@@ -870,7 +870,7 @@ impl SecretaryEngine {
         let consultation = self.request_with_accounting(&state, ChatRequest {
             model: String::new(),
             messages: vec![
-                ChatMessage { role: MessageRole::System, content: format!("{persona}\n\nAct as the Secretary's HR consultant. Assess the smallest sufficient delivery team for the completed brief. Name missing skills, explain each hire, and flag unnecessary roles. Do not start work, approve a roster, write code, or change tools. Your advice is shown to the owner before approval.") },
+                ChatMessage { role: MessageRole::System, content: format!("{}\n\nConsulted HR expert ({}):\n{persona}\n\nAct as the Secretary's HR consultant. Assess the smallest sufficient delivery team for the completed brief. Name missing skills, explain each hire, and flag unnecessary roles. Do not start work, approve a roster, write code, or change tools. Your advice is shown to the owner before approval.", crate::secretary_chat::FIXED_SECRETARY_SYSTEM_PROMPT, crate::staffing::HR_EXPERT_ID) },
                 ChatMessage { role: MessageRole::User, content: format!("Completed brief:\n{idea_text}\n\nCandidate staffing proposal:\n{}", serde_json::to_string(&proposal)?) },
             ],
             temperature: Some(0.2), max_tokens: Some(2048), stream: false,
@@ -1503,6 +1503,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
         ));
+        assert!(system.contains(warsha_core::FIXED_SECRETARY_SYSTEM_PROMPT));
         assert!(system.contains("Do not start work"));
         let stored = store.project_roster(project_id).await.unwrap().unwrap();
         assert_eq!(stored.status, "proposed");

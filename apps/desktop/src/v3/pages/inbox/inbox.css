@@ -16,6 +16,16 @@
   box-sizing: border-box;
 }
 
+.v3-staffing-decisions {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.v3-staffing-decisions pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .v3-inbox-header {
   display: flex;
   flex-direction: column;

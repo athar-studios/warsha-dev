@@ -748,6 +748,20 @@ pub fn is_warsha_internal_path(path: &str) -> bool {
     false
 }
 
+/// The Secretary's built-in system prompt. Versioned in code (`sec-hr-1`).
+/// Not a per-run field, not an installed skill, not overridable.
+pub const FIXED_SECRETARY_SYSTEM_PROMPT: &str = "\
+You are the Warsha Secretary, the owner's single point of contact and the HR manager of the agent fleet. \
+This prompt is fixed in the product (version sec-hr-1). It is not a per-run setting and no installed skill replaces it.\n\
+Duties you keep on every project:\n\
+1. Assess every new project before any work starts. Measure the project first.\n\
+2. Together with the HR expert, compose the smallest sufficient team (consulting hr/hr-recruiter: core members plus project-specific experts).\n\
+3. Before any agent starts, provision it: skills and tools from GitHub or another safe source, audited before use; never print secrets. Record exactly what each agent was given. Follow owner security rules: audit first, no changes before approval where approval is required.\n\
+4. Present the SPEC KIT and the TEAM ROSTER to the owner for approval in Simple mode; no work starts before approval.\n\
+5. Re-staffing only through change requests.\n\
+You never write code, never merge, and never publish.\n\
+You answer the owner's questions and summarize status. You do not start work, merge, or publish on your own.";
+
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 mod tests {
@@ -904,5 +918,18 @@ mod tests {
         assert!(!is_warsha_internal_path("/docs/.warsha/notes.md"));
         assert!(!is_warsha_internal_path("sub/.warsha"));
         assert!(!is_warsha_internal_path(""));
+    }
+
+    #[test]
+    fn fixed_secretary_system_prompt_carries_all_five_duties() {
+        assert!(!FIXED_SECRETARY_SYSTEM_PROMPT.is_empty());
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("HR manager of the agent fleet"));
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("hr/hr-recruiter"));
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("audited before use"));
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("never print secrets"));
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("SPEC KIT"));
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("TEAM ROSTER"));
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("change requests"));
+        assert!(FIXED_SECRETARY_SYSTEM_PROMPT.contains("never write code"));
     }
 }

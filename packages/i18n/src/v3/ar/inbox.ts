@@ -51,6 +51,6 @@ export default {
   'inbox.mcp.allow_once_done': 'سُمح بها مرة واحدة؛ ينتهي الإذن بعد أول استخدام.',
   'inbox.mcp.allow_always_done': 'حُفظ الإذن: ستعمل هذه الأداة دون أن تسألك.',
   'inbox.mcp.deny_done': 'حُفظ الإذن: هذه الأداة مرفوضة.',
-  'inbox.pr.title': 'بوابة دمج طلب السحب',
+  'inbox.pr.title': 'بوابة دمج طلب الدمج',
   'inbox.pr.before_merge': 'راجِع طلب الدمج وفحوصات CI، ثم وافق أو ارفض قبل الدمج.',
 };
