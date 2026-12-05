@@ -175,6 +175,49 @@ pub struct ChatRequest {
     pub temperature: Option<f32>,
     pub max_tokens: Option<u32>,
     pub stream: bool,
+    /// How many leading `System` messages are a stable, cacheable prefix
+    /// (`0` = none). Adapters with explicit prompt caching (Anthropic
+    /// `cache_control`) mark the last of them; every other adapter sends the
+    /// messages unchanged, so providers with automatic prefix caching still see
+    /// the stable part first.
+    #[serde(default)]
+    pub cache_system_messages: usize,
+}
+
+/// Deterministic Auto choice from a provider's advertised catalog. Large or
+/// engineering tasks prefer a non-small model; simple tasks prefer lower cost.
+/// Unknown context sizes remain eligible, but known insufficient windows do not.
+pub fn select_auto_model<'a>(
+    role: Role,
+    request: &ChatRequest,
+    models: &'a [ModelInfo],
+) -> Option<&'a ModelInfo> {
+    let input_chars: usize = request
+        .messages
+        .iter()
+        .map(|message| message.content.chars().count())
+        .sum();
+    let needed = (input_chars / 4).saturating_add(request.max_tokens.unwrap_or(4000) as usize);
+    let demanding = matches!(
+        role,
+        Role::Coder | Role::Architect | Role::Reviewer | Role::Security | Role::QA
+    ) || input_chars > 8_000;
+    models
+        .iter()
+        .filter(|model| model.id != "auto")
+        .filter(|model| model.context_window == 0 || model.context_window as usize >= needed)
+        .min_by_key(|model| {
+            let name = model.id.to_lowercase();
+            let small = ["mini", "small", "haiku", "flash", "nano"]
+                .iter()
+                .any(|tag| name.contains(tag));
+            let mismatch = demanding && small;
+            let cost = model
+                .pricing
+                .input_per_million_cents
+                .saturating_add(model.pricing.output_per_million_cents);
+            (mismatch, cost, &model.id)
+        })
 }
 
 /// Chat completion response (non-streaming)
@@ -285,6 +328,11 @@ pub struct MockProvider {
     /// Remaining failures that surface as [`ProviderError::RateLimited`] before
     /// the provider starts succeeding — what lets a test drive the retry loop.
     pub retryable_left: Arc<AtomicU32>,
+    /// Remaining failures that surface as `Http(503)` (server downtime) before
+    /// the provider starts succeeding.
+    pub server_errors_left: Arc<AtomicU32>,
+    /// Every request the provider received, in order (see [`Self::request_log`]).
+    pub requests: Arc<std::sync::Mutex<Vec<ChatRequest>>>,
     /// Hang indefinitely during chat calls to simulate hung providers.
     pub hang: bool,
     /// Optional delay before responding (seconds). Used to test timeout behavior.
@@ -329,6 +377,8 @@ impl MockProvider {
             call_count: std::sync::atomic::AtomicU32::new(0),
             calls: Arc::new(AtomicU32::new(0)),
             retryable_left: Arc::new(AtomicU32::new(0)),
+            server_errors_left: Arc::new(AtomicU32::new(0)),
+            requests: Arc::new(std::sync::Mutex::new(Vec::new())),
             hang,
             delay_secs: None,
         }
@@ -363,10 +413,23 @@ impl MockProvider {
         self
     }
 
+    /// Fail the first `n` `chat` calls with `Http(503)` (server downtime), then
+    /// answer normally — a provider outage that clears by itself.
+    pub fn with_server_errors(mut self, n: u32) -> Self {
+        self.server_errors_left = Arc::new(AtomicU32::new(n));
+        self
+    }
+
     /// A handle to the shared call counter, readable after the provider is boxed
     /// and handed to the router.
     pub fn call_counter(&self) -> Arc<AtomicU32> {
         Arc::clone(&self.calls)
+    }
+
+    /// A handle to the log of every request the provider received, readable
+    /// after the provider is boxed and handed to the router.
+    pub fn request_log(&self) -> Arc<std::sync::Mutex<Vec<ChatRequest>>> {
+        Arc::clone(&self.requests)
     }
 }
 
@@ -398,16 +461,33 @@ impl ChatProvider for MockProvider {
         })
     }
 
-    async fn chat(&self, _request: ChatRequest) -> Result<ChatResponse> {
+    async fn chat(&self, request: ChatRequest) -> Result<ChatResponse> {
         self.call_count
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.calls.fetch_add(1, Ordering::Relaxed);
+        if let Ok(mut log) = self.requests.lock() {
+            log.push(request);
+        }
         if self.hang {
             std::future::pending::<()>().await;
         }
         // Optional delay to test timeout behavior
         if let Some(secs) = self.delay_secs {
             tokio::time::sleep(Duration::from_secs(secs)).await;
+        }
+        // A finite run of 503s first (an outage that later clears).
+        loop {
+            let left = self.server_errors_left.load(Ordering::Relaxed);
+            if left == 0 {
+                break;
+            }
+            if self
+                .server_errors_left
+                .compare_exchange(left, left - 1, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+            {
+                return Err(ProviderError::Http(503, "Service Unavailable".to_string()));
+            }
         }
         // A finite run of retryable failures first, then normal behaviour.
         loop {
@@ -1240,8 +1320,24 @@ impl ProviderRouter {
                 self.require_budget_available(project_id)?;
 
                 total_attempts = total_attempts.saturating_add(1);
-                request.model = target.model_id.clone();
-                let outcome = self.paid_call(&target.provider_id, request.clone()).await;
+                let outcome = async {
+                    request.model = if target.model_id == "auto" {
+                        let provider = self
+                            .get_provider(&target.provider_id)
+                            .ok_or_else(|| ProviderError::NotFound(target.provider_id.clone()))?;
+                        let models = provider.list_models().await?;
+                        select_auto_model(role, &request, &models)
+                            .ok_or_else(|| {
+                                ProviderError::Other("No models available for Auto".into())
+                            })?
+                            .id
+                            .clone()
+                    } else {
+                        target.model_id.clone()
+                    };
+                    self.paid_call(&target.provider_id, request.clone()).await
+                }
+                .await;
 
                 match outcome {
                     Ok(response) => {
@@ -1256,12 +1352,12 @@ impl ProviderRouter {
                             cooldowns.remove(&target.provider_id);
                         }
 
-                        let cost = provider.cost_of(&target.model_id, &response.usage)?;
+                        let cost = provider.cost_of(&request.model, &response.usage)?;
                         self.record_spend(project_id, cost);
                         return Ok(FallbackChatResponse {
                             response,
                             provider_id: target.provider_id.clone(),
-                            model_id: target.model_id.clone(),
+                            model_id: request.model.clone(),
                         });
                     }
                     Err(err) => {
@@ -1425,6 +1521,7 @@ mod tests {
             temperature: None,
             max_tokens: None,
             stream: false,
+            cache_system_messages: 0,
         }
     }
 
@@ -2265,6 +2362,7 @@ mod tests {
             temperature: None,
             max_tokens: None,
             stream: false,
+            cache_system_messages: 0,
         };
 
         let response = router
@@ -2295,6 +2393,7 @@ mod tests {
             temperature: None,
             max_tokens: None,
             stream: false,
+            cache_system_messages: 0,
         };
 
         // The pipeline owns the stage deadline; the router only stores its setting.

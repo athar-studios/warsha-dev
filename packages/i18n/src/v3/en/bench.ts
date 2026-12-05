@@ -1,4 +1,7 @@
 export default {
+  'bench.pr.ci_escalated': 'CI repair needs your review',
+  'bench.pr.ci_repairing': 'Automatic CI repair — awaiting checks',
+  'bench.pr.ci_attempts': 'Repair attempts: {count} / 3. Merge still requires your approval.',
   'bench.action.project_new': 'New project',
   'bench.action.run_select': 'Select run',
   'bench.action.run_start': 'Start new run',

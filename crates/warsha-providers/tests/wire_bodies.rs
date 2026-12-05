@@ -122,6 +122,7 @@ fn request(messages: Vec<ChatMessage>) -> ChatRequest {
         temperature: Some(0.7),
         max_tokens: Some(100),
         stream: false,
+        cache_system_messages: 0,
     }
 }
 
@@ -188,6 +189,61 @@ async fn anthropic_multiple_system_messages_are_all_kept() {
         body["messages"],
         json!([{"role": "user", "content": "hello"}])
     );
+}
+
+#[tokio::test]
+async fn anthropic_marks_the_stable_system_prefix_with_cache_control() {
+    let (base, bodies) = start_mock().await;
+    let p = anthropic(&base).await;
+    let mut req = request(vec![
+        msg(MessageRole::System, "stable project context"),
+        msg(MessageRole::System, "volatile feedback"),
+        msg(MessageRole::User, "hello"),
+    ]);
+    req.cache_system_messages = 1;
+    p.chat(req).await.expect("chat succeeds");
+    let body = last(&bodies);
+    assert_eq!(
+        body["system"],
+        json!([
+            {"type": "text", "text": "stable project context", "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "volatile feedback"},
+        ])
+    );
+    assert_eq!(
+        body["messages"],
+        json!([{"role": "user", "content": "hello"}])
+    );
+}
+
+#[tokio::test]
+async fn anthropic_system_only_request_keeps_cache_control_inside_the_user_message() {
+    let (base, bodies) = start_mock().await;
+    let p = anthropic(&base).await;
+    let mut req = request(vec![msg(MessageRole::System, "stable only")]);
+    req.cache_system_messages = 1;
+    p.chat(req).await.expect("chat succeeds");
+    let body = last(&bodies);
+    assert!(body.get("system").is_none());
+    assert_eq!(
+        body["messages"],
+        json!([{"role": "user", "content": [
+            {"type": "text", "text": "stable only", "cache_control": {"type": "ephemeral"}}
+        ]}])
+    );
+}
+
+#[tokio::test]
+async fn anthropic_without_a_cache_prefix_still_sends_a_plain_system_string() {
+    let (base, bodies) = start_mock().await;
+    let p = anthropic(&base).await;
+    p.chat(request(vec![
+        msg(MessageRole::System, "rules"),
+        msg(MessageRole::User, "hello"),
+    ]))
+    .await
+    .expect("chat succeeds");
+    assert_eq!(last(&bodies)["system"], "rules");
 }
 
 #[tokio::test]

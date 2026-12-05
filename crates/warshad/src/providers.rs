@@ -623,6 +623,7 @@ mod tests {
                 temperature: None,
                 max_tokens: None,
                 stream: false,
+                cache_system_messages: 0,
             })
             .await
             .expect("the mock answers");

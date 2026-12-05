@@ -26,6 +26,8 @@ struct MockGithubState {
     created_pulls: Mutex<Vec<(String, serde_json::Value)>>,
     merged_calls: Mutex<Vec<(String, u64, serde_json::Value)>>,
     merged: Mutex<bool>,
+    failing_checks: Mutex<bool>,
+    head_sha: Mutex<Option<String>>,
 }
 
 fn spawn_mock_github() -> (String, Arc<MockGithubState>, tokio::task::JoinHandle<()>) {
@@ -89,6 +91,12 @@ fn spawn_mock_github() -> (String, Arc<MockGithubState>, tokio::task::JoinHandle
                 |AxumPath((owner, repo, number)): AxumPath<(String, String, u64)>,
                  AxumState(st): AxumState<Arc<MockGithubState>>| async move {
                     let is_merged = *st.merged.lock().expect("lock");
+                    let head_sha = st
+                        .head_sha
+                        .lock()
+                        .expect("lock")
+                        .clone()
+                        .unwrap_or_else(|| "abc123def456".into());
                     Json(serde_json::json!({
                         "number": number,
                         "title": "Warsha release PR",
@@ -98,7 +106,7 @@ fn spawn_mock_github() -> (String, Arc<MockGithubState>, tokio::task::JoinHandle
                         "merged": is_merged,
                         "mergeable": true,
                         "html_url": format!("https://github.com/{owner}/{repo}/pull/{number}"),
-                        "head": { "ref": "warsha/run-test", "sha": "abc123def456" },
+                        "head": { "ref": "warsha/run-test", "sha": head_sha },
                         "base": { "ref": "main" }
                     }))
                 },
@@ -106,19 +114,22 @@ fn spawn_mock_github() -> (String, Arc<MockGithubState>, tokio::task::JoinHandle
         )
         .route(
             "/repos/:owner/:repo/commits/:sha/check-runs",
-            get(|| async {
-                Json(serde_json::json!({
-                    "total_count": 1,
-                    "check_runs": [
-                        {
-                            "name": "ci/test",
-                            "status": "completed",
-                            "conclusion": "success",
-                            "html_url": "https://github.com/acme/demo/actions/runs/1"
-                        }
-                    ]
-                }))
-            }),
+            get(
+                |AxumState(st): AxumState<Arc<MockGithubState>>| async move {
+                    let failing = *st.failing_checks.lock().expect("lock");
+                    Json(serde_json::json!({
+                        "total_count": 1,
+                        "check_runs": [
+                            {
+                                "name": "ci/test",
+                                "status": "completed",
+                                "conclusion": if failing { "failure" } else { "success" },
+                                "html_url": "https://github.com/acme/demo/actions/runs/1"
+                            }
+                        ]
+                    }))
+                },
+            ),
         )
         .route(
             "/repos/:owner/:repo/commits/:sha/status",
@@ -212,6 +223,37 @@ fn init_bare_and_local_repo(root: &Path) -> (PathBuf, PathBuf) {
         "main",
     ]);
     (bare, local)
+}
+
+struct CiFixtureBackend;
+#[async_trait::async_trait]
+impl warsha_pipeline::coding_backend::CodingBackend for CiFixtureBackend {
+    fn name(&self) -> &str {
+        "ci-fixture"
+    }
+    fn is_available(&self) -> bool {
+        true
+    }
+    async fn execute(
+        &self,
+        task: warsha_pipeline::coding_backend::CodingTask,
+        _: &warsha_pipeline::coding_backend::Sandbox,
+    ) -> warsha_pipeline::coding_backend::Result<warsha_pipeline::coding_backend::CodingResult>
+    {
+        let root = task.worktree_path.as_ref().expect("isolated worktree");
+        let file = root.join("index.html");
+        let old = std::fs::read_to_string(&file).expect("read first");
+        std::fs::write(file, format!("{old}\n<!-- repaired -->\n")).expect("repair");
+        Ok(warsha_pipeline::coding_backend::CodingResult {
+            task_id: task.id,
+            success: true,
+            diff: None,
+            files_changed: vec!["index.html".into()],
+            usage: None,
+            error: None,
+            duration_ms: 1,
+        })
+    }
 }
 
 #[tokio::test]
@@ -367,6 +409,76 @@ async fn release_hook_and_pr_merge_gate_lifecycle() {
     assert_eq!(pr.base_branch, "main");
     assert_eq!(pr.state, PullRequestState::Open);
     assert_eq!(pr.merge_gate_status, MergeGateStatus::Pending);
+
+    // CI monitor refuses a stale/mismatched local head, persists escalation,
+    // never approves the merge, and does not replay after a monitor restart.
+    *mock_state.failing_checks.lock().expect("lock") = true;
+    crate::ci_repair::sweep(&state).await.expect("CI sweep");
+    let repaired_run = store.get_run(run_id).await.expect("run");
+    let repair_key = format!("ci_repair_{}", pr.id);
+    let evidence: serde_json::Value =
+        serde_json::from_str(&repaired_run.artifacts[&repair_key].content).expect("repair state");
+    assert_eq!(evidence["attempts"], 1);
+    assert_eq!(evidence["escalated"], true);
+    crate::ci_repair::sweep(&state)
+        .await
+        .expect("second CI sweep");
+    let after = store.get_run(run_id).await.expect("run");
+    assert_eq!(
+        after.artifacts[&repair_key].content,
+        repaired_run.artifacts[&repair_key].content
+    );
+    assert_eq!(
+        store
+            .get_pull_request(&pr.id)
+            .await
+            .expect("PR")
+            .expect("tracked")
+            .merge_gate_status,
+        MergeGateStatus::Pending
+    );
+    assert!(mock_state.merged_calls.lock().expect("lock").is_empty());
+    // A separate PR evidence reservation then exercises three actual repairs
+    // against the local bare origin; no model API or real GitHub is contacted.
+    let mut clean_run = store.get_run(run_id).await.expect("run");
+    clean_run.artifacts.remove(&repair_key);
+    store
+        .update_run(&clean_run)
+        .await
+        .expect("clear fixture reservation");
+    let registry = state.pipeline.backend_registry();
+    registry.register(Arc::new(CiFixtureBackend));
+    registry.set_default_backend(Some("ci-fixture".into()));
+    for attempt in 1..=4 {
+        let repo = warsha_git::GitRepo::open(&wt_dir).expect("repo");
+        *mock_state.head_sha.lock().expect("lock") = Some(repo.head_commit().expect("head"));
+        crate::ci_repair::sweep(&state).await.expect("repair sweep");
+        let current = store.get_run(run_id).await.expect("run");
+        let evidence: serde_json::Value =
+            serde_json::from_str(&current.artifacts[&repair_key].content).expect("state");
+        assert_eq!(evidence["attempts"], attempt.min(3));
+        assert_eq!(evidence["escalated"], attempt == 4);
+        if attempt <= 3 {
+            assert_eq!(evidence["awaiting_checks"], true);
+            let remote = Command::new("git")
+                .args(["--git-dir", &bare.to_string_lossy(), "rev-parse", &branch])
+                .output()
+                .expect("remote head");
+            assert_eq!(
+                String::from_utf8_lossy(&remote.stdout).trim(),
+                repo.head_commit().expect("head")
+            );
+        }
+    }
+    assert_eq!(
+        std::fs::read_to_string(wt_dir.join("index.html"))
+            .expect("code")
+            .matches("<!-- repaired -->")
+            .count(),
+        3
+    );
+    assert!(mock_state.merged_calls.lock().expect("lock").is_empty());
+    *mock_state.failing_checks.lock().expect("lock") = false;
 
     // 2. Paired device cannot create, approve, reject, or merge PRs.
     let err = rpc

@@ -408,7 +408,8 @@ impl WarshaRpc {
                 temperature: Some(0.2),
                 max_tokens: Some(1024),
                 stream: false,
-            };
+cache_system_messages: 0,
+};
             if let Ok(resp) = router
                 .chat_with_fallback(Role::Secretary, &project_key, req)
                 .await

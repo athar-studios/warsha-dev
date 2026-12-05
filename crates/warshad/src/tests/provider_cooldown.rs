@@ -10,6 +10,7 @@ fn sample_chat_request() -> warsha_providers::ChatRequest {
         temperature: None,
         max_tokens: None,
         stream: false,
+        cache_system_messages: 0,
     }
 }
 

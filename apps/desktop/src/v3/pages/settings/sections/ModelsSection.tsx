@@ -1021,9 +1021,17 @@ export function ModelsSection(): React.ReactElement {
             <tbody>
               {ALL_ROLES.map((role) => {
                 const draftVal = roleDrafts[role] ?? '';
+                const autoProvider = draftVal.endsWith('::auto') ? draftVal.slice(0, -6) : null;
+                const autoCosts = (autoProvider ? fetchedModels[autoProvider] ?? [] : [])
+                  .filter((model) => model.pricing.input_per_million_cents > 0 || model.pricing.output_per_million_cents > 0)
+                  .map((model) => Math.ceil(model.pricing.input_per_million_cents * 0.01 + model.pricing.output_per_million_cents * 0.002));
                 const selectOpts = [
                   { value: '', label: t('settings.roles.unrouted') },
-                  ...modelOptions.map((o) => ({ value: o.value, label: o.label })),
+                  ...providers.filter((provider) => provider.enabled).map((provider) => ({
+                    value: `${provider.name}::auto`,
+                    label: `${provider.name} — ${t('settings.roles.auto')}`,
+                  })),
+                  ...modelOptions.filter((option) => option.modelId !== 'auto').map((o) => ({ value: o.value, label: o.label })),
                 ];
                 return (
                   <tr
@@ -1042,6 +1050,13 @@ export function ModelsSection(): React.ReactElement {
                         }}
                         data-testid={`role-route-select-${role}`}
                       />
+                      {autoProvider !== null && (
+                        <p data-testid={`role-auto-estimate-${role}`}>
+                          {autoCosts.length > 0
+                            ? t('settings.roles.auto_estimate', { min: Math.min(...autoCosts), max: Math.max(...autoCosts) })
+                            : t('settings.roles.auto_unknown')}
+                        </p>
+                      )}
                     </td>
                     <td style={{ padding: 'var(--w-space-2)' }}>
                       <Button

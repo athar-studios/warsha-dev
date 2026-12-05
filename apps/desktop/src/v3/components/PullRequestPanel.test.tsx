@@ -39,6 +39,30 @@ function makePr(overrides: Partial<PullRequestRecord> = {}): PullRequestRecord {
 }
 
 describe('PullRequestPanel', () => {
+  it('shows durable CI escalation without unlocking merge or approving it', async () => {
+    const approvePullRequestMerge = vi.fn();
+    const mergePullRequest = vi.fn();
+    const client = {
+      listPullRequests: vi.fn().mockResolvedValue([makePr()]),
+      getRunArtifacts: vi.fn().mockResolvedValue([
+        { name: 'ci_repair_pr-1', content: JSON.stringify({ attempts: 3, escalated: true }) },
+      ]),
+      approvePullRequestMerge,
+      mergePullRequest,
+    } as unknown as WarshaClient;
+    render(
+      <I18nProvider initialLocale="en">
+        <ClientProvider client={client}>
+          <PullRequestPanel projectId="proj-1" />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    await screen.findByText(/3 \/ 3/);
+    expect(screen.getByTestId('pr-merge-locked-42')).toBeTruthy();
+    expect((screen.getByTestId('pr-merge-btn-42') as HTMLButtonElement).disabled).toBe(true);
+    expect(approvePullRequestMerge).not.toHaveBeenCalled();
+    expect(mergePullRequest).not.toHaveBeenCalled();
+  });
   it('blocks merge until the owner explicitly approves the merge gate, then checks CI and merges', async () => {
     const pendingPr = makePr();
     const approvedPr = makePr({

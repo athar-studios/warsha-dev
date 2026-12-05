@@ -947,6 +947,7 @@ async fn e2e_real_arabic_request_clinic_flow() {
             temperature: None,
             max_tokens: None,
             stream: false,
+            cache_system_messages: 0,
         };
         let blocked = providers
             .chat_with_fallback(Role::Researcher, test_project_id, test_req)

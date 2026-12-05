@@ -779,6 +779,7 @@ impl SecretaryEngine {
             temperature: Some(0.2),
             max_tokens: Some(1024),
             stream: false,
+            cache_system_messages: 0,
         };
 
         self.request_with_accounting(state, request).await
@@ -874,7 +875,8 @@ impl SecretaryEngine {
                 ChatMessage { role: MessageRole::User, content: format!("Completed brief:\n{idea_text}\n\nCandidate staffing proposal:\n{}", serde_json::to_string(&proposal)?) },
             ],
             temperature: Some(0.2), max_tokens: Some(2048), stream: false,
-        }).await?;
+cache_system_messages: 0,
+}).await?;
         if consultation.trim().is_empty() {
             return Err(SecretaryError::InvalidBrief(
                 "HR consultation returned no assessment".into(),

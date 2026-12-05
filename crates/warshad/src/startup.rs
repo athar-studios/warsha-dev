@@ -642,6 +642,20 @@ pub(crate) async fn start_daemon_with_interfaces(
         });
     }
 
+    // One sequential monitor owns CI repair reservations; no overlapping sweeps.
+    {
+        let ci_state = Arc::clone(&state);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
+            loop {
+                interval.tick().await;
+                if let Err(error) = crate::ci_repair::sweep(&ci_state).await {
+                    warn!("CI repair monitor: {error}");
+                }
+            }
+        });
+    }
+
     // Start JSON-RPC server (TCP for cross-platform compatibility)
     //
     // The host is the configuration's, not a literal: a phone cannot dial `127.0.0.1` and

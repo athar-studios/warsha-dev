@@ -193,6 +193,21 @@ impl GitRepo {
         Ok(entries)
     }
 
+    /// Current commit identity, independent of uncommitted edits.
+    pub fn head_commit(&self) -> Result<String> {
+        Ok(self.run(&["rev-parse", "HEAD"])?.trim().to_string())
+    }
+
+    /// Tracked paths changed since a known commit, including backend commits.
+    pub fn changed_since(&self, base: &str) -> Result<Vec<String>> {
+        validate_ref_arg("base revision", base)?;
+        Ok(self
+            .run(&["diff", "--name-only", base, "--"])?
+            .lines()
+            .map(str::to_string)
+            .collect())
+    }
+
     /// Create `name` pointing at whatever `base` resolves to.
     pub fn create_branch(&self, name: &str, base: &str) -> Result<()> {
         validate_ref_arg("branch name", name)?;
@@ -491,6 +506,9 @@ pub struct PullRequest {
     /// predate the field (older GitHub Enterprise, hand-written fixtures) still decode.
     #[serde(default)]
     pub draft: bool,
+    /// Remote head identity used to avoid repairing stale CI results.
+    #[serde(default)]
+    pub head: serde_json::Value,
 }
 
 /// One check run attached to a commit.

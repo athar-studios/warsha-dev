@@ -203,7 +203,10 @@ impl ChatProvider for AnthropicProvider {
     async fn chat(&self, request: ChatRequest) -> Result<ChatResponse> {
         let url = format!("{}/v1/messages", self.api_base.trim_end_matches('/'));
 
-        let (system, messages) = crate::wire::anthropic_system_and_messages(&request.messages);
+        let (system, messages) = crate::wire::anthropic_system_blocks_and_messages(
+            &request.messages,
+            request.cache_system_messages,
+        );
 
         let mut body = json!({
             "model": request.model,
@@ -213,7 +216,7 @@ impl ChatProvider for AnthropicProvider {
         });
 
         if let Some(sys) = system {
-            body["system"] = json!(sys);
+            body["system"] = sys;
         }
 
         let resp = self
@@ -271,7 +274,10 @@ impl ChatProvider for AnthropicProvider {
     ) -> Result<Box<dyn futures::Stream<Item = Result<ChatStreamChunk>> + Send + Unpin>> {
         let url = format!("{}/v1/messages", self.api_base.trim_end_matches('/'));
 
-        let (system, messages) = crate::wire::anthropic_system_and_messages(&request.messages);
+        let (system, messages) = crate::wire::anthropic_system_blocks_and_messages(
+            &request.messages,
+            request.cache_system_messages,
+        );
 
         let mut body = json!({
             "model": request.model,
@@ -282,7 +288,7 @@ impl ChatProvider for AnthropicProvider {
         });
 
         if let Some(sys) = system {
-            body["system"] = json!(sys);
+            body["system"] = sys;
         }
 
         let resp = self

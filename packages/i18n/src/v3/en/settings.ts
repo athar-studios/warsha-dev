@@ -1,4 +1,7 @@
 export default {
+  'settings.roles.auto': 'Auto — choose by task and available models',
+  'settings.roles.auto_estimate': 'Estimated per step (10k input / 2k output tokens): {{min}}–{{max}} cents. Model selection varies by task.',
+  'settings.roles.auto_unknown': 'Estimated cost unavailable: this provider has not reported model pricing.',
   'settings.section.experts': 'Experts',
   'settings.section.experts.desc': 'Domain experts, teams and staffing',
   'settings.experts.subtitle': 'Manage domain expert agents. Summon anytime with @ in chat, or let tasks suggest them automatically.',
