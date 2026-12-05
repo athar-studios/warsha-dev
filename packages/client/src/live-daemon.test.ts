@@ -67,14 +67,18 @@ describe.skipIf(BIN === '')('the event stream against a real warshad', () => {
     });
     const file = join(data, 'warshad.endpoint');
     let parsed: { rpc_url?: string; ws_url?: string } = {};
-    await until('the daemon to publish warshad.endpoint', () => {
-      try {
-        parsed = JSON.parse(readFileSync(file, 'utf8')) as typeof parsed;
-        return typeof parsed.rpc_url === 'string' && typeof parsed.ws_url === 'string';
-      } catch {
-        return false;
-      }
-    }, 20000);
+    await until(
+      'the daemon to publish warshad.endpoint',
+      () => {
+        try {
+          parsed = JSON.parse(readFileSync(file, 'utf8')) as typeof parsed;
+          return typeof parsed.rpc_url === 'string' && typeof parsed.ws_url === 'string';
+        } catch {
+          return false;
+        }
+      },
+      20000
+    );
     endpoint = { rpcUrl: parsed.rpc_url ?? '', wsUrl: parsed.ws_url ?? '' };
   }, 30000);
 
@@ -123,7 +127,10 @@ describe.skipIf(BIN === '')('the event stream against a real warshad', () => {
   it('a client given only the RPC base cannot reach /events (the defect this fixes)', async () => {
     const client = createClient(endpoint.rpcUrl, TOKEN);
     const errors: string[] = [];
-    const stream = client.watchEvents({ onEvent: () => undefined, onError: (e) => errors.push(e.message) });
+    const stream = client.watchEvents({
+      onEvent: () => undefined,
+      onError: (e) => errors.push(e.message),
+    });
     try {
       await until('the refused handshake', () => errors.length > 0, 5000);
       expect(errors.join(' ')).toContain('Event stream');
