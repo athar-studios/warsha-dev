@@ -1,3 +1,10 @@
+## D-RN-WAW-1 — readable teams, assessed Home starts, safe shell retry (2026-12-06)
+- Owner mandate: direct-only work in isolated `waw-fixes` from `ad151c9`; lead merges all roles, self-review is NOT independent. Local merge into `r-next/integration` only; no main/push/publish/proof access.
+- Arabic job names are maintained as catalog data for all 331 experts, serialized by the daemon; UI falls back to a localized role rather than a raw id. Model/provider identities stay unchanged.
+- Home and onboarding now request Secretary/HR staffing and navigate to Inbox before execution. The pending idea/budget persist locally until explicit owner staffing approval starts the run. Existing restart/Core RPC behavior is intentionally unchanged; this is not a universal server-side hiring requirement.
+- Native Retry runs on the blocking pool, serialized per shell. An owned serving daemon survives a slow health probe. Live silent siblings get bounded startup grace; an explicit unauthorized/invalid response still fails closed without deleting locks or restarting the holder.
+- Browser Retry usability evidence uses a controlled IPC promise and proves only webview responsiveness/recovery; native scheduling/ownership evidence comes from Rust tests. No live model API, native Wayland, independent review, or standing proof acceptance claimed.
+
 ## D-RN-PKGE-1 — bounded recovery, context and post-PR repairs (2026-12-05)
 - Direct-only owner mandate merges planning/implementation/review/verification into lead; self-review is NOT independent. Only local integration merge authorized; no main/push/publish/proof access. Test fixture pushes use a temporary local bare repository only.
 - Reuse existing failed-stage checkpoint resume and provider fallback. Add two stage retries for transient outages with 15s exponential delay capped at 120s; permanent errors still fail immediately. Compaction is deterministic and best-effort with a 2000-character artifact floor; original artifacts remain intact. Feedback is a separate suffix and Anthropic gets an explicit stable-prefix cache breakpoint (no cache-hit claim).

@@ -14,7 +14,7 @@ import {
   type Session,
   type WarshaEvent,
 } from '@warsha/client';
-import { useT } from '@warsha/i18n/v3';
+import { useLocale, useT } from '@warsha/i18n/v3';
 import {
   Banner,
   Button,
@@ -30,6 +30,7 @@ import { useAction } from '../../actions';
 import { useClient } from '../../app/ClientContext';
 import DevelopersList from '../../components/developers/DevelopersList';
 import { centsLabel, centsPerHourLabel, sessionStatusLabel, stageLabel } from '../../copy/developers';
+import { expertLabel, indexExperts, type ExpertIndex } from '../../copy/experts';
 import { roleLabel } from '../../copy/roles';
 import { getStatusLabelKey } from '../bench/helpers';
 import { findPendingGateAtCurrentStage } from '../inbox/gateHelpers';
@@ -49,6 +50,14 @@ const DevelopersPage: React.FC = () => {
   /** Role label: the catalog name (wire ids `p_m`/`q_a` folded), the role id otherwise. */
   const roleName = (role: string): string => roleLabel(role, t);
   const client = useClient();
+  const { locale } = useLocale();
+  const [expertIndex, setExpertIndex] = useState<ExpertIndex>(() => new Map());
+  useEffect(() => {
+    if (!client || typeof client.listExperts !== 'function') return;
+    let alive = true;
+    client.listExperts().then((catalog) => { if (alive) setExpertIndex(indexExperts(catalog.experts)); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [client]);
 
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [projectId, setProjectId] = useState<ProjectId | null>(null);
@@ -425,7 +434,7 @@ const DevelopersPage: React.FC = () => {
                 const roleSpend = spendByRole.get(roleKey);
                 return (
                 <tr key={record.agentId} data-testid="developers-provisioning-row">
-                  <td>{record.agentId}</td>
+                  <td><bdi>{expertLabel(record.agentId, record.role, expertIndex, locale, t)}</bdi></td>
                   <td>{roleName(record.role)}</td>
                   <td>
                     {record.skills.length === 0

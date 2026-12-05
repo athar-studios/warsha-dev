@@ -9,6 +9,7 @@ export default {
   'inbox.staffing.hr_assessment': 'تقييم خبير الموارد البشرية',
   'inbox.staffing.roster': 'تشكيل الفريق',
   'inbox.staffing.provisioning': 'المهارات والأدوات ومصادرها المراجَعة',
+  'inbox.staffing.source_builtin': 'مدمج في ورشة',
   'inbox.staffing.approve': 'اعتماد الفريق والمواصفات',
   'inbox.staffing.restaff': 'إعادة تشكيل الفريق مع الموارد البشرية',
   'inbox.staffing.core_preset': 'استخدم فريق النواة الافتراضي',

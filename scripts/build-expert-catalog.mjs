@@ -115,7 +115,7 @@ function write(srcDir) {
 
 function check() {
   const problems = [];
-  const need = ['index.json', 'personas.ndjson.gz', 'LICENSE-agency-agents', 'ATTRIBUTION.md'];
+  const need = ['index.json', 'names_ar.json', 'personas.ndjson.gz', 'LICENSE-agency-agents', 'ATTRIBUTION.md'];
   for (const f of need) if (!fs.existsSync(path.join(OUT, f))) problems.push(`missing data/experts/${f}`);
   if (problems.length === 0) {
     const index = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8'));
@@ -127,6 +127,9 @@ function check() {
       .map((l) => JSON.parse(l));
     if (index.experts.length !== lines.length) problems.push('index and personas differ in length');
     const ids = new Set(index.experts.map((e) => e.id));
+    const namesAr = JSON.parse(fs.readFileSync(path.join(OUT, 'names_ar.json'), 'utf8')).names ?? {};
+    for (const id of ids) if (!/[\u0600-\u06FF]/.test(namesAr[id] ?? '')) problems.push(`no Arabic name for ${id}`);
+    for (const id of Object.keys(namesAr)) if (!ids.has(id)) problems.push(`Arabic name for unknown expert ${id}`);
     if (ids.size !== index.experts.length) problems.push('duplicate expert id');
     if (!ids.has('hr/hr-recruiter')) problems.push('mandatory HR expert hr/hr-recruiter is missing');
     for (const l of lines) if (!ids.has(l.id) || !l.persona) problems.push(`persona without index entry: ${l.id}`);

@@ -90,6 +90,7 @@ function makeMockClient(overrides: Partial<WarshaClient> = {}): WarshaClient {
     setRoleConfig: vi.fn().mockResolvedValue(undefined),
     createProject: vi.fn().mockResolvedValue(createdProject),
     startRun: vi.fn().mockResolvedValue(startedRun),
+    restaffStaffing: vi.fn().mockResolvedValue(null),
     setProjectBudget: vi.fn().mockResolvedValue(undefined),
     listPreferences: vi.fn().mockResolvedValue([]),
     ...overrides,
@@ -453,10 +454,12 @@ describe('OnboardingPage', () => {
       'Build store\nwith full cart',
       'en'
     );
-    expect(client.startRun).toHaveBeenCalledWith('proj-123', 'Build store\nwith full cart');
+    // F3: Secretary + HR evaluate the project first; the run starts only at team approval.
+    expect(client.restaffStaffing).toHaveBeenCalledWith('proj-123');
+    expect(client.startRun).not.toHaveBeenCalled();
     expect(client.setProjectBudget).toHaveBeenCalledWith('proj-123', 1000);
     expect(setConfigSpy).toHaveBeenCalledWith({ key: 'onboarding_complete', value: 'true' });
-    expect(screen.getByTestId('route-inspector').textContent).toBe('/p/proj-123');
+    expect(screen.getByTestId('route-inspector').textContent).toBe('/inbox');
   });
 
   it('later button sets onboarding_complete and navigates to /', async () => {
@@ -666,7 +669,7 @@ describe('OnboardingPage', () => {
     expect(screen.getByTestId('onboarding-step-idea')).toBeTruthy();
   });
 
-  it('N2 proving test: wizard start calls createProject -> startRun -> setProjectBudget in order with 1000 cents default and navigates to /p/:id', async () => {
+  it('N2 proving test: wizard start calls createProject -> setProjectBudget -> restaffStaffing (Secretary + HR, F3) in order with 1000 cents default and navigates to the Inbox team card', async () => {
     const callOrder: string[] = [];
     const client = makeMockClient({
       createProject: vi.fn().mockImplementation(async () => {
@@ -680,17 +683,9 @@ describe('OnboardingPage', () => {
           updatedAt: '2026-11-21T00:00:00.000Z',
         };
       }),
-      startRun: vi.fn().mockImplementation(async () => {
-        callOrder.push('startRun');
-        return {
-          id: 'run-n2' as RunId,
-          projectId: 'proj-n2' as ProjectId,
-          stage: 'idea',
-          status: 'running',
-          runMode: 'agent',
-          startedAt: '2026-11-21T00:00:00.000Z',
-          updatedAt: '2026-11-21T00:00:00.000Z',
-        };
+      restaffStaffing: vi.fn().mockImplementation(async () => {
+        callOrder.push('restaffStaffing');
+        return null;
       }),
       setProjectBudget: vi.fn().mockImplementation(async () => {
         callOrder.push('setProjectBudget');
@@ -730,19 +725,20 @@ describe('OnboardingPage', () => {
       'N2 Project Idea\nWith multiple lines',
       'en'
     );
-    expect(client.startRun).toHaveBeenCalledWith('proj-n2', 'N2 Project Idea\nWith multiple lines');
+    expect(client.restaffStaffing).toHaveBeenCalledWith('proj-n2');
+    expect(client.startRun).not.toHaveBeenCalled();
     expect(client.setProjectBudget).toHaveBeenCalledWith('proj-n2', 1000);
 
-    // Assert exact order: createProject -> startRun -> setProjectBudget -> markOnboardingComplete
+    // Assert exact order: createProject -> setProjectBudget -> restaffStaffing -> markOnboardingComplete
     expect(callOrder).toEqual([
       'createProject',
-      'startRun',
       'setProjectBudget',
+      'restaffStaffing',
       'markOnboardingComplete',
     ]);
 
-    // Navigated to /p/:id
-    expect(screen.getByTestId('route-inspector').textContent).toBe('/p/proj-n2');
+    // Navigated to the Inbox where the team card waits for approval
+    expect(screen.getByTestId('route-inspector').textContent).toBe('/inbox');
   });
 
   it('N2 proving test: wizard start respects custom default_budget_usd preference', async () => {
@@ -767,7 +763,7 @@ describe('OnboardingPage', () => {
 
     // 25 USD -> 2500 cents
     expect(client.setProjectBudget).toHaveBeenCalledWith('proj-123', 2500);
-    expect(screen.getByTestId('route-inspector').textContent).toBe('/p/proj-123');
+    expect(screen.getByTestId('route-inspector').textContent).toBe('/inbox');
   });
 
   it('N2 proving test: wizard start handles setProjectBudget failure gracefully without blocking navigation or orphaning run', async () => {
@@ -803,7 +799,7 @@ describe('OnboardingPage', () => {
 
     // Both project and run were created
     expect(client.createProject).toHaveBeenCalled();
-    expect(client.startRun).toHaveBeenCalled();
+    expect(client.restaffStaffing).toHaveBeenCalled();
     expect(client.setProjectBudget).toHaveBeenCalledWith('proj-123', 1000);
 
     // Warning was logged
@@ -814,7 +810,7 @@ describe('OnboardingPage', () => {
 
     // Navigation and onboarding completion were NOT blocked
     expect(setConfigSpy).toHaveBeenCalledWith({ key: 'onboarding_complete', value: 'true' });
-    expect(screen.getByTestId('route-inspector').textContent).toBe('/p/proj-123');
+    expect(screen.getByTestId('route-inspector').textContent).toBe('/inbox');
 
     consoleWarnSpy.mockRestore();
   });

@@ -152,6 +152,33 @@ async fn expert_teams_validate_members_and_preserve_builtins() {
     assert!(rpc.save_expert_team(&actor, edited, false).await.is_err());
 }
 
+/// F4: the daemon hands the UI a natural Arabic name for every expert, so the Arabic
+/// team card never has to fall back to an English label or a raw id.
+#[tokio::test]
+async fn experts_list_carries_a_natural_arabic_name_for_every_expert() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = crate::tests::test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state);
+    let listed = rpc.list_experts(&owner()).await.unwrap();
+    let experts = listed["experts"].as_array().unwrap();
+    assert!(experts.len() > 300);
+    for expert in experts {
+        let name_ar = expert["name_ar"].as_str().unwrap_or_default();
+        assert!(
+            name_ar
+                .chars()
+                .any(|c| ('\u{0600}'..='\u{06FF}').contains(&c)),
+            "{} has no Arabic name",
+            expert["id"]
+        );
+        assert!(
+            !name_ar.contains('/'),
+            "{} leaks an id: {name_ar}",
+            expert["id"]
+        );
+    }
+}
+
 /// Catalog actions reject arbitrary commands before any process can start.
 #[tokio::test]
 async fn round14_catalog_installers_are_reviewed_and_extensions_preserve_edits() {

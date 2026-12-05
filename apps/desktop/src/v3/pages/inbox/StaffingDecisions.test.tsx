@@ -5,6 +5,7 @@ import React from 'react';
 import { expect, it, vi } from 'vitest';
 
 import { ClientProvider } from '../../app/ClientContext';
+import { getPendingStart, setPendingStart } from '../../data/pendingStart';
 
 import { StaffingDecisions } from './StaffingDecisions';
 
@@ -125,4 +126,93 @@ it('supports core team preset, HR auto-suggest without silent hire, and re-staff
   fireEvent.click(screen.getByRole('button', { name: 'Re-staff with HR' }));
   await waitFor(() => expect(restaffStaffing).toHaveBeenCalledWith('p'));
   await screen.findByText('Fresh HR review');
+});
+
+const f4Record: StaffingProposalRecord = {
+  project_id: 'p', revision: 1, status: 'proposed', proposal: {
+    spec_kit: 'Timer for hr/hr-recruiter review',
+    hr_consultant: 'hr/hr-recruiter',
+    hr_assessment: 'Hire engineering/engineering-software-architect and testing/testing-reality-checker.',
+    roster: { members: [
+      { expert_id: 'builtin/secretary', role: 'secretary', core: true },
+      { expert_id: 'product/product-manager', role: 'pm', core: true },
+      { expert_id: 'engineering/engineering-software-architect', role: 'coder', core: false },
+      { expert_id: 'unknown/not-in-catalog', role: 'reviewer', core: false },
+    ] },
+    provisioning: [{ agent_id: 'product/product-manager', role: 'pm', skills: [], tools: [], source: 'builtin', audited: true }],
+  },
+};
+const f4Experts = [
+  { id: 'hr/hr-recruiter', name: 'HR Recruiter', name_ar: 'أخصائي التوظيف', routing_key: 'pm' },
+  { id: 'product/product-manager', name: 'Product Manager', name_ar: 'مدير المنتج', routing_key: 'pm' },
+  { id: 'engineering/engineering-software-architect', name: 'Software Architect', name_ar: 'مهندس معماري للبرمجيات', routing_key: 'coder' },
+  { id: 'testing/testing-reality-checker', name: 'Reality Checker', name_ar: 'مدقق الجودة الواقعي', routing_key: 'reviewer' },
+].map((e) => ({ category: 'x', icon: 'x', description: '', tools_policy: 'read_only', source: 'builtin', enabled: true, ...e }));
+
+function renderF4(locale: 'ar' | 'en') {
+  const client = {
+    getStaffing: vi.fn().mockResolvedValue(f4Record),
+    listExperts: vi.fn().mockResolvedValue({ experts: f4Experts }),
+    approveStaffing: vi.fn(),
+  } as unknown as WarshaClient;
+  return render(<I18nProvider initialLocale={locale}><ClientProvider client={client}><StaffingDecisions projects={[{ id: 'p', name: 'Timer' }]} /></ClientProvider></I18nProvider>);
+}
+
+it('F4: the Arabic team card shows Arabic expert names and roles and never a raw catalog id', async () => {
+  const { container } = renderF4('ar');
+  await screen.findAllByText(/مهندس معماري للبرمجيات/);
+  const text = container.textContent ?? '';
+  expect(text).toContain('مدير المنتج');
+  expect(text).toContain('أخصائي التوظيف');
+  expect(text).toContain('مدقق الجودة الواقعي');
+  expect(text).not.toMatch(/[a-z]+\/[a-z-]+/); // no `category/slug` id anywhere on the card
+  expect(text).not.toContain('builtin');
+  expect(text).not.toContain('unknown/');
+});
+
+it('F4: the English team card shows natural English names and never a raw catalog id', async () => {
+  const { container } = renderF4('en');
+  await screen.findAllByText(/Software Architect/);
+  const text = container.textContent ?? '';
+  expect(text).toContain('Product Manager');
+  expect(text).toContain('HR Recruiter');
+  expect(text).toContain('Reality Checker');
+  expect(text).not.toMatch(/[a-z]+\/[a-z-]+/);
+  expect(text).not.toContain('unknown/');
+});
+
+function f3Client(startRun: ReturnType<typeof vi.fn>, approveStaffing: ReturnType<typeof vi.fn>): WarshaClient {
+  return {
+    getStaffing: vi.fn().mockResolvedValue({
+      project_id: 'home-project', revision: 1, status: 'proposed',
+      proposal: { spec_kit: 'Home idea spec', hr_consultant: 'hr/hr-recruiter', roster: { members: [] }, provisioning: [] },
+    }),
+    approveStaffing, startRun,
+  } as unknown as WarshaClient;
+}
+
+it('F3: a project started from Home runs only after the owner approves the team, with its idea and budget', async () => {
+  localStorage.clear();
+  setPendingStart('home-project', { idea: 'Pomodoro page', budgetCents: 2500 });
+  const order: string[] = [];
+  const approveStaffing = vi.fn().mockImplementation(async () => { order.push('approve'); });
+  const startRun = vi.fn().mockImplementation(async () => { order.push('start'); return { id: 'r1' }; });
+  render(<I18nProvider initialLocale="en"><ClientProvider client={f3Client(startRun, approveStaffing)}><StaffingDecisions projects={[{ id: 'home-project', name: 'Pomodoro' }]} /></ClientProvider></I18nProvider>);
+  await screen.findByText('Home idea spec');
+  expect(startRun).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Approve team and specification' }));
+  await waitFor(() => expect(startRun).toHaveBeenCalledWith('home-project', 'Pomodoro page', undefined, undefined, 2500));
+  expect(order).toEqual(['approve', 'start']);
+  await waitFor(() => expect(getPendingStart('home-project')).toBeNull());
+});
+
+it('F3: approving an interview-flow project (no pending start) never starts a run by itself', async () => {
+  localStorage.clear();
+  const approveStaffing = vi.fn().mockResolvedValue(undefined);
+  const startRun = vi.fn();
+  render(<I18nProvider initialLocale="en"><ClientProvider client={f3Client(startRun, approveStaffing)}><StaffingDecisions projects={[{ id: 'home-project', name: 'Pomodoro' }]} /></ClientProvider></I18nProvider>);
+  await screen.findByText('Home idea spec');
+  fireEvent.click(screen.getByRole('button', { name: 'Approve team and specification' }));
+  await waitFor(() => expect(approveStaffing).toHaveBeenCalled());
+  expect(startRun).not.toHaveBeenCalled();
 });

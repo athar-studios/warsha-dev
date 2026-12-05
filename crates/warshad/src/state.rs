@@ -302,6 +302,14 @@ impl std::fmt::Debug for DaemonHandle {
 }
 
 impl DaemonHandle {
+    /// Whether both listeners of this daemon are still serving.
+    ///
+    /// A shell uses this to tell a daemon that is merely slow to answer a health probe from one
+    /// that has really stopped: only the second may be restarted. `false` once either server
+    /// has been stopped or its task has finished.
+    pub fn is_running(&self) -> bool {
+        !self.rpc_server.is_stopped() && !self.http_task.is_finished()
+    }
     /// Returns the actual HTTP port the server is bound to.
     pub fn http_port(&self) -> u16 {
         self.http_port
