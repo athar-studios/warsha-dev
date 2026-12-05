@@ -1,3 +1,9 @@
+## D-RN-PKGC-1 — GitHub PR creation after Release and owner-gated merge (2026-12-05)
+- Direct-only owner mandate merges roles into lead; self-review is not independent. Local `r-next/integration` merge only; `main` untouched; no push/publish/proof access.
+- `Stage::Release` invokes `ReleaseHook::after_release` after `deliver_run_worktree`; PR hook failures emit `release_pr_warning` rather than failing the stage or discarding fast-forwarded local work.
+- `GitRepo::push_with_token` injects transient `GIT_CONFIG_COUNT` / `http.extraHeader` auth without persisting tokens in `.git/config` and redacts tokens from git stderr.
+- Merge authorization is strictly two-step and enforced at both daemon RPC (`Owner` + `Auth`) and SQLite store (`merge_gate_status = 'approved'`) layers: `prs.create` leaves `merge_gate_status = 'pending'`, UI disables Merge until approved in Inbox/Panel, and `prs.merge` supports `merge`, `squash`, and `rebase`.
+
 ## D-RN-PKGB-1 — bundled 331-expert catalog, HR consultation, and approval-frozen staffing (2026-12-05)
 - Direct-only owner mandate merges roles into lead; self-review is not independent. Local `r-next/integration` merge only; `main` untouched; no push/publish/proof access.
 - Expert catalog (`data/experts/*`) stores metadata in `index.json`/`teams.json` and compresses persona bodies in `personas.ndjson.gz` (lazy-loaded on demand), avoiding bloated binary/bundle includes. Built-in experts and teams are read-only; customizations duplicate into `custom/*` rows.

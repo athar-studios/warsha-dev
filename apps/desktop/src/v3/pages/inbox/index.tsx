@@ -41,6 +41,7 @@ import {
 } from '../../state';
 import { RunModeChip, toRunModeChip } from '../bench/components/RunModeChip';
 
+import { PullRequestDecisions } from './PullRequestDecisions';
 import { StaffingDecisions } from './StaffingDecisions';
 import { extractGateCode, findPendingGateAtCurrentStage, formatTime24 } from './gateHelpers';
 
@@ -74,6 +75,7 @@ export default function InboxPage(): React.ReactElement {
   const [settledSignature, setSettledSignature] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [pendingStaffing, setPendingStaffing] = useState(0);
+  const [pendingPrs, setPendingPrs] = useState(0);
 
   const [selectedDecision, setSelectedDecision] = useState<InboxDecisionItem | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -657,7 +659,8 @@ export default function InboxPage(): React.ReactElement {
             </Banner>
           ) : null}
           <StaffingDecisions projects={projectsResult.data ?? []} onPendingChange={setPendingStaffing} />
-          {pendingStaffing === 0 && <EmptyState
+          <PullRequestDecisions projects={projectsResult.data ?? []} onPendingChange={setPendingPrs} />
+          {pendingStaffing === 0 && pendingPrs === 0 && <EmptyState
             icon={<IconInbox size={32} />}
             title={t('inbox.empty')}
             description={t('inbox.empty_description')}
@@ -847,6 +850,7 @@ export default function InboxPage(): React.ReactElement {
         </Sheet>
 
         <StaffingDecisions projects={projectsResult.data ?? []} />
+        <PullRequestDecisions projects={projectsResult.data ?? []} />
         {/* List of waiting decisions — gate questions and MCP asks, newest first */}
         <section className="v3-inbox-list" aria-label={t('inbox.title')}>
           {mcpListFailed ? (

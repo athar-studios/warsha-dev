@@ -43,6 +43,7 @@ mod providers;
 /// The Scout's MCP registry client over `reqwest` (R-EXT-3). Public because the
 /// packet that adds a consumer opts the daemon in; no RPC reaches it today.
 pub mod registry_http;
+pub mod rpc_prs;
 pub mod secretary;
 pub mod secretary_chat;
 mod settings;

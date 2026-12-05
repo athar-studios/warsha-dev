@@ -1432,4 +1432,69 @@ impl WarshaApiServer for WarshaRpc {
     ) -> RpcResult<ToolRulesReply> {
         self.set_project_rules_impl(ext, project_id, rules).await
     }
+
+    async fn list_pull_requests(
+        &self,
+        ext: &RpcExtensions,
+        project_id: Option<ProjectId>,
+    ) -> RpcResult<Vec<PullRequestRecord>> {
+        self.list_pull_requests_impl(ext, project_id).await
+    }
+
+    async fn get_pull_request(
+        &self,
+        ext: &RpcExtensions,
+        id: String,
+    ) -> RpcResult<Option<PullRequestRecord>> {
+        self.get_pull_request_impl(ext, id).await
+    }
+
+    async fn create_pull_request(
+        &self,
+        ext: &RpcExtensions,
+        run_id: RunId,
+        title: Option<String>,
+        body: Option<String>,
+        base: Option<String>,
+        draft: Option<bool>,
+    ) -> RpcResult<PullRequestRecord> {
+        self.create_pull_request_impl(ext, run_id, title, body, base, draft)
+            .await
+    }
+
+    async fn pull_request_checks(
+        &self,
+        ext: &RpcExtensions,
+        id: String,
+    ) -> RpcResult<PullRequestChecksSummary> {
+        self.pull_request_checks_impl(ext, id).await
+    }
+
+    async fn approve_pull_request_merge(
+        &self,
+        ext: &RpcExtensions,
+        id: String,
+        merge_method: Option<PullRequestMergeMethod>,
+    ) -> RpcResult<PullRequestRecord> {
+        self.approve_pull_request_merge_impl(ext, id, merge_method)
+            .await
+    }
+
+    async fn reject_pull_request_merge(
+        &self,
+        ext: &RpcExtensions,
+        id: String,
+        reason: Option<String>,
+    ) -> RpcResult<PullRequestRecord> {
+        self.reject_pull_request_merge_impl(ext, id, reason).await
+    }
+
+    async fn merge_pull_request(
+        &self,
+        ext: &RpcExtensions,
+        id: String,
+        merge_method: Option<PullRequestMergeMethod>,
+    ) -> RpcResult<PullRequestRecord> {
+        self.merge_pull_request_impl(ext, id, merge_method).await
+    }
 }

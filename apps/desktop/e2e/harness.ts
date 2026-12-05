@@ -196,6 +196,13 @@ export const RPC_METHODS = [
   'providers.quota',
   'providers.remove',
   'providers.test',
+  'prs.approve_merge',
+  'prs.checks',
+  'prs.create',
+  'prs.get',
+  'prs.list',
+  'prs.merge',
+  'prs.reject_merge',
   'roles.list',
   'roles.set',
   'routines.get',
@@ -1762,6 +1769,116 @@ export function rpcResult(
     case 'staffing.restaff':
       if (!paramEntry(params, 'project_id').found) return missingField('project_id');
       return { ok: true, result: null };
+    case 'prs.list':
+      return { ok: true, result: [] };
+    case 'prs.get': {
+      const id = paramValue(params, 'id');
+      if (id === null) return missingField('id');
+      return {
+        ok: true,
+        result: {
+          id,
+          project_id: 'proj-1',
+          run_id: 'run-1',
+          owner: 'acme',
+          repo: 'demo',
+          pr_number: 1,
+          title: 'Warsha PR',
+          head_branch: 'warsha/run-1',
+          base_branch: 'main',
+          html_url: 'https://github.com/acme/demo/pull/1',
+          state: 'open',
+          draft: false,
+          merge_gate_status: 'pending',
+          approved_by: null,
+          approved_at: null,
+          rejected_reason: null,
+          merge_method: null,
+          merged_at: null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+      };
+    }
+    case 'prs.create': {
+      const projectId = paramValue(params, 'project_id');
+      if (projectId === null) return missingField('project_id');
+      return {
+        ok: true,
+        result: {
+          id: 'pr-1',
+          project_id: projectId,
+          run_id: paramValue(params, 'run_id'),
+          owner: 'acme',
+          repo: 'demo',
+          pr_number: 1,
+          title: paramValue(params, 'title') ?? 'Warsha PR',
+          head_branch: paramValue(params, 'head_branch') ?? 'warsha/run-1',
+          base_branch: paramValue(params, 'base_branch') ?? 'main',
+          html_url: 'https://github.com/acme/demo/pull/1',
+          state: 'open',
+          draft: false,
+          merge_gate_status: 'pending',
+          approved_by: null,
+          approved_at: null,
+          rejected_reason: null,
+          merge_method: null,
+          merged_at: null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+      };
+    }
+    case 'prs.checks': {
+      const id = paramValue(params, 'id');
+      if (id === null) return missingField('id');
+      return {
+        ok: true,
+        result: {
+          id,
+          pr_number: 1,
+          state: 'open',
+          draft: false,
+          html_url: 'https://github.com/acme/demo/pull/1',
+          checks: [],
+        },
+      };
+    }
+    case 'prs.approve_merge':
+    case 'prs.reject_merge':
+    case 'prs.merge': {
+      const id = paramValue(params, 'id');
+      if (id === null) return missingField('id');
+      const gateStatus =
+        method === 'prs.reject_merge'
+          ? 'rejected'
+          : 'approved';
+      return {
+        ok: true,
+        result: {
+          id,
+          project_id: 'proj-1',
+          run_id: 'run-1',
+          owner: 'acme',
+          repo: 'demo',
+          pr_number: 1,
+          title: 'Warsha PR',
+          head_branch: 'warsha/run-1',
+          base_branch: 'main',
+          html_url: 'https://github.com/acme/demo/pull/1',
+          state: method === 'prs.merge' ? 'merged' : 'open',
+          draft: false,
+          merge_gate_status: gateStatus,
+          approved_by: gateStatus === 'approved' ? 'owner' : null,
+          approved_at: gateStatus === 'approved' ? '2026-01-01T00:00:00Z' : null,
+          rejected_reason: method === 'prs.reject_merge' ? (paramValue(params, 'reason') ?? null) : null,
+          merge_method: paramValue(params, 'merge_method'),
+          merged_at: method === 'prs.merge' ? '2026-01-01T00:01:00Z' : null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:01:00Z',
+        },
+      };
+    }
     case 'runs.start':
       // D4: echo the requested mode back so the chip could be exercised. The
       // daemon accepts the mode as a positional Option; unknown words decode

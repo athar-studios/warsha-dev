@@ -616,6 +616,7 @@ export default function BenchPage(): React.ReactElement {
 
           {activeTab === 'changes' && (
             <ChangesTab
+              projectId={run.projectId}
               runId={run.id}
               runStage={run.stage}
               artifacts={artifactsHook.data ?? []}

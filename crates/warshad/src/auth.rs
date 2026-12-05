@@ -1162,6 +1162,41 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
         policy: Owner,
         tier: Standard,
     },
+    M {
+        method: "prs.list",
+        policy: Session,
+        tier: Standard,
+    },
+    M {
+        method: "prs.get",
+        policy: Session,
+        tier: Standard,
+    },
+    M {
+        method: "prs.create",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
+        method: "prs.checks",
+        policy: Session,
+        tier: Standard,
+    },
+    M {
+        method: "prs.approve_merge",
+        policy: Owner,
+        tier: Auth,
+    },
+    M {
+        method: "prs.reject_merge",
+        policy: Owner,
+        tier: Auth,
+    },
+    M {
+        method: "prs.merge",
+        policy: Owner,
+        tier: Auth,
+    },
 ];
 
 /// The policy of a method, or `None` for one the table does not name.

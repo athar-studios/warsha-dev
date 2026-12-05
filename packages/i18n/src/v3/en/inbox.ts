@@ -51,4 +51,6 @@ export default {
   'inbox.mcp.allow_once_done': 'Allowed once; the grant ends after the first use.',
   'inbox.mcp.allow_always_done': 'Permission saved: this tool is allowed without asking.',
   'inbox.mcp.deny_done': 'Permission saved: this tool is denied.',
+  'inbox.pr.title': 'Pull request merge gate',
+  'inbox.pr.before_merge': 'Review the pull request and CI checks, then approve or reject before merging.',
 };

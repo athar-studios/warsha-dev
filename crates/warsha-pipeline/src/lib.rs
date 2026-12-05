@@ -438,6 +438,21 @@ struct StageCompletion {
     session_id: Option<warsha_core::SessionId>,
 }
 
+/// Context passed to an optional post-release hook (such as opening a GitHub PR).
+#[derive(Debug, Clone)]
+pub struct ReleaseContext {
+    pub project: Project,
+    pub run_id: RunId,
+    pub goal: String,
+    pub worktree_path: Option<PathBuf>,
+}
+
+/// Optional hook invoked after `Stage::Release` completes local delivery.
+#[async_trait::async_trait]
+pub trait ReleaseHook: Send + Sync {
+    async fn after_release(&self, ctx: ReleaseContext) -> std::result::Result<(), String>;
+}
+
 /// Pipeline engine that drives the stage machine
 pub struct PipelineEngine<S: SettingsProvider> {
     store: Arc<Store>,
@@ -448,6 +463,8 @@ pub struct PipelineEngine<S: SettingsProvider> {
     settings: Arc<S>,
     /// Coding backend registry and per-project/role selection table (R-NEXT N2).
     backend_registry: Arc<CodingBackendRegistry>,
+    /// Optional post-release hook (e.g. GitHub PR automation).
+    release_hook: Option<Arc<dyn ReleaseHook>>,
     /// Whether the read-only tree-hash backstop (B2) is active (default: true).
     read_only_backstop: bool,
     /// Per-run synchronization controls for execution serialization and real cancel
@@ -468,6 +485,7 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             orchestrator: Orchestrator::new(OrchestratorConfig::default()),
             settings,
             backend_registry: Arc::new(CodingBackendRegistry::new()),
+            release_hook: None,
             read_only_backstop: true,
             run_controls: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
             live_sessions: LiveSessionManager::new(),
@@ -487,6 +505,12 @@ impl<S: SettingsProvider> PipelineEngine<S> {
     /// Replace the engine's coding backend registry (used by daemon wiring).
     pub fn with_backend_registry(mut self, registry: Arc<CodingBackendRegistry>) -> Self {
         self.backend_registry = registry;
+        self
+    }
+
+    /// Attach an optional post-release hook (such as GitHub PR automation).
+    pub fn with_release_hook(mut self, hook: Arc<dyn ReleaseHook>) -> Self {
+        self.release_hook = Some(hook);
         self
     }
 
@@ -1399,34 +1423,75 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         };
 
         if stage == Stage::Release {
-            let state_guard = ctrl.state_lock.lock().await;
-            if *ctrl.cancel_tx.borrow() {
-                return Err(PipelineError::Other(
-                    "Run cancelled before release delivery".into(),
-                ));
-            }
-            if let Some(checkout) = run.worktree_path.as_deref() {
+            let project = {
+                let state_guard = ctrl.state_lock.lock().await;
+                if *ctrl.cancel_tx.borrow() {
+                    return Err(PipelineError::Other(
+                        "Run cancelled before release delivery".into(),
+                    ));
+                }
                 let project = self.store.get_project(run.project_id).await?;
-                if let Some(repo) = project.repo_path.as_deref() {
-                    if let Err(error) = worktree::deliver_run_worktree(
-                        std::path::Path::new(repo),
-                        std::path::Path::new(checkout),
-                    )
-                    .await
-                    {
-                        drop(state_guard);
-                        return Err(self
-                            .record_stage_failure(
-                                run,
-                                *version,
-                                ctrl,
-                                stage,
-                                role,
-                                None,
-                                PipelineError::Other(error.to_string()),
-                            )
-                            .await);
+                if let Some(checkout) = run.worktree_path.as_deref() {
+                    if let Some(repo) = project.repo_path.as_deref() {
+                        if let Err(error) = worktree::deliver_run_worktree(
+                            std::path::Path::new(repo),
+                            std::path::Path::new(checkout),
+                        )
+                        .await
+                        {
+                            drop(state_guard);
+                            return Err(self
+                                .record_stage_failure(
+                                    run,
+                                    *version,
+                                    ctrl,
+                                    stage,
+                                    role,
+                                    None,
+                                    PipelineError::Other(error.to_string()),
+                                )
+                                .await);
+                        }
                     }
+                }
+                project
+            };
+            if let Some(hook) = self.release_hook.as_ref() {
+                let goal = run
+                    .artifacts
+                    .get("idea")
+                    .map(|artifact| artifact.content.clone())
+                    .unwrap_or_else(|| project.name.clone());
+                let hook_ctx = ReleaseContext {
+                    project,
+                    run_id: run.id,
+                    goal,
+                    worktree_path: run.worktree_path.as_deref().map(PathBuf::from),
+                };
+                if let Err(err) = hook.after_release(hook_ctx).await {
+                    tracing::warn!(
+                        run_id = %run.id,
+                        error = %err,
+                        "Post-release PR hook failed after local delivery"
+                    );
+                    let _ = self
+                        .store
+                        .append_event(&Event {
+                            id: Ulid::new(),
+                            run_id: run.id,
+                            stage,
+                            role: Some(role),
+                            kind: EventKind::AgentStep,
+                            payload: serde_json::json!({
+                                "type": "release_pr_warning",
+                                "message": format!("Post-release GitHub PR failed: {err}")
+                            }),
+                            cost_cents: None,
+                            tokens: None,
+                            created_at: Utc::now(),
+                            device_id: None,
+                        })
+                        .await;
                 }
             }
         }
@@ -3790,6 +3855,95 @@ mod tests {
 
         let run = engine.advance_stage(run.id).await.unwrap();
         assert_eq!(run.current_stage, Stage::Design);
+    }
+
+    #[tokio::test]
+    async fn release_hook_runs_on_release_and_warns_without_failing_on_error() {
+        struct RecordingHook {
+            seen: Arc<tokio::sync::Mutex<Vec<ReleaseContext>>>,
+            fail_with: Option<String>,
+        }
+
+        #[async_trait::async_trait]
+        impl ReleaseHook for RecordingHook {
+            async fn after_release(&self, ctx: ReleaseContext) -> std::result::Result<(), String> {
+                self.seen.lock().await.push(ctx);
+                if let Some(msg) = &self.fail_with {
+                    return Err(msg.clone());
+                }
+                Ok(())
+            }
+        }
+
+        let store = temp_store().await;
+        let seen = Arc::new(tokio::sync::Mutex::new(Vec::new()));
+        let hook = Arc::new(RecordingHook {
+            seen: seen.clone(),
+            fail_with: Some("github rate limited".to_string()),
+        });
+        let providers = setup_providers_with_mock();
+        providers.write().await.set_role_routing(RoleRouting {
+            role: Role::Release,
+            targets: vec![RoutingTarget {
+                provider_id: "test".to_string(),
+                model_id: "mock-model".to_string(),
+                weight: 100,
+            }],
+            fallback_enabled: false,
+            budget_cents_per_run: None,
+        });
+        let engine =
+            PipelineEngine::new(store.clone(), providers, setup_settings()).with_release_hook(hook);
+
+        let project = Project {
+            id: ProjectId::new(),
+            name: "Release Hook Test".to_string(),
+            description: "Test".to_string(),
+            language: "en".to_string(),
+            repo_url: Some("https://github.com/acme/demo.git".to_string()),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            ..Default::default()
+        };
+        store.create_project(&project).await.unwrap();
+
+        let mut run = engine
+            .start_run(project.id, "Build Pomodoro timer")
+            .await
+            .unwrap();
+        run.current_stage = Stage::GateC;
+        run.gate_states.insert(
+            Stage::GateC,
+            GateState::Approved {
+                by: warsha_core::DeviceId::new(),
+                at: Utc::now(),
+            },
+        );
+        store.update_run(&run).await.unwrap();
+
+        let released = engine
+            .advance_stage(run.id)
+            .await
+            .expect("hook failure must warn rather than fail local delivery");
+        assert_eq!(released.current_stage, Stage::Release);
+        assert!(released.artifacts.contains_key("release"));
+
+        let recorded = seen.lock().await;
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(recorded[0].run_id, run.id);
+        assert_eq!(recorded[0].project.id, project.id);
+        assert_eq!(recorded[0].goal, "Build Pomodoro timer");
+
+        let events = store.get_events(run.id).await.unwrap();
+        assert!(events.iter().any(|e| {
+            e.kind == warsha_core::EventKind::AgentStep
+                && e.payload.get("type").and_then(|v| v.as_str()) == Some("release_pr_warning")
+                && e.payload
+                    .get("message")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .contains("github rate limited")
+        }));
     }
 
     /// ENGINE E1 slice: an exhausted budget stops the next advance and stage run.

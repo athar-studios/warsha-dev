@@ -4,6 +4,7 @@ use warsha_providers::{InMemorySecretStore, OneClickProvider};
 #[cfg(unix)]
 mod clean1_swarm;
 mod project_source;
+mod pull_requests;
 
 mod e2e_backend_batch;
 mod runs_resume;

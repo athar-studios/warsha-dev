@@ -399,12 +399,6 @@ pub(crate) async fn start_daemon_with_interfaces(
         }
     }
 
-    pipeline = pipeline.with_backend_registry(registry);
-    let pipeline = Arc::new(pipeline);
-
-    // Initialize backends
-    let backends = BackendFactory::all_available();
-
     // Initialize GitHub client if token available (bounded timeout so locked keyring does not hang startup)
     let github = match get_github_token().await {
         Some(token) => match GitHubClient::new(&token) {
@@ -419,6 +413,19 @@ pub(crate) async fn start_daemon_with_interfaces(
         },
         None => None,
     };
+
+    pipeline = pipeline
+        .with_backend_registry(registry)
+        .with_release_hook(Arc::new(crate::rpc_prs::DaemonReleaseHook {
+            store: store.clone(),
+            secrets: secrets.clone(),
+            github: github.clone(),
+            github_api_base: config.github_api_base.clone(),
+        }));
+    let pipeline = Arc::new(pipeline);
+
+    // Initialize backends
+    let backends = BackendFactory::all_available();
 
     // The local identity is minted here; every phone the owner already paired is
     // read back from the `devices` table, so a restart still lists them.
