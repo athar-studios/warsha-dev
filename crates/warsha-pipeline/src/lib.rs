@@ -78,6 +78,7 @@ pub use crate::mcp_http::{
     McpHttpClient, McpHttpError, McpHttpReply, McpHttpRequest, SseDecoder, SseEvent, HTTP_ACCEPT,
     HTTP_PROTOCOL_VERSION,
 };
+mod ci_repair;
 mod code_output;
 #[cfg(test)]
 mod code_stage_tests;
@@ -100,6 +101,7 @@ pub mod scout_registry;
 pub mod settings;
 mod skills;
 mod staffed_stages;
+pub mod stage_context;
 #[cfg(test)]
 mod status_truth;
 /// Test-only helpers shared by this crate's test modules.
@@ -453,6 +455,71 @@ pub trait ReleaseHook: Send + Sync {
     async fn after_release(&self, ctx: ReleaseContext) -> std::result::Result<(), String>;
 }
 
+/// A stage prompt split for prompt caching (see `build_stage_prompt_parts`).
+struct StagePromptParts {
+    stable: String,
+    volatile: Option<String>,
+    language: String,
+    compaction: stage_context::CompactionReport,
+}
+
+/// Bounded stage-level retry for transient provider outages.
+///
+/// The provider router already retries and fails over *within* one call, but a
+/// single routed provider that answers 503 (or every target being in cooldown)
+/// still ends that call in error. Before the stage is failed the engine waits
+/// `base_delay * 2^attempt` (capped at [`StageRetryPolicy::MAX_DELAY`]), clears
+/// the role's provider cooldowns and tries the call again, at most
+/// `max_retries` times. Every retry is recorded as a `provider_retry` event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StageRetryPolicy {
+    /// Extra attempts after the first failed one (0 disables stage retry).
+    pub max_retries: u32,
+    /// Delay before the first retry; doubles on each further retry.
+    pub base_delay: std::time::Duration,
+}
+
+impl StageRetryPolicy {
+    /// Upper bound on a single wait between stage retries.
+    pub const MAX_DELAY: std::time::Duration = std::time::Duration::from_secs(120);
+
+    /// No stage-level retry at all.
+    pub fn disabled() -> Self {
+        Self {
+            max_retries: 0,
+            base_delay: std::time::Duration::ZERO,
+        }
+    }
+
+    /// The wait before retry number `attempt` (0-based).
+    pub fn delay_for(&self, attempt: u32) -> std::time::Duration {
+        let factor = 1u32.checked_shl(attempt.min(16)).unwrap_or(u32::MAX);
+        self.base_delay.saturating_mul(factor).min(Self::MAX_DELAY)
+    }
+}
+
+impl Default for StageRetryPolicy {
+    fn default() -> Self {
+        Self {
+            max_retries: 2,
+            base_delay: std::time::Duration::from_secs(15),
+        }
+    }
+}
+
+/// Transient provider outages a later attempt can plausibly clear: server
+/// downtime (5xx / 503), rate limits, and "every target is cooling down".
+fn is_stage_retryable(error: &PipelineError) -> bool {
+    match error {
+        PipelineError::Provider(e) => {
+            e.is_server_downtime()
+                || matches!(e, warsha_providers::ProviderError::RateLimited(_))
+                || matches!(e, warsha_providers::ProviderError::NotFound(m) if m == "No available provider")
+        }
+        _ => false,
+    }
+}
+
 /// Pipeline engine that drives the stage machine
 pub struct PipelineEngine<S: SettingsProvider> {
     store: Arc<Store>,
@@ -467,6 +534,10 @@ pub struct PipelineEngine<S: SettingsProvider> {
     release_hook: Option<Arc<dyn ReleaseHook>>,
     /// Whether the read-only tree-hash backstop (B2) is active (default: true).
     read_only_backstop: bool,
+    /// Stage-level retry for transient provider outages (single-provider 503 etc.).
+    stage_retry: StageRetryPolicy,
+    /// Token budget for the run-artifact part of one stage prompt (E3 compaction).
+    stage_context_budget_tokens: usize,
     /// Per-run synchronization controls for execution serialization and real cancel
     run_controls: Arc<tokio::sync::Mutex<HashMap<RunId, Arc<RunControl>>>>,
     /// Live session manager tracking in-memory tails and process cancellation
@@ -487,9 +558,24 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             backend_registry: Arc::new(CodingBackendRegistry::new()),
             release_hook: None,
             read_only_backstop: true,
+            stage_retry: StageRetryPolicy::default(),
+            stage_context_budget_tokens: stage_context::DEFAULT_STAGE_CONTEXT_BUDGET_TOKENS,
             run_controls: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
             live_sessions: LiveSessionManager::new(),
         }
+    }
+
+    /// Override the stage-level retry policy (tests use a zero delay).
+    pub fn with_stage_retry(mut self, policy: StageRetryPolicy) -> Self {
+        self.stage_retry = policy;
+        self
+    }
+
+    /// Override the per-stage artifact token budget that triggers compaction.
+    #[must_use]
+    pub fn with_stage_context_budget(mut self, tokens: usize) -> Self {
+        self.stage_context_budget_tokens = tokens;
+        self
     }
 
     /// Run the Code stage through this coding backend instead of the routed provider.
@@ -971,6 +1057,7 @@ impl<S: SettingsProvider> PipelineEngine<S> {
 
     /// Render the final prompt for `(stage, role)` with active harness, skills,
     /// approved staffing persona, and fixed-Secretary protection.
+    #[cfg(test)]
     async fn build_stage_prompt(
         &self,
         run: &Run,
@@ -978,7 +1065,43 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         role: Role,
         feedback: Option<&str>,
     ) -> Result<(String, String)> {
-        let context = self.build_context_with_feedback(run, feedback);
+        let parts = self
+            .build_stage_prompt_parts(run, stage, role, feedback)
+            .await?;
+        let mut prompt = parts.stable;
+        if let Some(volatile) = parts.volatile {
+            prompt.push_str(&volatile);
+        }
+        Ok((prompt, parts.language))
+    }
+
+    /// The stage prompt split into a run-stable prefix and a volatile suffix.
+    ///
+    /// The prefix (role marker, template, skills, every run artifact in sorted
+    /// order, hired persona, output contract) is byte-identical across retries,
+    /// resumes, and change-request re-runs of the same stage, so a provider's
+    /// prompt cache can reuse it. Change-request feedback is the only volatile
+    /// part and always comes last. Oversized artifacts are compacted first.
+    async fn build_stage_prompt_parts(
+        &self,
+        run: &Run,
+        stage: Stage,
+        role: Role,
+        feedback: Option<&str>,
+    ) -> Result<StagePromptParts> {
+        let mut context = self.build_context_with_feedback(run, None);
+        let compaction =
+            stage_context::compact_context(&mut context, self.stage_context_budget_tokens);
+        let feedback_context = feedback.map(|notes| {
+            let mut with_notes = context.clone();
+            if let Some(map) = with_notes.as_object_mut() {
+                map.insert(
+                    "change_request_notes".to_string(),
+                    serde_json::json!({ "content": notes }),
+                );
+            }
+            with_notes
+        });
         let project_id_str = run.project_id.0.to_string();
         let harness_id = self
             .settings
@@ -1044,6 +1167,15 @@ impl<S: SettingsProvider> PipelineEngine<S> {
 
         let language = self.project_language(run.project_id).await;
         let mut prompt = self.render_prompt(&prompt_template, &context, &language);
+        // A template that places `{{feedback}}` itself cannot split cleanly: render it
+        // with the notes in place and send one stable message.
+        let inline_feedback = feedback_context.is_some()
+            && (prompt_template.contains("{{feedback}}") || prompt_template.contains("{{notes}}"));
+        if inline_feedback {
+            if let Some(with_notes) = &feedback_context {
+                prompt = self.render_prompt(&prompt_template, with_notes, &language);
+            }
+        }
         if role == Role::Secretary {
             prompt = format!(
                 "{role_marker}{}\n\n{prompt}",
@@ -1070,7 +1202,18 @@ impl<S: SettingsProvider> PipelineEngine<S> {
         if stage == Stage::Code {
             prompt.push_str(code_output::CONTRACT);
         }
-        Ok((prompt, language))
+        let volatile = match feedback {
+            Some(notes) if !inline_feedback => Some(format!(
+                "\n\n## Feedback / Change Request Notes\n\n{notes}\n"
+            )),
+            _ => None,
+        };
+        Ok(StagePromptParts {
+            stable: prompt,
+            volatile,
+            language,
+            compaction,
+        })
     }
 
     /// Execute the role's agent step for the current stage, observing cooperative cancellation
@@ -1107,7 +1250,49 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             Self::ensure_budget(&latest)?;
         }
 
-        let (prompt, language) = self.build_stage_prompt(run, stage, role, feedback).await?;
+        let parts = self
+            .build_stage_prompt_parts(run, stage, role, feedback)
+            .await?;
+        if parts.compaction.changed() {
+            let compacted: Vec<serde_json::Value> = parts
+                .compaction
+                .artifacts
+                .iter()
+                .map(|a| {
+                    serde_json::json!({
+                        "artifact": a.name,
+                        "chars_before": a.chars_before,
+                        "chars_after": a.chars_after,
+                    })
+                })
+                .collect();
+            let _ = self
+                .store
+                .append_event(&Event {
+                    id: Ulid::new(),
+                    run_id: run.id,
+                    stage,
+                    role: Some(role),
+                    kind: EventKind::AgentStep,
+                    payload: serde_json::json!({
+                        "type": "context_compacted",
+                        "tokens_before": parts.compaction.tokens_before,
+                        "tokens_after": parts.compaction.tokens_after,
+                        "artifacts": compacted,
+                    }),
+                    cost_cents: None,
+                    tokens: None,
+                    created_at: Utc::now(),
+                    device_id: None,
+                })
+                .await;
+        }
+        let language = parts.language.clone();
+        let stable_prompt = parts.stable.clone();
+        let prompt = match &parts.volatile {
+            Some(volatile) => format!("{}{volatile}", parts.stable),
+            None => parts.stable.clone(),
+        };
 
         // Cancellation is observed before any stage work: a coding CLI's own timeout
         // bounds its run, but a cancelled run does not start it at all.
@@ -1169,14 +1354,27 @@ impl<S: SettingsProvider> PipelineEngine<S> {
                 };
                 let request = ChatRequest {
                     model: "default".to_string(), // Will be resolved by router
-                    messages: vec![ChatMessage {
-                        role: MessageRole::System,
-                        content: prompt,
-                    }],
+                    // Stable prefix first, volatile feedback last: the prefix is
+                    // byte-identical across retries and change-request re-runs, so
+                    // providers with prompt caching reuse it (E4).
+                    messages: {
+                        let mut messages = vec![ChatMessage {
+                            role: MessageRole::System,
+                            content: stable_prompt,
+                        }];
+                        if let Some(volatile) = parts.volatile.clone() {
+                            messages.push(ChatMessage {
+                                role: MessageRole::System,
+                                content: volatile.trim_start().to_string(),
+                            });
+                        }
+                        messages
+                    },
                     temperature: Some(0.7),
                     // Code needs room for executable files as well as gateway reasoning.
                     max_tokens: Some(if stage == Stage::Code { 16000 } else { 4000 }),
                     stream: false,
+                    cache_system_messages: 1,
                 };
 
                 let dispatch_project_id = run.project_id.0.to_string();
@@ -1190,12 +1388,18 @@ impl<S: SettingsProvider> PipelineEngine<S> {
                             "Run cancelled during stage execution".to_string(),
                         ));
                     }
-                    timed_res = tokio::time::timeout(
+                    dispatched = self.dispatch_with_stage_retry(
+                        &providers,
+                        run.id,
+                        stage,
+                        role,
+                        &dispatch_project_id,
+                        request,
                         stage_timeout,
-                        Self::dispatch_chat(&providers, role, &dispatch_project_id, request),
+                        stage_start,
                     ) => {
-                        match timed_res {
-                            Ok(Ok(detailed)) => {
+                        match dispatched {
+                            Ok(detailed) => {
                                 // Update session row with actual responding provider and model (failover-aware)
                                 let _ = self
                                     .store
@@ -1207,29 +1411,8 @@ impl<S: SettingsProvider> PipelineEngine<S> {
                                     .await;
                                 detailed
                             }
-                            Ok(Err(error)) => {
+                            Err(error) => {
                                 let _ = self.store.finish_session(session_id, warsha_core::SessionStatus::Failed, Utc::now()).await;
-                                return Err(self
-                                    .record_stage_failure(
-                                        run,
-                                        *version,
-                                        ctrl,
-                                        stage,
-                                        role,
-                                        failed_provider.clone(),
-                                        error,
-                                    )
-                                    .await);
-                            }
-                            Err(_elapsed) => {
-                                let elapsed_secs = stage_start.elapsed().as_secs();
-                                let _ = self.store.finish_session(session_id, warsha_core::SessionStatus::Failed, Utc::now()).await;
-                                let error = PipelineError::Provider(warsha_providers::ProviderError::Timeout(format!(
-                                    "Stage {} timed out after {}s (limit {}s)",
-                                    stage_to_string(stage),
-                                    elapsed_secs,
-                                    stage_timeout.as_secs(),
-                                )));
                                 return Err(self
                                     .record_stage_failure(
                                         run,
@@ -2032,6 +2215,90 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             .and_then(|d| d.rules.coding_cli_timeout_seconds)
             .map(|t| t.min(4 * 3600))
             .unwrap_or(30 * 60)
+    }
+
+    /// One stage's provider call with a per-attempt timeout and the bounded
+    /// stage-level retry for transient outages (see [`StageRetryPolicy`]).
+    #[allow(clippy::too_many_arguments)]
+    async fn dispatch_with_stage_retry(
+        &self,
+        providers: &ProviderRouter,
+        run_id: RunId,
+        stage: Stage,
+        role: Role,
+        project_id: &str,
+        request: ChatRequest,
+        stage_timeout: std::time::Duration,
+        stage_start: std::time::Instant,
+    ) -> Result<warsha_providers::FallbackChatResponse> {
+        let mut attempt: u32 = 0;
+        loop {
+            let outcome = match tokio::time::timeout(
+                stage_timeout,
+                Self::dispatch_chat(providers, role, project_id, request.clone()),
+            )
+            .await
+            {
+                Ok(result) => result,
+                Err(_elapsed) => {
+                    return Err(PipelineError::Provider(
+                        warsha_providers::ProviderError::Timeout(format!(
+                            "Stage {} timed out after {}s (limit {}s)",
+                            stage_to_string(stage),
+                            stage_start.elapsed().as_secs(),
+                            stage_timeout.as_secs(),
+                        )),
+                    ));
+                }
+            };
+            let error = match outcome {
+                Ok(detailed) => return Ok(detailed),
+                Err(error) => error,
+            };
+            if attempt >= self.stage_retry.max_retries || !is_stage_retryable(&error) {
+                return Err(error);
+            }
+            let delay = self.stage_retry.delay_for(attempt);
+            attempt += 1;
+            tracing::warn!(
+                run_id = %run_id,
+                attempt,
+                delay_secs = delay.as_secs(),
+                "transient provider failure; retrying the stage call"
+            );
+            let _ = self
+                .store
+                .append_event(&Event {
+                    id: Ulid::new(),
+                    run_id,
+                    stage,
+                    role: Some(role),
+                    kind: EventKind::AgentStep,
+                    payload: serde_json::json!({
+                        "type": "provider_retry",
+                        "attempt": attempt,
+                        "max_retries": self.stage_retry.max_retries,
+                        "delay_secs": delay.as_secs(),
+                        "message": scrub_llm_error(&error),
+                    }),
+                    cost_cents: None,
+                    tokens: None,
+                    created_at: Utc::now(),
+                    device_id: None,
+                })
+                .await;
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
+            // The router put the failed provider(s) on a 60s cooldown; the stage
+            // has now waited, so reopen them rather than failing with "No
+            // available provider" on a single-provider route.
+            if let Some(targets) = providers.routing_targets_for(role) {
+                for target in targets {
+                    providers.reset_cooldown(&target.provider_id);
+                }
+            }
+        }
     }
 
     /// Take one stage/follow-up request to the provider that should answer it.
@@ -2902,6 +3169,7 @@ impl<S: SettingsProvider> PipelineEngine<S> {
             temperature: Some(0.7),
             max_tokens: Some(4000),
             stream: false,
+            cache_system_messages: 0,
         };
         let mut cancel_rx = ctrl.cancel_tx.subscribe();
         if *cancel_rx.borrow() {
@@ -5727,6 +5995,220 @@ mod tests {
             assert!(step_event.cost_cents.is_some(), "cost_cents must be known");
             assert!(step_event.tokens.is_some(), "tokens must be known");
         }
+    }
+
+    #[tokio::test]
+    async fn stage_prompt_cache_prefix_is_unchanged_by_owner_feedback() {
+        let (engine, _, run, _) = research_run_on_single_provider(
+            MockProvider::new("flaky"),
+            StageRetryPolicy::disabled(),
+        )
+        .await;
+        let original = engine
+            .build_stage_prompt_parts(&run, Stage::Research, Role::Researcher, None)
+            .await
+            .unwrap();
+        let revised = engine
+            .build_stage_prompt_parts(
+                &run,
+                Stage::Research,
+                Role::Researcher,
+                Some("OWNER REVISION"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(original.stable, revised.stable);
+        assert!(!revised.stable.contains("OWNER REVISION"));
+        assert!(revised.volatile.unwrap().contains("OWNER REVISION"));
+        // Even feedback already mentioned in upstream context remains an explicit
+        // owner instruction rather than being silently dropped as a duplicate.
+        let overlapping = engine
+            .build_stage_prompt_parts(&run, Stage::Research, Role::Researcher, Some("role:"))
+            .await
+            .unwrap();
+        assert!(overlapping.volatile.unwrap().contains("role:"));
+    }
+
+    #[tokio::test]
+    async fn oversized_stage_context_emits_compaction_evidence_and_keeps_source_artifact() {
+        let provider = MockProvider::new("flaky");
+        let requests = provider.request_log();
+        let (engine, store, run, _) =
+            research_run_on_single_provider(provider, StageRetryPolicy::disabled()).await;
+        let engine = engine.with_stage_context_budget(4_000);
+        let mut saved = store.get_run(run.id).await.unwrap();
+        saved.artifacts.insert(
+            "large_evidence".into(),
+            Artifact {
+                name: "large_evidence".into(),
+                content: "evidence ".repeat(20_000),
+                stage: Stage::Idea,
+                role: None,
+                created_at: Utc::now(),
+                updated_at: Utc::now(),
+                version: 1,
+            },
+        );
+        store.update_run(&saved).await.unwrap();
+        engine.advance_stage(run.id).await.unwrap();
+        let events = store.get_events(run.id).await.unwrap();
+        let event = events
+            .iter()
+            .find(|event| event.payload["type"] == "context_compacted")
+            .expect("visible compaction evidence");
+        assert!(
+            event.payload["tokens_after"].as_u64().unwrap()
+                < event.payload["tokens_before"].as_u64().unwrap()
+        );
+        {
+            let log = requests.lock().unwrap();
+            let request = log.last().unwrap();
+            assert_eq!(request.cache_system_messages, 1);
+            assert!(request.messages[0].content.len() < 180_000);
+        }
+        assert_eq!(
+            store.get_run(run.id).await.unwrap().artifacts["large_evidence"]
+                .content
+                .len(),
+            180_000
+        );
+    }
+
+    /// Package E #1: a single routed provider (no fallback target) that answers 503
+    /// is retried at the stage level instead of killing the run.
+    async fn research_run_on_single_provider(
+        provider: MockProvider,
+        policy: StageRetryPolicy,
+    ) -> (
+        PipelineEngine<SettingsStore>,
+        Arc<Store>,
+        warsha_core::Run,
+        Arc<std::sync::atomic::AtomicU32>,
+    ) {
+        let store = temp_store().await;
+        let calls = provider.call_counter();
+        let mut router = ProviderRouter::new();
+        router.register_provider(Box::new(provider));
+        router.set_role_routing(RoleRouting {
+            role: Role::Researcher,
+            targets: vec![RoutingTarget {
+                provider_id: "flaky".to_string(),
+                model_id: "mock-model".to_string(),
+                weight: 100,
+            }],
+            fallback_enabled: false,
+            budget_cents_per_run: None,
+        });
+        let providers = Arc::new(RwLock::new(router));
+        let engine = PipelineEngine::new(store.clone(), providers, setup_settings())
+            .with_stage_retry(policy);
+        let project = Project {
+            id: ProjectId::new(),
+            name: "Stage retry project".to_string(),
+            description: "Test".to_string(),
+            language: "en".to_string(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            ..Default::default()
+        };
+        store.create_project(&project).await.unwrap();
+        let run = engine
+            .start_run(project.id, "Stage retry run")
+            .await
+            .unwrap();
+        let mut updated = store.get_run(run.id).await.unwrap();
+        updated.current_stage = Stage::GateA;
+        updated.gate_states.insert(
+            Stage::GateA,
+            GateState::Approved {
+                by: warsha_core::DeviceId::new(),
+                at: Utc::now(),
+            },
+        );
+        store.update_run(&updated).await.unwrap();
+        (engine, store, run, calls)
+    }
+
+    #[tokio::test]
+    async fn single_provider_503_outage_is_retried_at_stage_level_and_recovers() {
+        // Two 503s: the router's own bounded retry spends both, so only a stage-level
+        // retry can reach the third (successful) call.
+        let (engine, store, run, calls) = research_run_on_single_provider(
+            MockProvider::new("flaky").with_server_errors(2),
+            StageRetryPolicy {
+                max_retries: 2,
+                base_delay: std::time::Duration::ZERO,
+            },
+        )
+        .await;
+        let advanced = engine.advance_stage(run.id).await.expect("outage clears");
+        assert_eq!(advanced.current_stage, Stage::Research);
+        assert_ne!(
+            store.get_run(run.id).await.unwrap().status,
+            RunStatus::Failed
+        );
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 3);
+        let events = store.get_events(run.id).await.unwrap();
+        let retries = events
+            .iter()
+            .filter(|e| e.payload.get("type").and_then(|v| v.as_str()) == Some("provider_retry"))
+            .count();
+        assert_eq!(retries, 1, "the stage retry must be visible as an event");
+    }
+
+    #[tokio::test]
+    async fn stage_retry_is_bounded_and_the_run_still_fails_when_the_outage_persists() {
+        let (engine, store, run, calls) = research_run_on_single_provider(
+            MockProvider::new("flaky").with_server_errors(1000),
+            StageRetryPolicy {
+                max_retries: 1,
+                base_delay: std::time::Duration::ZERO,
+            },
+        )
+        .await;
+        engine
+            .advance_stage(run.id)
+            .await
+            .expect_err("a persistent outage must still fail honestly");
+        assert_eq!(
+            store.get_run(run.id).await.unwrap().status,
+            RunStatus::Failed
+        );
+        // 2 stage attempts x (1 call + 1 bounded fast retry) = 4 provider calls.
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 4);
+    }
+
+    #[tokio::test]
+    async fn non_transient_provider_errors_are_never_stage_retried() {
+        let (engine, store, run, calls) = research_run_on_single_provider(
+            MockProvider::new("flaky").with_failure(warsha_providers::ProviderError::Http(
+                422,
+                "bad".to_string(),
+            )),
+            StageRetryPolicy {
+                max_retries: 3,
+                base_delay: std::time::Duration::ZERO,
+            },
+        )
+        .await;
+        engine.advance_stage(run.id).await.expect_err("422 fails");
+        assert_eq!(
+            store.get_run(run.id).await.unwrap().status,
+            RunStatus::Failed
+        );
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn stage_retry_delay_doubles_and_is_capped() {
+        let policy = StageRetryPolicy {
+            max_retries: 5,
+            base_delay: std::time::Duration::from_secs(15),
+        };
+        assert_eq!(policy.delay_for(0), std::time::Duration::from_secs(15));
+        assert_eq!(policy.delay_for(1), std::time::Duration::from_secs(30));
+        assert_eq!(policy.delay_for(10), StageRetryPolicy::MAX_DELAY);
+        assert_eq!(StageRetryPolicy::disabled().max_retries, 0);
     }
 }
 

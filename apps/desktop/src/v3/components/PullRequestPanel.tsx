@@ -2,6 +2,7 @@ import type {
   PullRequestChecksSummary,
   PullRequestMergeMethod,
   PullRequestRecord,
+  RunId,
 } from '@warsha/client';
 import { useT } from '@warsha/i18n/v3';
 import {
@@ -60,6 +61,7 @@ export const PullRequestPanel: React.FC<PullRequestPanelProps> = ({
   const client = useClient();
 
   const [prs, setPrs] = useState<PullRequestRecord[]>([]);
+  const [ciRepairs, setCiRepairs] = useState<Record<string, { attempts: number; escalated: boolean }>>({});
   const [checksById, setChecksById] = useState<Record<string, PullRequestChecksSummary>>({});
   const [rejectNotes, setRejectNotes] = useState<Record<string, string>>({});
   const [mergeMethods, setMergeMethods] = useState<Record<string, PullRequestMergeMethod>>({});
@@ -71,6 +73,20 @@ export const PullRequestPanel: React.FC<PullRequestPanelProps> = ({
     try {
       const list = await client.listPullRequests(projectId);
       setPrs(list);
+      if (typeof client.getRunArtifacts === 'function') {
+        const repairs: Record<string, { attempts: number; escalated: boolean }> = {};
+        await Promise.all(list.map(async (pr) => {
+          if (!pr.run_id) return;
+          const artifacts = await client.getRunArtifacts(pr.run_id as RunId);
+          const artifact = artifacts.find((item) => item.name === `ci_repair_${pr.id}`);
+          if (!artifact) return;
+          const value: unknown = JSON.parse(artifact.content);
+          if (typeof value === 'object' && value !== null && 'attempts' in value && typeof value.attempts === 'number' && 'escalated' in value && typeof value.escalated === 'boolean') {
+            repairs[pr.id] = { attempts: value.attempts, escalated: value.escalated };
+          }
+        }));
+        setCiRepairs(repairs);
+      }
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -79,6 +95,8 @@ export const PullRequestPanel: React.FC<PullRequestPanelProps> = ({
 
   useEffect(() => {
     void loadPrs();
+    const timer = window.setInterval(() => { void loadPrs(); }, 30000);
+    return () => window.clearInterval(timer);
   }, [loadPrs]);
 
   useEffect(() => {
@@ -323,6 +341,12 @@ export const PullRequestPanel: React.FC<PullRequestPanelProps> = ({
                     {pr.head_branch} → {pr.base_branch}
                   </bdi>
                 </div>
+
+                {ciRepairs[pr.id] ? (
+                  <Banner variant={ciRepairs[pr.id].escalated ? 'attention' : 'info'} title={t(ciRepairs[pr.id].escalated ? 'bench.pr.ci_escalated' : 'bench.pr.ci_repairing')}>
+                    {t('bench.pr.ci_attempts', { count: ciRepairs[pr.id].attempts })}
+                  </Banner>
+                ) : null}
 
                 {pr.state === 'open' && pr.merge_gate_status !== 'approved' ? (
                   <Banner variant="attention" data-testid={`pr-merge-locked-${pr.pr_number}`}>

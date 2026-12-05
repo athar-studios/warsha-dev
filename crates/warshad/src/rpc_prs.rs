@@ -46,7 +46,7 @@ pub(crate) async fn resolve_github_token_from(
     None
 }
 
-fn build_github_client(
+pub(crate) fn build_github_client(
     token: &str,
     api_base: Option<&str>,
 ) -> std::result::Result<GitHubClient, String> {
@@ -57,7 +57,7 @@ fn build_github_client(
     Ok(client)
 }
 
-fn redact(text: String, token: &str) -> String {
+pub(crate) fn redact(text: String, token: &str) -> String {
     if token.is_empty() {
         text
     } else {

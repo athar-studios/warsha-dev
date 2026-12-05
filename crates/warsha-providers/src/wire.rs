@@ -54,6 +54,56 @@ pub(crate) fn anthropic_system_and_messages(
     (system, wire)
 }
 
+/// Like [`anthropic_system_and_messages`], but honours a stable cacheable prefix.
+///
+/// With `cache_system_messages == 0` the output is identical to the plain
+/// builder. Otherwise the first `cache_system_messages` non-empty system messages
+/// are joined into one text block that carries `cache_control: ephemeral` (the
+/// Anthropic prompt-cache breakpoint) and the remaining system messages follow as a
+/// second, uncached block. The blocks go in `system`, or, for a system-only request,
+/// in the single user message's `content` array.
+pub(crate) fn anthropic_system_blocks_and_messages(
+    messages: &[ChatMessage],
+    cache_system_messages: usize,
+) -> (Option<Value>, Vec<Value>) {
+    if cache_system_messages == 0 {
+        let (system, wire) = anthropic_system_and_messages(messages);
+        return (system.map(Value::String), wire);
+    }
+    let texts: Vec<&str> = messages
+        .iter()
+        .filter(|m| m.role == MessageRole::System && !m.content.is_empty())
+        .map(|m| m.content.as_str())
+        .collect();
+    if texts.is_empty() {
+        return (None, anthropic_system_and_messages(messages).1);
+    }
+    let split = cache_system_messages.min(texts.len());
+    let mut blocks = vec![json!({
+        "type": "text",
+        "text": texts[..split].join(SYSTEM_SEPARATOR),
+        "cache_control": { "type": "ephemeral" },
+    })];
+    if split < texts.len() {
+        blocks.push(json!({
+            "type": "text",
+            "text": texts[split..].join(SYSTEM_SEPARATOR),
+        }));
+    }
+    if !has_non_system(messages) {
+        return (
+            None,
+            vec![json!({ "role": MessageRole::User, "content": blocks })],
+        );
+    }
+    let wire = messages
+        .iter()
+        .filter(|m| m.role != MessageRole::System)
+        .map(|m| json!({ "role": m.role, "content": m.content }))
+        .collect();
+    (Some(Value::Array(blocks)), wire)
+}
+
 /// The `messages` array of an OpenAI-compatible request.
 ///
 /// A conversation with any non-system turn is sent unchanged. A system-only request

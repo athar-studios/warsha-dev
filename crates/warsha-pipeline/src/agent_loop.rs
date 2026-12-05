@@ -177,6 +177,7 @@ impl Router for ProviderRouterAdapter {
             temperature: Some(AGENT_TEMPERATURE),
             max_tokens: Some(AGENT_MAX_TOKENS),
             stream: false,
+            cache_system_messages: 0,
         };
 
         // A handle to the router, not a lock held through the call (audit N-3): the

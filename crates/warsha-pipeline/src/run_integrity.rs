@@ -12,6 +12,8 @@ impl<S: crate::settings::SettingsProvider> crate::PipelineEngine<S> {
             settings: self.settings.clone(),
             backend_registry: self.backend_registry.clone(),
             read_only_backstop: self.read_only_backstop,
+            stage_retry: self.stage_retry,
+            stage_context_budget_tokens: self.stage_context_budget_tokens,
             run_controls: self.run_controls.clone(),
             live_sessions: self.live_sessions.clone(),
             release_hook: self.release_hook.clone(),
@@ -110,9 +112,14 @@ mod tests {
         ) -> std::result::Result<ChatResponse, ProviderError> {
             self.call_count.fetch_add(1, Ordering::SeqCst);
 
-            if let Some(msg) = request.messages.first() {
+            {
                 let mut guard = self.last_prompt.lock().await;
-                *guard = msg.content.clone();
+                *guard = request
+                    .messages
+                    .iter()
+                    .map(|msg| msg.content.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
             }
 
             if let Some(notify) = &self.in_flight_notify {

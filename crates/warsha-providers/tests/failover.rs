@@ -26,6 +26,7 @@ fn request() -> ChatRequest {
         temperature: None,
         max_tokens: Some(64),
         stream: false,
+        cache_system_messages: 0,
     }
 }
 
@@ -44,6 +45,87 @@ fn coder_routing(targets: Vec<RoutingTarget>, fallback_enabled: bool) -> RoleRou
         fallback_enabled,
         budget_cents_per_run: None,
     }
+}
+
+#[tokio::test]
+async fn auto_selects_a_real_model_and_reports_its_identity() {
+    let provider = MockProvider::new("mock");
+    let log = provider.request_log();
+    let mut router = ProviderRouter::new();
+    router.register_provider(Box::new(provider));
+    router.set_role_routing(coder_routing(
+        vec![RoutingTarget {
+            provider_id: "mock".into(),
+            model_id: "auto".into(),
+            weight: 1,
+        }],
+        false,
+    ));
+    let result = router
+        .chat_with_fallback_detailed(Role::Coder, "project", request())
+        .await
+        .unwrap();
+    assert_eq!(result.model_id, "mock-model");
+    assert_eq!(log.lock().unwrap()[0].model, "mock-model");
+}
+
+#[tokio::test]
+async fn auto_provider_failure_uses_the_configured_provider_fallback() {
+    let mut router = ProviderRouter::new();
+    router.register_provider(Box::new(
+        MockProvider::new("down")
+            .with_failure(ProviderError::Http(503, "Service Unavailable".into())),
+    ));
+    router.register_provider(Box::new(MockProvider::new("healthy")));
+    router.set_retry_policy(RetryPolicy::no_backoff());
+    router.set_role_routing(coder_routing(
+        vec![
+            RoutingTarget {
+                provider_id: "down".into(),
+                model_id: "auto".into(),
+                weight: 1,
+            },
+            RoutingTarget {
+                provider_id: "healthy".into(),
+                model_id: "auto".into(),
+                weight: 1,
+            },
+        ],
+        true,
+    ));
+    let result = router
+        .chat_with_fallback_detailed(Role::Coder, "project", request())
+        .await
+        .unwrap();
+    assert_eq!(result.provider_id, "healthy");
+    assert_eq!(result.model_id, "mock-model");
+}
+
+#[test]
+fn auto_prefers_capacity_for_engineering_and_cost_for_simple_tasks() {
+    let base = MockProvider::new("mock").models[0].clone();
+    let mut small = base.clone();
+    small.id = "fast-mini".into();
+    small.pricing.input_per_million_cents = 1;
+    small.pricing.output_per_million_cents = 1;
+    let mut strong = base;
+    strong.id = "reasoning".into();
+    let models = vec![small, strong];
+    assert_eq!(
+        warsha_providers::select_auto_model(Role::Secretary, &request(), &models)
+            .unwrap()
+            .id,
+        "fast-mini"
+    );
+    assert_eq!(
+        warsha_providers::select_auto_model(Role::Coder, &request(), &models)
+            .unwrap()
+            .id,
+        "reasoning"
+    );
+    let mut large = request();
+    large.messages[0].content = "x".repeat(100_000);
+    assert!(warsha_providers::select_auto_model(Role::Coder, &large, &models).is_none());
 }
 
 #[tokio::test]

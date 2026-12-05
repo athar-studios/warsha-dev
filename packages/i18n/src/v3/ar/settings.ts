@@ -1,4 +1,7 @@
 export default {
+  'settings.roles.auto': 'تلقائي — اختر حسب المهمة والنماذج المتاحة',
+  'settings.roles.auto_estimate': 'تقدير لكل خطوة (10 آلاف رمز إدخال / ألفا رمز إخراج): {{min}}–{{max}} سنت. يختلف النموذج حسب المهمة.',
+  'settings.roles.auto_unknown': 'التكلفة التقديرية غير متاحة: لم يبلّغ المزود عن أسعار النماذج.',
   'settings.section.experts': 'الخبراء',
   'settings.section.experts.desc': 'خبراء التخصصات والفرق وتشكيل المشروع',
   'settings.experts.subtitle': 'أدر خبراء فريقك حسب التخصص. استدعِ أي خبير بعلامة @ في المحادثة، أو راجع اقتراحات المهام قبل ضمّه.',

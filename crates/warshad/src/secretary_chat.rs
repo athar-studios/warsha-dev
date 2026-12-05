@@ -756,6 +756,7 @@ impl SecretaryChat {
                     temperature: Some(0.2),
                     max_tokens: Some(500),
                     stream: false,
+                    cache_system_messages: 0,
                 };
                 // The cap was checked above and no model has been called since.
                 let summary_text = self
@@ -831,6 +832,7 @@ impl SecretaryChat {
             temperature: Some(0.2),
             max_tokens: Some(1000),
             stream: false,
+            cache_system_messages: 0,
         };
         let model_reply = self
             .call_model(cost_pid, &project_key, request, requested_role)

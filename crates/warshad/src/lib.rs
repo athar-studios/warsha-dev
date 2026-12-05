@@ -31,6 +31,7 @@ use warsha_store::{
 };
 
 mod auth;
+mod ci_repair;
 mod events;
 mod http;
 mod lock;

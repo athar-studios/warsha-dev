@@ -1,4 +1,7 @@
 export default {
+  'bench.pr.ci_escalated': 'إصلاح فحوصات CI يحتاج مراجعتك',
+  'bench.pr.ci_repairing': 'إصلاح CI تلقائي — بانتظار الفحوصات',
+  'bench.pr.ci_attempts': 'محاولات الإصلاح: {count} / 3. الدمج ما زال يتطلب موافقتك.',
   'bench.action.project_new': 'مشروع جديد',
   'bench.action.run_select': 'اختيار التشغيل',
   'bench.action.run_start': 'تشغيل جديد',

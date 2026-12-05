@@ -119,6 +119,23 @@ describe('ModelsSection - Model Discovery & Live List Diff', () => {
     vi.restoreAllMocks();
   });
 
+  it('offers Auto only for enabled providers and shows its estimate before saving', async () => {
+    const client = createClient();
+    renderSection(client);
+    await waitFor(() => expect(screen.getByTestId('role-route-select-intake')).toBeDefined());
+    const wrapper = screen.getByTestId('role-route-select-intake');
+    const select = wrapper.tagName === 'SELECT' ? wrapper : within(wrapper).getByRole('combobox');
+    expect(within(select).queryByRole('option', { name: /local-ollama.*Auto/ })).toBeNull();
+    fireEvent.change(select, { target: { value: 'mock-provider::auto' } });
+    expect(screen.getByTestId('role-auto-estimate-intake').textContent).toContain('Estimated cost unavailable');
+    const row = wrapper.closest('tr');
+    if (!row) throw new Error('Missing role row');
+    fireEvent.click(within(row).getByRole('button', { name: 'Save route' }));
+    await waitFor(() => expect(client.setRoleConfig).toHaveBeenCalledWith(expect.objectContaining({
+      targets: [{ provider_id: 'mock-provider', model_id: 'auto', weight: 100 }],
+    })));
+  });
+
   it('renders provider list and discovers live models with diff badges and model chips', async () => {
     const diffResult = makeDiff(
       'mock-provider',
