@@ -41,7 +41,7 @@ export function ClientProvider({ client: clientProp, children }: ClientProviderP
         }
       });
       if (endpoint.baseUrl) {
-        const newClient = createClient(endpoint.baseUrl, endpoint.token);
+        const newClient = createClient(endpoint.baseUrl, endpoint.token, endpoint.eventsUrl);
         setResolvedClient(newClient);
         setResolved(true);
         return newClient;

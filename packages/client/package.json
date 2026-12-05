@@ -8,7 +8,8 @@
     "build": "tsc --noEmit",
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:live": "vitest run src/live-daemon.test.ts"
   },
   "dependencies": {
     "openapi-typescript-fetch": "^2.2.1"

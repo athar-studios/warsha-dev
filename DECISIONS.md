@@ -1,3 +1,8 @@
+## D-RN-P1-1 — events listener is a separate, explicit client input (2026-12-05)
+- The events endpoint cannot be derived from the RPC base (two listeners, two ports), so the client takes it as an explicit third argument instead of guessing; an absent value falls back to the RPC base only because the remote app serves both behind one origin.
+- The live-daemon proof is opt-in via WARSHA_LIVE_DAEMON_BIN rather than always on: it needs a built binary and a free loopback port, and a skipped suite is reported as skipped, not as a pass.
+- The Round 15 claim that push events replaced polling is corrected here: until this fix the desktop only ever polled.
+
 ## D-RN-R15-1 — push-first updates, bounded backoff, resumable failures (2026-12-04)
 - Direct-only owner mandate merges roles into lead; self-review is not independent. Local integration only.
 - Pushed events are primary; polling is a >=30s safety net because the event socket can drop. Chose per-run getRun+gates refresh over rescanning all projects to keep cost proportional to what changed.
