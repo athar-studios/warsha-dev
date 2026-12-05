@@ -1,3 +1,8 @@
+## Package P3 — ClientContext events wiring is pinned (2026-12-05)
+- Roles all lead (self-review not independent), direct-only, no proof access/main/push/publish. P1 fixed WarshaClient but the one line that feeds it (ClientContext passing the shell's daemon_ws_url) had no test, so a later edit could silently restore polling-only behaviour.
+- apps/desktop/src/v3/app/ClientContext.test.tsx drives the real ClientProvider with a mocked get_config (daemon_url vs daemon_ws_url on different ports) and requires the dialled socket to be ws://<daemon_ws_url>/events, with neither the RPC port nor the token in it. Negative control: dropping the eventsUrl argument fails it (received the RPC port); restored.
+- Still open, honestly: the Tauri get_config -> daemon_ws_url native path is not driven end-to-end; B-2 original Wayland dead-input stays unreproduced (X11 cause fixed in round 13); no real GitHub OAuth or engine installer was run (Round 14 limits); no independent reviewer.
+
 ## Package P2 — run and artifact lists are windowed (2026-12-05)
 - Roles all lead (self-review not independent), direct-only, no proof access/main/push/publish. Closes the Round 15 limit "run and artifact lists not virtualized": Round 15 judged them bounded, but a project accumulates runs and a long run accumulates artifact versions, and both were mounted in full.
 - BenchRail mounts RUN_WINDOW (50) runs per project with a per-project "Show more runs (N of M)" button; ArtifactsTab mounts ARTIFACT_WINDOW (50) cards with "Show more artifacts". Run numbering stays positional in the full list (Run #130 stays #130; a revealed older run keeps its true number). The fixed-row-height VirtualList was not used: project groups and artifact cards have variable height.
