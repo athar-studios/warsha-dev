@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { StaffingProposalRecord, WarshaClient } from '@warsha/client';
-import { I18nProvider } from '@warsha/i18n/v3';
+import { I18nProvider, translate } from '@warsha/i18n/v3';
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 
@@ -309,6 +309,59 @@ it('V2: after a second re-staff the whole card is natively written in the UI lan
     const card = view.container.textContent ?? '';
     expect(card).toContain(assessment);
     if (locale === 'ar') expect(card).not.toContain('Re-staffing assessment');
+    view.unmount();
+  }
+});
+
+it('calls onRunStarted after approving an interview-completed team card with pendingStart (S-1)', async () => {
+  localStorage.clear();
+  setPendingStart('p-interview', { idea: 'Full spec kit', budgetCents: 1500 });
+  const approveStaffing = vi.fn().mockResolvedValue(undefined);
+  const startRun = vi.fn().mockResolvedValue({ id: 'run-s1' });
+  const onRunStarted = vi.fn();
+  const client = {
+    getStaffing: vi.fn().mockResolvedValue({
+      project_id: 'p-interview', revision: 1, status: 'proposed',
+      proposal: { spec_kit: DAEMON_SPEC_KIT, hr_consultant: 'hr/hr-recruiter', roster: { members: [] }, provisioning: [] },
+    }),
+    approveStaffing,
+    startRun,
+  } as unknown as WarshaClient;
+  render(
+    <I18nProvider initialLocale="en">
+      <ClientProvider client={client}>
+        <StaffingDecisions projects={[{ id: 'p-interview', name: 'Timer' }]} onRunStarted={onRunStarted} />
+      </ClientProvider>
+    </I18nProvider>
+  );
+  await screen.findByTestId('spec-kit');
+  fireEvent.click(screen.getByRole('button', { name: 'Approve team and specification' }));
+  await waitFor(() => expect(onRunStarted).toHaveBeenCalledTimes(1));
+  expect(startRun).toHaveBeenCalledWith('p-interview', 'Full spec kit', undefined, undefined, 1500);
+});
+
+it('shows plain localized copy without raw 503/RPC text when restaffing or approval hits a provider error (S-2)', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const client = {
+      getStaffing: vi.fn().mockResolvedValue({
+        project_id: 'p-503', revision: 1, status: 'proposed',
+        proposal: { spec_kit: DAEMON_SPEC_KIT, hr_consultant: 'hr/hr-recruiter', roster: { members: [] }, provisioning: [] },
+      }),
+      restaffStaffing: vi.fn().mockRejectedValue(new Error('RPC error -32000: provider error: 503 Service Unavailable')),
+      approveStaffing: vi.fn(),
+    } as unknown as WarshaClient;
+    const view = render(
+      <I18nProvider initialLocale={locale}>
+        <ClientProvider client={client}>
+          <StaffingDecisions projects={[{ id: 'p-503', name: 'Timer' }]} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    await screen.findByTestId('spec-kit');
+    fireEvent.click(screen.getByRole('button', { name: translate(locale, 'inbox.staffing.restaff') }));
+    const plain = translate(locale, 'home.errors.provider_unavailable');
+    await screen.findByText(plain);
+    expect(view.container.textContent ?? '').not.toMatch(/RPC error|-32000|provider error|503/);
     view.unmount();
   }
 });

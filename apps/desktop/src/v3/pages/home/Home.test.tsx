@@ -505,6 +505,7 @@ describe('HomePage', () => {
     });
 
     expect(client.createProject).toHaveBeenCalled();
+    expect(client.setProjectBudget).toHaveBeenCalledWith('proj-interview', expect.any(Number));
     expect(client.interviewStart).toHaveBeenCalledWith(
       'proj-interview',
       expect.stringContaining('فكرة تحتاج')

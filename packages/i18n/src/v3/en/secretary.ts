@@ -13,6 +13,7 @@ export default {
   'secretary.interview.progress_one': 'The one topic is covered',
   'secretary.interview.progress_done_one': 'Interview finished — we covered the one topic',
   'secretary.interview.completed': 'Interview completed',
+  'secretary.interview.open_inbox': 'Review team & start in Inbox',
   'secretary.interview.developers': 'The saved agent provisioning records are also visible in Developers.',
   'secretary.interview.provisioning': 'Saved agent provisioning',
   'secretary.interview.empty': 'No provisioning records were returned.',

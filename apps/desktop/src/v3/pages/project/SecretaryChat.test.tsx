@@ -15,6 +15,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ClientProvider } from '../../app/ClientContext';
+import { getPendingStart } from '../../data/pendingStart';
 
 import SecretaryChat, { interviewProgressKey, ProposalCard } from './SecretaryChat';
 
@@ -747,5 +748,67 @@ describe('SecretaryChat', () => {
     fireEvent.click(screen.getByTestId('secretary-mention-team-product'));
     expect(input.value).toBe('@team-product ');
     expect(screen.queryByTestId('secretary-mentions')).toBeNull();
+  });
+
+  it('saves pendingStart with multi-line spec and offers an Inbox button when interview completes (S-1)', async () => {
+    localStorage.clear();
+    const state: InterviewState = {
+      project_id: 'p-s1', brief: {}, covered_topics: [], open_topics: ['non_goals'],
+      current_topic: 'non_goals', next_question: 'What is out of scope?', transcript: [],
+      is_done: false, updated_at: '2026-12-07T00:00:00Z',
+    };
+    const ideaText = 'Problem: Focus timer\nTarget Users: Students\nKey Features:\n- 25 minute timer\nTechnical Constraints: Pure HTML\nSuccess Criteria:\n- Runs offline\nLanguage: en\nDirection Card:\n- non_goals [covered]: No accounts\nNo cloud sync';
+    const onOpenInbox = vi.fn();
+    const client = {
+      ...mockClient({}),
+      interviewStatus: vi.fn().mockResolvedValue(state),
+      getProjectBudget: vi.fn().mockResolvedValue({ totalBudgetUsd: 15, spentUsd: 0, remainingUsd: 15 }),
+      interviewTurn: vi.fn().mockResolvedValue({
+        kind: 'done',
+        state: { ...state, is_done: true, covered_topics: ['non_goals'], open_topics: [] },
+        idea_text: ideaText,
+      }),
+      listProvisioning: vi.fn().mockResolvedValue([]),
+    } as unknown as WarshaClient;
+    render(
+      <I18nProvider initialLocale="en">
+        <ClientProvider client={client}>
+          <SecretaryChat projectId={'p-s1' as ProjectId} t={(key, vars) => translate('en', key, vars)} onOpenInbox={onOpenInbox} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    expect(await screen.findByText('What is out of scope?')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'No accounts\nNo cloud sync' } });
+    fireEvent.click(screen.getByText('Send answer'));
+    const inboxBtn = await screen.findByTestId('secretary-interview-open-inbox');
+    expect(getPendingStart('p-s1')).toEqual({ idea: ideaText, budgetCents: 1500 });
+    fireEvent.click(inboxBtn);
+    expect(onOpenInbox).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a plain localized error without raw 503/RPC text when interviewTurn hits a provider failure (S-2)', async () => {
+    const state: InterviewState = {
+      project_id: 'p-503', brief: {}, covered_topics: [], open_topics: ['audience'],
+      current_topic: 'audience', next_question: 'Who is this for?', transcript: [],
+      is_done: false, updated_at: '2026-12-07T00:00:00Z',
+    };
+    const client = {
+      ...mockClient({}),
+      interviewStatus: vi.fn().mockResolvedValue(state),
+      interviewTurn: vi.fn().mockRejectedValue(new Error('RPC error -32000: provider error: 503 Service Unavailable')),
+    } as unknown as WarshaClient;
+    render(
+      <I18nProvider initialLocale="ar">
+        <ClientProvider client={client}>
+          <SecretaryChat projectId={'p-503' as ProjectId} t={(key, vars) => translate('ar', key, vars)} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    expect(await screen.findByText('Who is this for?')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('إجابتك'), { target: { value: 'الطلاب' } });
+    fireEvent.click(screen.getByText('أرسل الإجابة'));
+    const alertText = translate('ar', 'home.errors.provider_unavailable');
+    expect(await screen.findByText(alertText)).toBeTruthy();
+    expect(screen.getByTestId('secretary-interview').textContent ?? '').not.toMatch(/RPC error|-32000|provider error|503/);
   });
 });

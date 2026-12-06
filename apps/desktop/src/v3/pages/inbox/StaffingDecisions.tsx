@@ -7,8 +7,14 @@ import { useClient } from '../../app/ClientContext';
 import { expertLabel, humanizeExpertIds, indexExperts } from '../../copy/experts';
 import { roleLabel } from '../../copy/roles';
 import { clearPendingStart, getPendingStart } from '../../data/pendingStart';
+import { describeRpcError, type Translate } from '../../data/rpcErrors';
 
 import { SpecKitView } from './SpecKitView';
+
+function formatStaffingError(cause: unknown, t: Translate): string {
+  const described = describeRpcError(cause, t);
+  return described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key);
+}
 
 const CORE_TEAM_PRESET: StaffingProposalRecord['proposal']['roster']['members'] = [
   { expert_id: 'product/product-manager', role: 'pm', core: true },
@@ -16,7 +22,7 @@ const CORE_TEAM_PRESET: StaffingProposalRecord['proposal']['roster']['members'] 
   { expert_id: 'testing/testing-reality-checker', role: 'reviewer', core: true },
 ];
 
-export function StaffingDecisions({ projects, onPendingChange }: { projects: { id: string; name: string }[]; onPendingChange?: (count: number) => void }): React.ReactElement {
+export function StaffingDecisions({ projects, onPendingChange, onRunStarted }: { projects: { id: string; name: string }[]; onPendingChange?: (count: number) => void; onRunStarted?: () => void }): React.ReactElement {
   const client = useClient();
   const t = useT();
   const { locale } = useLocale();
@@ -45,14 +51,14 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
       pending = true;
       void Promise.all(signature.split(',').filter(Boolean).map((id) => client.getStaffing(id)))
         .then((values) => { if (active) { setRecords(values.filter((v): v is StaffingProposalRecord => v !== null && v.status === 'proposed')); setError(null); } })
-        .catch((cause: unknown) => { if (active) setError(String(cause)); })
+        .catch((cause: unknown) => { if (active) setError(formatStaffingError(cause, t)); })
         .finally(() => { pending = false; });
     };
     refresh();
     const timer = setInterval(refresh, 30_000);
     window.addEventListener('focus', refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, [client, signature]);
+  }, [client, signature, t]);
   return <section className="v3-staffing-decisions" aria-label={t('inbox.staffing.title')}>
     {error && <Banner variant="danger">{error}</Banner>}
     {records.map((record) => {
@@ -97,7 +103,7 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
         if (!client) return;
         setEditing(record.project_id); setMembers(record.proposal.roster.members);
         if (typeof client.listExperts === 'function') {
-          void client.listExperts().then((catalog) => setExperts(catalog.experts)).catch((cause: unknown) => setError(String(cause)));
+          void client.listExperts().then((catalog) => setExperts(catalog.experts)).catch((cause: unknown) => setError(formatStaffingError(cause, t)));
         }
       }}>{t('inbox.staffing.edit')}</Button>
       {typeof client?.restaffStaffing === 'function' && (
@@ -110,7 +116,7 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
                 setRecords((current) => current.map((entry) => entry.project_id === updated.project_id ? updated : entry));
               }
             })
-            .catch((cause: unknown) => setError(String(cause)))
+            .catch((cause: unknown) => setError(formatStaffingError(cause, t)))
             .finally(() => setBusy(null));
         }}>{t('inbox.staffing.restaff')}</Button>
       )}
@@ -127,7 +133,7 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
           setBusy(record.project_id); setError(null);
           void client.editStaffing(record.project_id, record.revision, members).then(() => client.getStaffing(record.project_id)).then((updated) => {
             if (updated) setRecords((current) => current.map((entry) => entry.project_id === updated.project_id ? updated : entry)); setEditing(null);
-          }).catch((cause: unknown) => setError(String(cause))).finally(() => setBusy(null));
+          }).catch((cause: unknown) => setError(formatStaffingError(cause, t))).finally(() => setBusy(null));
         }}>{t('inbox.staffing.save')}</Button>
       </div>}
       <Button disabled={busy !== null || editing === record.project_id} onClick={() => {
@@ -142,9 +148,10 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
             if (pending) {
               await client.startRun(record.project_id as ProjectId, pending.idea, undefined, undefined, pending.budgetCents);
               clearPendingStart(record.project_id);
+              onRunStarted?.();
             }
           })
-          .catch((cause: unknown) => setError(String(cause))).finally(() => setBusy(null));
+          .catch((cause: unknown) => setError(formatStaffingError(cause, t))).finally(() => setBusy(null));
       }}>{t('inbox.staffing.approve')}</Button>
     </article>;
     })}

@@ -25,6 +25,7 @@ import { notify } from '../../app/toast';
 import { GateArtifacts } from '../../components/GateArtifacts';
 import { getGateQuestionKey, getSimpleStageLabelKey } from '../../copy/stages';
 import { useProjects } from '../../data';
+import { describeRpcError } from '../../data/rpcErrors';
 import { useNavigate } from '../../router';
 import {
   collectMcpItems,
@@ -74,6 +75,7 @@ export default function InboxPage(): React.ReactElement {
   const [detailsError, setDetailsError] = useState<Error | null>(null);
   const [settledSignature, setSettledSignature] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [pollTick, setPollTick] = useState(0);
   const [pendingStaffing, setPendingStaffing] = useState(0);
   const [pendingPrs, setPendingPrs] = useState(0);
 
@@ -219,7 +221,30 @@ export default function InboxPage(): React.ReactElement {
     return () => {
       active = false;
     };
-  }, [client, projectsResult.status, projectsResult.data, currentSignature]);
+  }, [client, projectsResult.status, projectsResult.data, currentSignature, pollTick]);
+
+  // Refresh Inbox automatically while a started or advancing run has not yet settled at a gate.
+  const hasAdvancingRun = useMemo(
+    () =>
+      Object.values(runsByProject).some((runs) =>
+        runs.some(
+          (run) =>
+            run.status !== 'completed' &&
+            run.status !== 'cancelled' &&
+            run.status !== 'failed' &&
+            !findPendingGateAtCurrentStage(gatesByRun[run.id] ?? [], run)
+        )
+      ),
+    [runsByProject, gatesByRun]
+  );
+
+  useEffect(() => {
+    if (!client || !hasAdvancingRun) return;
+    const timer = window.setTimeout(() => {
+      setPollTick((n) => n + 1);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [client, hasAdvancingRun, pollTick]);
 
   // Derived loading state
   const isDetailsLoading =
@@ -303,6 +328,9 @@ export default function InboxPage(): React.ReactElement {
       setSelectedDecision(null);
       notify({ type: 'success', message: t('inbox.gate_approve') });
       reload();
+    } catch (err) {
+      const described = describeRpcError(err, t);
+      throw new Error(described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key));
     } finally {
       setApprovingId(null);
     }
@@ -315,12 +343,17 @@ export default function InboxPage(): React.ReactElement {
       const target = item || selectedDecision || gateDecisions[0];
       if (!target || !changesText.trim()) return;
 
-      await client.requestChanges(target.runId, target.gateStage, changesText.trim());
-      await client.resumeRun(target.runId);
-      markDecisionDecided(target.id);
-      setChangesText('');
-      setSelectedDecision(null);
-      reload();
+      try {
+        await client.requestChanges(target.runId, target.gateStage, changesText.trim());
+        await client.resumeRun(target.runId);
+        markDecisionDecided(target.id);
+        setChangesText('');
+        setSelectedDecision(null);
+        reload();
+      } catch (err) {
+        const described = describeRpcError(err, t);
+        throw new Error(described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key));
+      }
     }
   );
 
@@ -331,16 +364,21 @@ export default function InboxPage(): React.ReactElement {
       const target = item || selectedDecision || gateDecisions[0];
       if (!target) return;
 
-      await client.rejectGate(
-        target.runId,
-        target.gateStage,
-        rejectReason.trim() || t('inbox.gate_reject_confirm')
-      );
-      await client.resumeRun(target.runId);
-      markDecisionDecided(target.id);
-      setRejectReason('');
-      setSelectedDecision(null);
-      reload();
+      try {
+        await client.rejectGate(
+          target.runId,
+          target.gateStage,
+          rejectReason.trim() || t('inbox.gate_reject_confirm')
+        );
+        await client.resumeRun(target.runId);
+        markDecisionDecided(target.id);
+        setRejectReason('');
+        setSelectedDecision(null);
+        reload();
+      } catch (err) {
+        const described = describeRpcError(err, t);
+        throw new Error(described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key));
+      }
     }
   );
 
@@ -658,7 +696,7 @@ export default function InboxPage(): React.ReactElement {
               {t('inbox.mcp.list_failed')}
             </Banner>
           ) : null}
-          <StaffingDecisions projects={projectsResult.data ?? []} onPendingChange={setPendingStaffing} />
+          <StaffingDecisions projects={projectsResult.data ?? []} onPendingChange={setPendingStaffing} onRunStarted={reload} />
           <PullRequestDecisions projects={projectsResult.data ?? []} onPendingChange={setPendingPrs} />
           {pendingStaffing === 0 && pendingPrs === 0 && <EmptyState
             icon={<IconInbox size={32} />}
@@ -849,7 +887,7 @@ export default function InboxPage(): React.ReactElement {
           ) : null}
         </Sheet>
 
-        <StaffingDecisions projects={projectsResult.data ?? []} />
+        <StaffingDecisions projects={projectsResult.data ?? []} onRunStarted={reload} />
         <PullRequestDecisions projects={projectsResult.data ?? []} />
         {/* List of waiting decisions — gate questions and MCP asks, newest first */}
         <section className="v3-inbox-list" aria-label={t('inbox.title')}>

@@ -1080,6 +1080,8 @@ export default function HomePage(): React.ReactElement {
       setComposerPendingIdea(null);
       setComposerPendingProject(null);
       projectsResult.reload();
+      const budgetCents = Math.round(Number(defaultBudget) * 100);
+      await client.setProjectBudget(project.id, budgetCents);
       await client.interviewStart(project.id, trimmedIdea);
       interviewProjectRef.current = null;
       markInterviewEntry(project.id);
@@ -1179,8 +1181,10 @@ export default function HomePage(): React.ReactElement {
       setComposerPendingIdea(null);
       setComposerPendingProject(null);
       if (flow === 'interview') {
+        const budgetCents = Math.round(Number(defaultBudget) * 100);
         const project = await createProjectWithRepo(pendingProject, pendingIdea, repoPath);
         projectsResult.reload();
+        await client.setProjectBudget(project.id, budgetCents);
         await client.interviewStart(project.id, pendingIdea);
         markInterviewEntry(project.id);
         navigate(`/p/${project.id}`);

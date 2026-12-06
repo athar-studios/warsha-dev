@@ -783,4 +783,40 @@ describe('Inbox MCP approvals (R-BRIDGE-B3b)', () => {
     expect(screen.getAllByRole('button', { name: /Approve and continue/i }).length).toBe(1);
     expect(screen.getByRole('button', { name: /Allow once/i })).toBeDefined();
   });
+
+  it('refreshes an advancing run automatically until its waiting gate appears in Inbox (S-3)', async () => {
+    vi.useFakeTimers();
+    try {
+      const gateA: GateSummary = {
+        stage: 'gate_a',
+        state: { state: 'pending' },
+      };
+      const listRuns = vi
+        .fn()
+        .mockResolvedValueOnce([{ ...RUNNING_RUN, stage: 'idea', status: 'running' }])
+        .mockResolvedValueOnce([{ ...AWAITING_GATE_RUN, projectId: 'proj-1' as ProjectId, stage: 'gate_a', status: 'awaiting_gate' }]);
+      const getGates = vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([gateA]);
+      const client = createMockClient({
+        listProjects: vi.fn().mockResolvedValue([PROJ_1]),
+        listRuns,
+        getGates,
+      });
+
+      renderInbox(client);
+      await vi.waitFor(() => {
+        expect(listRuns).toHaveBeenCalledTimes(1);
+      });
+      expect(document.querySelector('[data-action="inbox.gate.approve"]')).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(550);
+      await vi.waitFor(() => {
+        expect(document.querySelector('[data-action="inbox.gate.approve"]')).not.toBeNull();
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

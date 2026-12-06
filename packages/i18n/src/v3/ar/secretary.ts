@@ -11,6 +11,7 @@ export default {
   'secretary.interview.progress_one': 'اكتمل المحور الوحيد',
   'secretary.interview.progress_done_one': 'انتهت المقابلة — غطّينا المحور الوحيد',
   'secretary.interview.completed': 'اكتملت المقابلة',
+  'secretary.interview.open_inbox': 'راجع الفريق وابدأ من صندوق الوارد',
   'secretary.interview.developers': 'تجد سجلات تجهيز الوكلاء المحفوظة أيضًا في وضع المطوّرين.',
   'secretary.interview.provisioning': 'تجهيز الوكلاء المحفوظ',
   'secretary.interview.empty': 'لم تُرجع الخدمة أي سجلات تجهيز.',

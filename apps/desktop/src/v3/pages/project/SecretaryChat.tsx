@@ -26,6 +26,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useClient } from '../../app/ClientContext';
 import { roleLabel } from '../../copy/roles';
+import { getPendingStart, setPendingStart } from '../../data/pendingStart';
+import { describeRpcError } from '../../data/rpcErrors';
 
 /** The stages a gate proposal may name (the client `Stage` union, exhaustively). */
 const KNOWN_STAGES: readonly Stage[] = [
@@ -192,6 +194,8 @@ export interface SecretaryChatProps {
   t: (key: string, params?: Record<string, string | number>) => string;
   /** Closes the host sheet after a confirmed action, when the host wants that. */
   onConfirmed?: () => void;
+  /** Navigates to Inbox when an interview completes so the owner can approve the team card. */
+  onOpenInbox?: () => void;
 }
 
 type ProjectId = Parameters<WarshaClient['startRun']>[0];
@@ -221,7 +225,7 @@ export default function SecretaryChat(props: SecretaryChatProps): React.ReactEle
   }, [client, props.projectId, retry]);
   if (error) return <Banner variant="danger">{props.t('secretary.error')}<Button onClick={() => setRetry((value) => value + 1)}>{props.t('secretary.interview.retry')}</Button></Banner>;
   if (!loaded) return <p role="status">{props.t('secretary.loading')}</p>;
-  if (state && props.projectId && client) return <SecretaryInterview key={props.projectId} client={client} initialState={state} projectId={props.projectId} t={props.t} />;
+  if (state && props.projectId && client) return <SecretaryInterview key={props.projectId} client={client} initialState={state} projectId={props.projectId} t={props.t} onOpenInbox={props.onOpenInbox} />;
   return <GeneralSecretaryChat {...props} />;
 }
 
@@ -236,13 +240,13 @@ function isStopAnswer(answer: string): boolean {
   return STOP_ANSWERS.has(answer.trim().replace(/[.!?؟]+$/u, '').toLowerCase());
 }
 
-function SecretaryInterview({ client, initialState, projectId, t }: {
-  client: WarshaClient; initialState: InterviewState; projectId: ProjectId; t: SecretaryChatProps['t'];
+function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }: {
+  client: WarshaClient; initialState: InterviewState; projectId: ProjectId; t: SecretaryChatProps['t']; onOpenInbox?: () => void;
 }): React.ReactElement {
   const [state, setState] = useState(initialState);
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [capped, setCapped] = useState(false);
   const [records, setRecords] = useState<ProvisioningRecord[] | null>(null);
   const [recordsError, setRecordsError] = useState(false);
@@ -259,15 +263,33 @@ function SecretaryInterview({ client, initialState, projectId, t }: {
   const send = async (reply: string): Promise<void> => {
     if (busy || !reply.trim()) return;
     setBusy(true);
-    setError(false);
+    setErrorMessage(null);
     setCapped(false);
     try {
       const outcome = await client.interviewTurn(projectId, reply.trim());
+      if (outcome.kind === 'done') {
+        const existingPending = getPendingStart(projectId);
+        let budgetCents = existingPending?.budgetCents;
+        if (budgetCents === undefined && typeof client.getProjectBudget === 'function') {
+          const budgetStatus = await client.getProjectBudget(projectId).catch(() => null);
+          if (typeof budgetStatus?.totalBudgetUsd === 'number' && budgetStatus.totalBudgetUsd > 0) {
+            budgetCents = Math.round(budgetStatus.totalBudgetUsd * 100);
+          }
+        }
+        setPendingStart(projectId, { idea: outcome.idea_text, budgetCents });
+      }
       setState(outcome.state);
       if (outcome.kind === 'daily_limit_reached') setCapped(true);
       else setAnswer('');
-    } catch { setError(true); }
-    finally { setBusy(false); }
+    } catch (cause: unknown) {
+      const described = describeRpcError(cause, t);
+      setErrorMessage(
+        described.key === 'home.errors.provider_unavailable' ||
+          described.key === 'home.errors.provider_no_credentials'
+          ? t(described.key)
+          : t('secretary.error')
+      );
+    } finally { setBusy(false); }
   };
   return <section className="v3-secretary" data-testid="secretary-interview" aria-label={t('secretary.interview.title')}>
     <h3>{t('secretary.interview.title')}</h3>
@@ -276,6 +298,17 @@ function SecretaryInterview({ client, initialState, projectId, t }: {
     {state.is_done ? <>
       <h4>{t('secretary.interview.completed')}</h4>
       <p>{t('secretary.interview.developers')}</p>
+      <Button
+        type="button"
+        variant="primary"
+        data-testid="secretary-interview-open-inbox"
+        onClick={() => {
+          if (onOpenInbox) onOpenInbox();
+          else window.location.hash = '#/inbox';
+        }}
+      >
+        {t('secretary.interview.open_inbox')}
+      </Button>
       {recordsError ? <Banner variant="danger">{t('secretary.error')}<Button onClick={() => setRetry((value) => value + 1)}>{t('secretary.interview.retry')}</Button></Banner> : records === null ? <p role="status">{t('secretary.loading')}</p> : <>
         <h4>{t('secretary.interview.provisioning')}</h4>
         {records.length === 0 && <p>{t('secretary.interview.empty')}</p>}
@@ -294,7 +327,7 @@ function SecretaryInterview({ client, initialState, projectId, t }: {
       <p dir="auto">{state.next_question}</p>
       <label htmlFor="secretary-interview-answer">{t('secretary.interview.answer')}</label>
       <textarea id="secretary-interview-answer" dir="auto" value={answer} disabled={busy} onChange={(event) => setAnswer(event.target.value)} />
-      {error && <Banner variant="danger">{t('secretary.error')}</Banner>}
+      {errorMessage && <Banner variant="danger">{errorMessage}</Banner>}
       {capped && <Banner variant="danger">{t('secretary.cap')}</Banner>}
       <Button type="submit" disabled={busy || !answer.trim()}>{t('secretary.interview.send')}</Button>
       <Button type="button" disabled={busy} onClick={() => { void send('enough'); }}>{t('secretary.interview.finish')}</Button>

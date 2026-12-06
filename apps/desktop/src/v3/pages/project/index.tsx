@@ -68,7 +68,7 @@ import {
 import { clearInterviewEntry, hasInterviewEntry } from '../../data/interviewEntry';
 import { isMissingProviderCredentials } from '../../data/rpcErrors';
 import { applyCancelledRun, applyOptimisticCancel } from '../../data/runUpdates';
-import { useRoute } from '../../router';
+import { useNavigate, useRoute } from '../../router';
 import { RunModeChip, toRunModeChip } from '../bench/components/RunModeChip';
 import { extractGateCode, findPendingGateAtCurrentStage, formatTime24 } from '../inbox/gateHelpers';
 
@@ -339,6 +339,7 @@ export default function ProjectPage(): React.ReactElement {
   const capabilities = useCapabilities();
   const { setReady } = useDataReady();
   const { mode, setMode } = useDensity();
+  const navigate = useNavigate();
   const { params } = useRoute();
   const projectId = params.projectId ?? '';
 
@@ -1278,6 +1279,11 @@ export default function ProjectPage(): React.ReactElement {
           projectId={projectId as ProjectId | null}
           t={t}
           onConfirmed={() => setSecretarySheetOpen(false)}
+          onOpenInbox={() => {
+            if (projectId) clearInterviewEntry(projectId);
+            setSecretarySheetOpen(false);
+            navigate('/inbox');
+          }}
         />
       </Sheet>
 
