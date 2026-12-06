@@ -24,7 +24,7 @@ import { CapabilitiesProvider } from '../../app/CapabilitiesContext';
 import { ClientProvider } from '../../app/ClientContext';
 import { DataReadyProvider, useDataReady } from '../../app/DataReadyContext';
 import { DensityProvider } from '../../app/DensityContext';
-import { clearToastListeners } from '../../app/toast';
+import { clearToastListeners, subscribeToast } from '../../app/toast';
 import { clearInterviewEntry, hasInterviewEntry } from '../../data/interviewEntry';
 import { matchRoute, RouterProvider, useRoute } from '../../router';
 
@@ -521,6 +521,119 @@ describe('HomePage', () => {
     // D-RN-UI-R5: the project page opens the secretary sheet on this hint.
     expect(hasInterviewEntry('proj-interview')).toBe(true);
     clearInterviewEntry('proj-interview');
+  });
+
+  it('creates exactly one project for one interview start, even on a rapid double click (HO-1)', async () => {
+    let finishStart: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      finishStart = resolve;
+    });
+    const client = makeMockClient({
+      createProject: vi.fn().mockResolvedValue({
+        id: 'proj-once' as ProjectId,
+        name: 'مشروع واحد',
+        createdAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T08:00:00.000Z',
+      }),
+      interviewStart: vi.fn().mockReturnValue(started),
+    });
+    await renderHome({ client, locale: 'ar' });
+    const input = document.getElementById('home-idea-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'فكرة تحتاج مقابلة' } });
+    const interviewBtn = screen.getByTestId('home-interview-button');
+    await act(async () => {
+      // Two clicks inside the same React batch: `pending` has not re-rendered yet.
+      fireEvent.click(interviewBtn);
+      fireEvent.click(interviewBtn);
+      await Promise.resolve();
+    });
+    expect(client.createProject).toHaveBeenCalledTimes(1);
+    expect(client.interviewStart).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finishStart?.();
+      await started;
+    });
+    clearInterviewEntry('proj-once');
+  });
+
+  it('retrying a failed interview start reuses the project it already created (HO-1)', async () => {
+    const client = makeMockClient({
+      createProject: vi.fn().mockResolvedValue({
+        id: 'proj-retry' as ProjectId,
+        name: 'مشروع إعادة',
+        createdAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T08:00:00.000Z',
+      }),
+      interviewStart: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('RPC error -32000: provider error: HTTP 503'))
+        .mockResolvedValueOnce(undefined),
+    });
+    await renderHome({ client, locale: 'ar' });
+    const input = document.getElementById('home-idea-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'فكرة تحتاج مقابلة' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-interview-button'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(client.interviewStart).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-interview-button'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(client.interviewStart).toHaveBeenCalledTimes(2);
+    expect(client.createProject).toHaveBeenCalledTimes(1);
+    clearInterviewEntry('proj-retry');
+  });
+
+  it('creates exactly one project for one team start, even on a rapid double click (HO-1)', async () => {
+    const client = makeMockClient({
+      createProject: vi.fn().mockResolvedValue({
+        id: 'proj-start-once' as ProjectId,
+        name: 'start once',
+        createdAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T08:00:00.000Z',
+      }),
+    });
+    await renderHome({ client, locale: 'en' });
+    const input = document.getElementById('home-idea-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'a small pomodoro page' } });
+    const startBtn = screen.getByTestId('home-start-button');
+    await act(async () => {
+      fireEvent.click(startBtn);
+      fireEvent.click(startBtn);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(client.createProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a plain sentence, never the raw RPC text, when the provider fails with 503 (HO-2)', async () => {
+    const raw = 'RPC error -32000: provider error: upstream returned 503 Service Unavailable';
+    const toasts: string[] = [];
+    const unsubscribe = subscribeToast((toast) => toasts.push(toast.message));
+    const client = makeMockClient({
+      createProject: vi.fn().mockResolvedValue({
+        id: 'proj-503' as ProjectId,
+        name: 'fails',
+        createdAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T08:00:00.000Z',
+      }),
+      interviewStart: vi.fn().mockRejectedValue(new Error(raw)),
+    });
+    await renderHome({ client, locale: 'en' });
+    const input = document.getElementById('home-idea-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'a small pomodoro page' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-interview-button'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const banner = await screen.findByTestId('home-composer-error');
+    expect(banner).toHaveTextContent(/couldn't reach the AI provider/i);
+    expect(banner.textContent ?? '').not.toMatch(/RPC error|-32000|provider error|503/);
+    expect(toasts.length).toBeGreaterThan(0);
+    for (const message of toasts)
+      expect(message).not.toMatch(/RPC error|-32000|provider error|503/);
+    unsubscribe();
   });
 
   it('fills composer when clicking starter example chips (home.example.use)', async () => {
@@ -1304,13 +1417,36 @@ describe('buildNeedsYou failure cards (4, 5a)', () => {
 
 describe('project decision scope', () => {
   it('never shows global or another project decisions on Home', () => {
-    const rows = buildNeedsYou((key) => key, [
-      { id: 'a', projectId: 'project-a', status: 'failed', stage: 'code', startedAt: '2026-10-01T00:00:00Z', runMode: 'agent', updatedAt: '2026-10-01T00:00:00Z' },
-      { id: 'b', projectId: 'project-b', status: 'failed', stage: 'code', startedAt: '2026-10-01T00:00:00Z', runMode: 'agent', updatedAt: '2026-10-01T00:00:00Z' },
-    ] as RunSummary[], {}, []);
+    const rows = buildNeedsYou(
+      (key) => key,
+      [
+        {
+          id: 'a',
+          projectId: 'project-a',
+          status: 'failed',
+          stage: 'code',
+          startedAt: '2026-10-01T00:00:00Z',
+          runMode: 'agent',
+          updatedAt: '2026-10-01T00:00:00Z',
+        },
+        {
+          id: 'b',
+          projectId: 'project-b',
+          status: 'failed',
+          stage: 'code',
+          startedAt: '2026-10-01T00:00:00Z',
+          runMode: 'agent',
+          updatedAt: '2026-10-01T00:00:00Z',
+        },
+      ] as RunSummary[],
+      {},
+      []
+    );
     const decisions = rows.map((row) => ({ ...row, kind: 'gate' as const }));
     expect(projectDecisionRows(decisions, null)).toEqual([]);
-    expect(projectDecisionRows(decisions, 'project-a').map((row) => row.projectId)).toEqual(['project-a']);
+    expect(projectDecisionRows(decisions, 'project-a').map((row) => row.projectId)).toEqual([
+      'project-a',
+    ]);
     expect(projectDecisionRows(rows, null)).toHaveLength(2); // Failure recovery is not a gate decision.
   });
 });

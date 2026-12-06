@@ -20,6 +20,7 @@ export type RpcErrorKey =
   | 'home.errors.repo_name_invalid'
   | 'home.errors.repo_created_not_cloned'
   | 'home.errors.folder_too_broad'
+  | 'home.errors.provider_unavailable'
   | 'home.errors.server_error';
 
 /**
@@ -77,6 +78,12 @@ export function describeRpcError(err: unknown, _t: Translate): DescribedRpcError
   if (kind === 'git_missing' || lowered.includes('cannot initialize repository')) {
     return { key: 'home.errors.git_missing', detail: '' };
   }
+  // HO-2: a model provider that is down, overloaded or rejecting (e.g. HTTP 503) surfaces from the
+  // daemon as "RPC error -32000: provider error: ...". That is plumbing, not something the owner
+  // can act on: show one plain sentence and keep the raw text out of every banner and toast.
+  if (isProviderFailure(lowered)) {
+    return { key: 'home.errors.provider_unavailable', detail: '' };
+  }
   if (isMissingProviderCredentials(err)) {
     return { key: 'home.errors.provider_no_credentials', detail: '' };
   }
@@ -102,4 +109,18 @@ export function isMissingProviderCredentials(err: unknown): boolean {
   if (rpcErrorKind(err) === 'provider_no_credentials') return true;
   const text = typeof err === 'string' ? err : detailOf(err);
   return /no active credentials/i.test(text);
+}
+
+const PROVIDER_FAILURE_NEEDLES = [
+  'provider error',
+  'service unavailable',
+  'overloaded',
+  'bad gateway',
+  'gateway timeout',
+] as const;
+
+/** True when the daemon message says the model provider itself failed (5xx, overload, outage). */
+function isProviderFailure(lowered: string): boolean {
+  if (lowered.includes('no active credentials')) return false;
+  return PROVIDER_FAILURE_NEEDLES.some((needle) => lowered.includes(needle));
 }

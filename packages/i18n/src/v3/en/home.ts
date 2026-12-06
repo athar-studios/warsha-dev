@@ -164,5 +164,7 @@ export default {
     'The GitHub repository was created, but copying it to this computer failed. Do not create it again: choose "Link GitHub repo" and enter its address shown below.',
   'home.errors.folder_too_broad':
     'This folder is too broad to be a project (your home folder or a disk root). Choose a folder just for this project.',
+  'home.errors.provider_unavailable':
+    "We couldn't reach the AI provider just now. It may be busy or down. Please try again in a moment.",
   'home.errors.server_error': 'The server returned an error.',
 };

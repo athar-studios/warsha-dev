@@ -745,3 +745,64 @@ async fn secretary_interview_completion_writes_one_provisioning_row_per_rostered
         Some("researcher")
     );
 }
+
+fn routing_with(
+    role: &str,
+    budget: Option<u64>,
+    daily: Option<u64>,
+) -> crate::api::RoleRoutingConfig {
+    crate::api::RoleRoutingConfig {
+        role: role.to_string(),
+        targets: vec![crate::api::RoutingTargetConfig {
+            provider_id: "mock".to_string(),
+            model_id: "mock-model".to_string(),
+            weight: 100,
+        }],
+        fallback_enabled: false,
+        budget_cents_per_run: budget,
+        daily_spend_cap_cents: daily,
+    }
+}
+
+/// Hands-on finding 3: a small per-run budget on any OTHER role used to become the
+/// Secretary's daily cap, so one cheap Coder budget shut every interview.
+#[tokio::test]
+async fn another_roles_small_budget_does_not_shrink_the_secretary_daily_cap() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state.clone());
+    {
+        let mut routings = state.role_routings.write().await;
+        routings.insert(Role::Coder, routing_with("coder", Some(1), None));
+        routings.insert(Role::QA, routing_with("qa", Some(0), None));
+    }
+    assert_eq!(
+        rpc.secretary_daily_cap_cents().await,
+        crate::secretary::DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+        "only the Secretary's own configuration may set the Secretary cap"
+    );
+    // The Secretary's own per-run budget is not the daily cap either.
+    state
+        .role_routings
+        .write()
+        .await
+        .insert(Role::Secretary, routing_with("secretary", Some(2), None));
+    assert_eq!(
+        rpc.secretary_daily_cap_cents().await,
+        crate::secretary::DEFAULT_SECRETARY_DAILY_CAP_CENTS
+    );
+}
+
+/// An explicit Secretary-only daily cap still wins over the default.
+#[tokio::test]
+async fn an_explicit_secretary_daily_cap_is_honoured() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state.clone());
+    state
+        .role_routings
+        .write()
+        .await
+        .insert(Role::Secretary, routing_with("secretary", None, Some(7)));
+    assert_eq!(rpc.secretary_daily_cap_cents().await, 7);
+}

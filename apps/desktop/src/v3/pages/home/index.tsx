@@ -483,7 +483,9 @@ export function computeMiniSegments(
 
 /** One row of the home needs-you strip: a gate wait or an approval ask, oldest first. */
 export function projectDecisionRows(rows: NeedsYouRow[], projectId: string | null): NeedsYouRow[] {
-  return rows.filter((row) => row.kind === 'failed' || (projectId !== null && row.projectId === projectId));
+  return rows.filter(
+    (row) => row.kind === 'failed' || (projectId !== null && row.projectId === projectId)
+  );
 }
 
 export interface NeedsYouRow {
@@ -963,7 +965,9 @@ export default function HomePage(): React.ReactElement {
         setRunsByProject(runsMap);
         setWaitingGatesByProject(waitingMap);
         setTotalWaitingGates(totalWaiting);
-        setNeedsYou(projectDecisionRows(buildNeedsYou(t, allRuns, gateRows, asks, projectList), openProjectId));
+        setNeedsYou(
+          projectDecisionRows(buildNeedsYou(t, allRuns, gateRows, asks, projectList), openProjectId)
+        );
         // Calculate max spend percent
         let maxSpendPercent: number | null = null;
         await Promise.all(
@@ -1040,9 +1044,17 @@ export default function HomePage(): React.ReactElement {
     return prepared.repoPath;
   };
 
+  // HO-1: one start = one project. `pending` is React state, so two clicks inside one
+  // batch both see `pending === false`; this ref closes that window. A failed
+  // `interview.start` (e.g. provider 503) leaves the project it created behind, so a retry
+  // of the SAME idea reuses it instead of creating a duplicate.
+  const interviewInFlightRef = useRef(false);
+  const interviewProjectRef = useRef<{ idea: string; project: ProjectSummary } | null>(null);
+
   // Action: home.interview.start
   const startInterviewAction = useAction('home.interview.start', async () => {
     if (!client) throw new Error(t('common.error'));
+    if (interviewInFlightRef.current) return;
     const trimmedIdea = idea.trim();
     if (!trimmedIdea) return;
     const validationError = validateProjectSource(sourceValue, githubStatus, t);
@@ -1055,20 +1067,31 @@ export default function HomePage(): React.ReactElement {
     setComposerPendingFlow('interview');
     setComposerPendingIdea(trimmedIdea);
     setComposerPendingProject(projectName);
+    interviewInFlightRef.current = true;
     try {
-      const project = await createConfiguredProject(projectName, trimmedIdea);
+      const reused =
+        interviewProjectRef.current?.idea === trimmedIdea
+          ? interviewProjectRef.current.project
+          : null;
+      const project = reused ?? (await createConfiguredProject(projectName, trimmedIdea));
+      interviewProjectRef.current = { idea: trimmedIdea, project };
       setComposerConfirm(null);
       setComposerPendingFlow(null);
       setComposerPendingIdea(null);
       setComposerPendingProject(null);
       projectsResult.reload();
       await client.interviewStart(project.id, trimmedIdea);
+      interviewProjectRef.current = null;
       markInterviewEntry(project.id);
       navigate(`/p/${project.id}`);
     } catch (err) {
       if (err instanceof ConfirmNeeded) return;
-      setComposerError(describeRpcError(err, t));
-      throw err;
+      const described = describeRpcError(err, t);
+      setComposerError(described);
+      // The action wrapper toasts whatever is thrown: throw the localized sentence, not the raw RPC text.
+      throw new Error(t(described.key));
+    } finally {
+      interviewInFlightRef.current = false;
     }
   });
   // Action: home.start
@@ -1077,6 +1100,7 @@ export default function HomePage(): React.ReactElement {
     if (!client) {
       throw new Error(t('common.error'));
     }
+    if (interviewInFlightRef.current) return;
 
     const trimmedIdea = idea.trim();
     if (!trimmedIdea) return;
@@ -1093,9 +1117,15 @@ export default function HomePage(): React.ReactElement {
     setComposerPendingIdea(trimmedIdea);
     setComposerPendingProject(projectName);
 
+    interviewInFlightRef.current = true;
     try {
-      // 1. projects.create
-      const project = await createConfiguredProject(projectName, trimmedIdea);
+      // 1. projects.create (HO-1: a retry of the same idea reuses the project it created)
+      const reused =
+        interviewProjectRef.current?.idea === trimmedIdea
+          ? interviewProjectRef.current.project
+          : null;
+      const project = reused ?? (await createConfiguredProject(projectName, trimmedIdea));
+      interviewProjectRef.current = { idea: trimmedIdea, project };
       setComposerConfirm(null);
       setComposerPendingFlow(null);
       setComposerPendingIdea(null);
@@ -1112,11 +1142,16 @@ export default function HomePage(): React.ReactElement {
       await client.restaffStaffing(project.id);
 
       // The team card lives in the Inbox.
+      interviewProjectRef.current = null;
       navigate('/inbox');
     } catch (err) {
       if (err instanceof ConfirmNeeded) return;
-      setComposerError(describeRpcError(err, t));
-      throw err;
+      const described = describeRpcError(err, t);
+      setComposerError(described);
+      // The action wrapper toasts whatever is thrown: throw the localized sentence, not the raw RPC text.
+      throw new Error(t(described.key));
+    } finally {
+      interviewInFlightRef.current = false;
     }
   });
 
@@ -1160,8 +1195,10 @@ export default function HomePage(): React.ReactElement {
       await client.restaffStaffing(project.id);
       navigate('/inbox');
     } catch (err) {
-      setComposerError(describeRpcError(err, t));
-      throw err;
+      const described = describeRpcError(err, t);
+      setComposerError(described);
+      // The action wrapper toasts whatever is thrown: throw the localized sentence, not the raw RPC text.
+      throw new Error(t(described.key));
     } finally {
       setComposerConfirmBusy(false);
     }
