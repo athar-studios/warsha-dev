@@ -32,6 +32,44 @@ describe('parseSpecKit', () => {
   });
 });
 
+describe('parseSpecKit with multi-line answers (V1)', () => {
+  const multi = [
+    'Problem: People lose focus',
+    'while working remotely',
+    'Target Users: Students',
+    'Key Features:',
+    '- 25 minute focus timer',
+    'with a long break after four rounds',
+    '- Break reminders',
+    'Technical Constraints: Single static page',
+    'no backend at all',
+    'Success Criteria:',
+    '- Timer completes a full cycle',
+    'Language: ar',
+    'Direction Card:',
+    '- audience [covered]: Students',
+    'and remote workers',
+    'who study at night',
+    '- problem [covered]: Focus drifts',
+    '- non_goals [system_chosen]: Skip integrations (system default)',
+  ].join('\n');
+
+  it('keeps every line of a topic answer, in order, and does not leak it into the next topic', () => {
+    const parsed = parseSpecKit(multi);
+    expect(parsed?.topics.map((t) => t.topic)).toEqual(['audience', 'problem', 'non_goals']);
+    expect(parsed?.topics[0].value).toBe('Students\nand remote workers\nwho study at night');
+    expect(parsed?.topics[1].value).toBe('Focus drifts');
+    expect(parsed?.topics[2]).toEqual({ topic: 'non_goals', status: 'system_chosen', value: 'Skip integrations' });
+  });
+
+  it('keeps continuation lines of top-level fields and of bullet items', () => {
+    const parsed = parseSpecKit(multi);
+    expect(parsed?.problem).toBe('People lose focus\nwhile working remotely');
+    expect(parsed?.technicalConstraints).toBe('Single static page\nno backend at all');
+    expect(parsed?.keyFeatures).toEqual(['25 minute focus timer\nwith a long break after four rounds', 'Break reminders']);
+  });
+});
+
 describe('splitSystemDefault', () => {
   it('removes the machine hint in either language and reports who chose the value', () => {
     expect(splitSystemDefault('General users (system default)')).toEqual({ text: 'General users', system: true });

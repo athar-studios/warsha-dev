@@ -1,3 +1,7 @@
+## D-RN-V1-1 — continuation lines belong to the entry above (2026-12-06)
+- Direct-only owner mandate; self-review not independent; local `r-next/integration` merge only.
+- The daemon text is line-based, so the display parser cannot tell where an answer ends except by the next known marker. Rule: a line that is not a section label, a `- ` bullet or a `- topic [status]:` entry continues the previous entry. Showing a stray line under the wrong heading is the lesser risk; hiding the owner's words is not acceptable.
+
 ## D-RN-W1-1 — Spec Kit is translated at display time (2026-12-06)
 - Direct-only owner mandate; self-review not independent; local `r-next/integration` merge only.
 - The daemon's English spec text is a contract with the pipeline, Gate A and the HR consultant, so it stays as is (shape locked by a Rust test). The desktop parses it and renders localized, labelled fields; text that does not match the shape is shown unchanged, never dropped. Chosen over localizing in the daemon because the project language does not equal the UI language and stored proposals already exist.

@@ -258,6 +258,25 @@ it('W1: system-default hints on top-level fields become the status badge, not ra
   expect(text).not.toContain('system default');
 });
 
+it('V1: a multi-line interview answer reaches the owner in full, every line in order, in both languages', async () => {
+  const multiLine = DAEMON_SPEC_KIT.replace('- audience [covered]: Students', '- audience [covered]: Students\nand remote workers\nwho study at night').replace('Problem: People lose focus while working', 'Problem: People lose focus\nwhile working remotely');
+  for (const locale of ['ar', 'en'] as const) {
+    const client = {
+      getStaffing: vi.fn().mockResolvedValue({ project_id: 'p', revision: 1, status: 'proposed', proposal: { spec_kit: multiLine, hr_consultant: 'hr/hr-recruiter', roster: { members: [] }, provisioning: [] } }),
+      approveStaffing: vi.fn(),
+    } as unknown as WarshaClient;
+    const view = render(<I18nProvider initialLocale={locale}><ClientProvider client={client}><StaffingDecisions projects={[{ id: 'p', name: 'Timer' }]} /></ClientProvider></I18nProvider>);
+    const kit = await screen.findByTestId('spec-kit');
+    const text = kit.textContent ?? '';
+    expect(text).toContain('Students\nand remote workers\nwho study at night');
+    expect(text).toContain('People lose focus\nwhile working remotely');
+    expect(text.indexOf('Students')).toBeLessThan(text.indexOf('and remote workers'));
+    expect(text.indexOf('and remote workers')).toBeLessThan(text.indexOf('who study at night'));
+    expect(text).not.toMatch(RAW_SPEC_TOKENS);
+    view.unmount();
+  }
+});
+
 it('W1: the English spec kit uses natural English labels, never raw codes', async () => {
   renderSpec('en');
   const kit = await screen.findByTestId('spec-kit');

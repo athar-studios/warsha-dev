@@ -51,11 +51,18 @@ const LABELS = [
   'Direction Card:',
 ] as const;
 
+/**
+ * Bullet items of a list section. An item can span several lines (the owner's answer had line
+ * breaks): every line that does not open a new `- ` bullet belongs to the item above it, in order.
+ */
 function bullets(block: string): string[] {
-  return block
-    .split('\n')
-    .map((line) => line.replace(/^- ?/, '').trim())
-    .filter((line) => line.length > 0);
+  const items: string[] = [];
+  for (const line of block.split('\n')) {
+    if (/^- ?/.test(line)) items.push(line.replace(/^- ?/, '').trimEnd());
+    else if (items.length > 0) items[items.length - 1] += `\n${line.trimEnd()}`;
+    else if (line.trim().length > 0) items.push(line.trimEnd());
+  }
+  return items.map((item) => item.trim()).filter((item) => item.length > 0);
 }
 
 /** Parse the daemon's Spec Kit text, or `null` when it is not in that shape. */
@@ -86,13 +93,20 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
     const end = i + 1 < starts.length ? starts[i + 1] - 1 : body.length;
     return body.slice(starts[i] + LABELS[i].length, end).replace(/^[ ]/, '').replace(/\n$/, '');
   };
+  // A topic answer can span several lines; lines that do not open a new `- topic [status]:` entry
+  // continue the entry above them, so the owner sees the whole answer in its original order.
   const topics: SpecTopic[] = [];
   for (const line of section(6).split('\n')) {
     const match = TOPIC_LINE.exec(line.trim());
-    if (!match) continue;
-    const status = match[2] as SpecTopicStatus;
-    const raw = match[3].trim();
-    topics.push({ topic: match[1], status, value: status === 'system_chosen' ? raw.replace(SYSTEM_DEFAULT_SUFFIX, '') : raw });
+    if (match) {
+      topics.push({ topic: match[1], status: match[2] as SpecTopicStatus, value: match[3].trimEnd() });
+    } else if (topics.length > 0) {
+      topics[topics.length - 1].value += `\n${line.trimEnd()}`;
+    }
+  }
+  for (const entry of topics) {
+    const value = entry.value.trim();
+    entry.value = entry.status === 'system_chosen' ? value.replace(SYSTEM_DEFAULT_SUFFIX, '') : value;
   }
   return {
     problem: section(0).trim(),

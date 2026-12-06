@@ -215,9 +215,16 @@
   margin-block-start: var(--w-space-2);
 }
 
-.v3-spec-kit dd {
+.v3-spec-kit dd,
+.v3-spec-kit li {
   margin-inline: 0;
   overflow-wrap: anywhere;
+  /* An answer written on several lines keeps every line break. */
+  white-space: pre-line;
+}
+
+.v3-spec-kit dd {
+  margin-inline: 0;
 }
 
 .v3-spec-kit ul {
