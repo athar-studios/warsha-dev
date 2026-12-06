@@ -1,3 +1,9 @@
+## D-RN-HO-1 — serialize starts, keep raw provider plumbing out of Simple mode, decouple Secretary cap (2026-12-07)
+- Direct-only owner mandate (`hands-on-fixes`); self-review not independent; local `r-next/integration` merge only (`main` untouched, no push/publish).
+- Home composer start actions use a synchronous ref guard alongside React `pending` state and hold the project created by an in-progress idea until `interview.start` / `staffing.restaff` succeeds, so rapid double clicks and retries after transient provider failures never create duplicate projects.
+- Provider outages (`provider error`, HTTP 502/503/504, overload) map in `rpcErrors.ts` to `home.errors.provider_unavailable` with an empty raw detail, and Home catch blocks rethrow the localized sentence so `useAction` toasts never leak `RPC error -32000` or upstream text. Missing-credential errors stay distinct.
+- `secretary_daily_cap_cents` reads only `Role::Secretary`'s explicit `daily_spend_cap_cents` or `DEFAULT_SECRETARY_DAILY_CAP_CENTS` (100 cents); per-run budgets of other roles (`Coder`, `QA`, etc.) never lower or zero the Secretary's daily cap.
+
 ## D-RN-Z-1 — refuse early, name the leftovers, show what is true (2026-12-07)
 - Direct-only owner mandate; self-review not independent; local `r-next/integration` merge only.
 - Creating a GitHub repository is not undoable from the app, so every check that can fail locally (name, parent folder, occupied target) runs before the remote call; a failure after it names the created repository so the owner can link it instead of retrying.
