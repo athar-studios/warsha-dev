@@ -5,6 +5,7 @@ import React from 'react';
 import { expect, it, vi } from 'vitest';
 
 import { ClientProvider } from '../../app/ClientContext';
+import { DAEMON_SPEC_KIT } from '../../copy/specKitFixture';
 import { getPendingStart, setPendingStart } from '../../data/pendingStart';
 
 import { StaffingDecisions } from './StaffingDecisions';
@@ -215,4 +216,56 @@ it('F3: approving an interview-flow project (no pending start) never starts a ru
   fireEvent.click(screen.getByRole('button', { name: 'Approve team and specification' }));
   await waitFor(() => expect(approveStaffing).toHaveBeenCalled());
   expect(startRun).not.toHaveBeenCalled();
+});
+
+const RAW_SPEC_TOKENS = /\[(covered|system_chosen)\]|system_chosen|status_quo_alternative|direction_and_scope|success_criteria|non_goals|Target Users|Key Features|Technical Constraints|Direction Card|Success Criteria|Language:|Problem:/;
+
+function renderSpec(locale: 'ar' | 'en') {
+  const client = {
+    getStaffing: vi.fn().mockResolvedValue({
+      project_id: 'p', revision: 1, status: 'proposed',
+      proposal: { spec_kit: DAEMON_SPEC_KIT, hr_consultant: 'hr/hr-recruiter', roster: { members: [] }, provisioning: [] },
+    }),
+    approveStaffing: vi.fn(),
+  } as unknown as WarshaClient;
+  return render(<I18nProvider initialLocale={locale}><ClientProvider client={client}><StaffingDecisions projects={[{ id: 'p', name: 'Timer' }]} /></ClientProvider></I18nProvider>);
+}
+
+it('W1: the Arabic spec kit has Arabic field names and no raw codes or English headings', async () => {
+  renderSpec('ar');
+  const kit = await screen.findByTestId('spec-kit');
+  const text = kit.textContent ?? '';
+  expect(text).not.toMatch(RAW_SPEC_TOKENS);
+  for (const heading of ['المشكلة', 'لمن هذا المشروع', 'أهم الميزات', 'القيود التقنية', 'معايير النجاح', 'لغة المشروع', 'بطاقة الاتجاه', 'الجمهور المستهدف', 'كيف يُنجز اليوم', 'خارج النطاق']) {
+    expect(text).toContain(heading);
+  }
+  expect(text).toContain('من إجابتك');
+  expect(text).toContain('اختيار ورشة');
+  expect(text).toContain('العربية');
+  expect(text).not.toContain('(system default)');
+  expect(text).not.toContain('(اختيار تلقائي)');
+  expect(text).toContain('25 minute focus timer');
+});
+
+it('W1: system-default hints on top-level fields become the status badge, not raw text', async () => {
+  const client = {
+    getStaffing: vi.fn().mockResolvedValue({ project_id: 'p', revision: 1, status: 'proposed', proposal: { spec_kit: DAEMON_SPEC_KIT.replace('Students and remote workers', 'General users (system default)'), hr_consultant: 'hr/hr-recruiter', roster: { members: [] }, provisioning: [] } }),
+    approveStaffing: vi.fn(),
+  } as unknown as WarshaClient;
+  render(<I18nProvider initialLocale="en"><ClientProvider client={client}><StaffingDecisions projects={[{ id: 'p', name: 'Timer' }]} /></ClientProvider></I18nProvider>);
+  const text = (await screen.findByTestId('spec-kit')).textContent ?? '';
+  expect(text).toContain('General users (Chosen by Warsha)');
+  expect(text).not.toContain('system default');
+});
+
+it('W1: the English spec kit uses natural English labels, never raw codes', async () => {
+  renderSpec('en');
+  const kit = await screen.findByTestId('spec-kit');
+  const text = kit.textContent ?? '';
+  expect(text).not.toMatch(RAW_SPEC_TOKENS);
+  for (const heading of ['Problem', 'Who it is for', 'Key features', 'Technical constraints', 'Success criteria', 'Project language', 'Direction card', 'How it is done today', 'Out of scope', 'Your answer', 'Chosen by Warsha']) {
+    expect(text).toContain(heading);
+  }
+  expect(text).toContain('Arabic');
+  expect(text).toContain('Break reminders');
 });

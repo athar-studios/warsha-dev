@@ -1693,4 +1693,39 @@ mod tests {
         );
         assert!(served.contains("You never write code, never merge, and never publish."));
     }
+    /// W1: the desktop app (`apps/desktop/src/v3/copy/specKit.ts`) parses this exact text into
+    /// localized fields for the owner. This locks the shape it depends on, so a change here fails
+    /// loudly instead of silently putting raw labels back on the owner's screen.
+    #[test]
+    fn idea_text_keeps_the_shape_the_desktop_spec_kit_view_parses() {
+        let brief = BriefSlots {
+            problem_statement: "Focus drifts".into(),
+            target_users: "Students".into(),
+            key_features: vec!["Timer".into(), "Breaks".into()],
+            technical_constraints: "Static page".into(),
+            success_criteria: vec!["One full cycle".into()],
+            language: "ar".into(),
+        };
+        let card = DirectionCard {
+            project_id: ProjectId(uuid::Uuid::nil()),
+            language: "ar".into(),
+            topics: vec![
+                DirectionTopicEntry {
+                    topic: Topic::Audience,
+                    status: TopicStatus::Covered,
+                    value: "Students".into(),
+                },
+                DirectionTopicEntry {
+                    topic: Topic::NonGoals,
+                    status: TopicStatus::SystemChosen,
+                    value: "Skip integrations (system default)".into(),
+                },
+            ],
+            open_topics_count: 1,
+        };
+        assert_eq!(
+            brief.to_idea_text(&card),
+            "Problem: Focus drifts\nTarget Users: Students\nKey Features:\n- Timer\n- Breaks\nTechnical Constraints: Static page\nSuccess Criteria:\n- One full cycle\nLanguage: ar\nDirection Card:\n- audience [covered]: Students\n- non_goals [system_chosen]: Skip integrations (system default)"
+        );
+    }
 }

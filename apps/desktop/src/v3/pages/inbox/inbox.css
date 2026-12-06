@@ -202,3 +202,25 @@
 .v3-inbox-error-wrap {
   margin-block-end: var(--w-space-6);
 }
+
+.v3-spec-kit dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-space-1);
+  margin-block: var(--w-space-2);
+}
+
+.v3-spec-kit dt {
+  font-weight: 600;
+  margin-block-start: var(--w-space-2);
+}
+
+.v3-spec-kit dd {
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+}
+
+.v3-spec-kit ul {
+  margin-block: 0;
+  padding-inline-start: var(--w-space-6);
+}

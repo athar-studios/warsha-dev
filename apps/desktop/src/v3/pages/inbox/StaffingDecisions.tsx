@@ -8,6 +8,8 @@ import { expertLabel, humanizeExpertIds, indexExperts } from '../../copy/experts
 import { roleLabel } from '../../copy/roles';
 import { clearPendingStart, getPendingStart } from '../../data/pendingStart';
 
+import { SpecKitView } from './SpecKitView';
+
 const CORE_TEAM_PRESET: StaffingProposalRecord['proposal']['roster']['members'] = [
   { expert_id: 'product/product-manager', role: 'pm', core: true },
   { expert_id: 'builtin/secretary', role: 'secretary', core: true },
@@ -62,7 +64,7 @@ export function StaffingDecisions({ projects, onPendingChange }: { projects: { i
       return <article key={record.project_id}>
       <h2>{t('inbox.staffing.title')} · {projects.find((p) => p.id === record.project_id)?.name}</h2>
       <p>{t('inbox.staffing.before_work')}</p>
-      <h3>{t('inbox.staffing.spec')}</h3><pre>{humanizeExpertIds(record.proposal.spec_kit, index, locale, t)}</pre>
+      <h3>{t('inbox.staffing.spec')}</h3><SpecKitView text={record.proposal.spec_kit} index={index} />
       {record.proposal.hr_assessment && <><h3>{t('inbox.staffing.hr_assessment')}</h3><p><bdi>{nameOf(record.proposal.hr_consultant, 'pm')}</bdi></p><pre>{humanizeExpertIds(record.proposal.hr_assessment, index, locale, t)}</pre></>}
       {suggested.length > 0 && (
         <div data-testid="staffing-suggested-experts">

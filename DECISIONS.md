@@ -1,3 +1,7 @@
+## D-RN-W1-1 — Spec Kit is translated at display time (2026-12-06)
+- Direct-only owner mandate; self-review not independent; local `r-next/integration` merge only.
+- The daemon's English spec text is a contract with the pipeline, Gate A and the HR consultant, so it stays as is (shape locked by a Rust test). The desktop parses it and renders localized, labelled fields; text that does not match the shape is shown unchanged, never dropped. Chosen over localizing in the daemon because the project language does not equal the UI language and stored proposals already exist.
+
 ## D-RN-WAW-1 — readable teams, assessed Home starts, safe shell retry (2026-12-06)
 - Owner mandate: direct-only work in isolated `waw-fixes` from `ad151c9`; lead merges all roles, self-review is NOT independent. Local merge into `r-next/integration` only; no main/push/publish/proof access.
 - Arabic job names are maintained as catalog data for all 331 experts, serialized by the daemon; UI falls back to a localized role rather than a raw id. Model/provider identities stay unchanged.
