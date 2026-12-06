@@ -22,6 +22,62 @@ pub const STAFFING_PROMPT_VERSION: &str = "sec-hr-1";
 /// Expert id of the mandatory HR partner (EX1 §3). Resolves to `Role::PM`.
 pub const HR_EXPERT_ID: &str = "hr/hr-recruiter";
 
+/// One sentence appended to every HR consultation prompt so the assessment the owner reads is
+/// written natively in the project's language (V2). Model and provider names stay English.
+pub fn hr_output_language_directive(language: &str) -> &'static str {
+    if language == "ar" {
+        "Write the whole assessment in natural, plain Arabic for a non-technical owner. Use the Arabic job title of every expert and never print internal ids such as category/slug. Keep model and provider names in English."
+    } else {
+        "Write the whole assessment in natural, plain English for a non-technical owner. Use the job title of every expert and never print internal ids such as category/slug."
+    }
+}
+
+/// Job title of a built-in (non-catalog) agent; never the raw id.
+fn builtin_title(expert_id: &str, language: &str) -> String {
+    let slug = expert_id.rsplit('/').next().unwrap_or(expert_id);
+    match (slug, language == "ar") {
+        ("secretary", true) => "السكرتير".to_string(),
+        ("secretary", false) => "Secretary".to_string(),
+        (other, _) => other.replace(['-', '_'], " "),
+    }
+}
+
+/// The assessment shown when the HR consultation could not be reached, written in the project's
+/// language with expert job titles instead of ids.
+pub fn fallback_hr_assessment(
+    language: &str,
+    prompt_version: &str,
+    roster: &[RosterMember],
+) -> String {
+    let catalog = warsha_catalog::experts::catalog().ok();
+    let names: Vec<String> = roster
+        .iter()
+        .map(|member| {
+            catalog
+                .and_then(|c| c.experts.iter().find(|e| e.id == member.expert_id))
+                .map(|e| {
+                    if language == "ar" && !e.name_ar.is_empty() {
+                        e.name_ar.clone()
+                    } else {
+                        e.name.clone()
+                    }
+                })
+                .unwrap_or_else(|| builtin_title(&member.expert_id, language))
+        })
+        .collect();
+    if language == "ar" {
+        format!(
+            "تقييم إعادة التوظيف ({prompt_version}): الفريق المقترح هو {}.",
+            names.join("، ")
+        )
+    } else {
+        format!(
+            "Re-staffing assessment ({prompt_version}): proposed team is {}.",
+            names.join(", ")
+        )
+    }
+}
+
 /// Core team preset: PM, Secretary, Reviewer (EX1 §3). Owner-adjustable later;
 /// this slice ships the default.
 pub const CORE_TEAM_PRESET: &[(&str, Role)] = &[

@@ -4,6 +4,47 @@
 
 use super::*;
 
+/// True for a filesystem root or the current user's home folder (N-3).
+pub(crate) fn folder_is_too_broad(path: &std::path::Path) -> bool {
+    let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    if canonical.parent().is_none() {
+        return true;
+    }
+    ["HOME", "USERPROFILE"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .filter(|home| !home.is_empty())
+        .any(|home| {
+            let home = std::path::PathBuf::from(home);
+            home.canonicalize().unwrap_or(home) == canonical
+        })
+}
+
+/// Why `name` cannot be a new GitHub repository name, or `None` when it can.
+///
+/// GitHub accepts only ASCII letters, digits, `.`, `_` and `-`; the same name is
+/// also the local clone folder, which `validate_folder_name` refuses when it
+/// starts with `-` or is `.`/`..`. Checking here keeps the failure ahead of the
+/// remote creation (R-5).
+fn github_repo_name_problem(name: &str) -> Option<String> {
+    if name.chars().count() > 100 {
+        return Some("repository name must be at most 100 characters".to_string());
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    {
+        return Some(
+            "repository name may only contain English letters, digits, `.`, `_` and `-`"
+                .to_string(),
+        );
+    }
+    if name.starts_with('-') || name == "." || name == ".." || name.ends_with(".git") {
+        return Some(format!("repository name `{name}` is not allowed"));
+    }
+    None
+}
+
 impl WarshaRpc {
     pub(crate) async fn health_impl(&self, ext: &RpcExtensions) -> RpcResult<HealthResponse> {
         self.authorize(ext, "health").await?;
@@ -181,6 +222,16 @@ impl WarshaRpc {
         if trimmed.is_empty() {
             return Err(rpc_invalid_params("path must not be empty"));
         }
+        // N-3: initializing Git and committing a whole home folder or disk root
+        // would sweep up unrelated files. A folder that is already a repository
+        // is left alone by `prepare_existing_folder`, so only refuse the rest.
+        if folder_is_too_broad(std::path::Path::new(trimmed))
+            && !std::path::Path::new(trimmed).join(".git").exists()
+        {
+            return Err(rpc_invalid_params(format!(
+                "folder `{trimmed}` is too broad to be a project (home folder or filesystem root)"
+            )));
+        }
         let prepared =
             warsha_pipeline::worktree::prepare_existing_folder(std::path::Path::new(trimmed))
                 .await
@@ -291,6 +342,11 @@ impl WarshaRpc {
         if trimmed_name.is_empty() {
             return Err(rpc_invalid_params("repository name must not be empty"));
         }
+        // R-5: refuse a name GitHub or the local clone would reject BEFORE the
+        // remote exists, so a bad name can never leave an orphaned repository.
+        if let Some(problem) = github_repo_name_problem(trimmed_name) {
+            return Err(rpc_invalid_params(problem));
+        }
         // Absent means private: a new GitHub repo must never go public by
         // accident. Only an explicit `private_repo: false` makes it public.
         let private = private_repo.unwrap_or(true);
@@ -313,6 +369,24 @@ impl WarshaRpc {
         {
             client = client.with_api_base(base);
         }
+        // R-2: settle everything the clone needs BEFORE the remote exists. A
+        // missing parent folder or an occupied target is reported while the
+        // owner's GitHub account is still untouched.
+        let dest_parent = self.resolve_projects_parent_dir(parent_dir).await?;
+        crate::git_preflight::ensure_git_available().await?;
+        let target = dest_parent.join(trimmed_name);
+        if target.exists() {
+            let occupied = !target.is_dir()
+                || std::fs::read_dir(&target)
+                    .map(|mut entries| entries.next().is_some())
+                    .unwrap_or(true);
+            if occupied {
+                return Err(rpc_invalid_params(format!(
+                    "target directory `{}` already exists and is not empty",
+                    target.display()
+                )));
+            }
+        }
         let repo = client
             .create_repo(
                 trimmed_name,
@@ -333,7 +407,6 @@ impl WarshaRpc {
             ));
         };
 
-        let dest_parent = self.resolve_projects_parent_dir(parent_dir).await?;
         let (cloned_path, clean_repo_url) = warsha_pipeline::worktree::clone_repository(
             &clone_url,
             &dest_parent,
@@ -341,7 +414,19 @@ impl WarshaRpc {
             Some(&token),
         )
         .await
-        .map_err(|err| rpc_error(err.to_string().replace(&token, "[REDACTED]")))?;
+        .map_err(|err| {
+            // The remote now exists. Say so, with the address to use for
+            // "Link GitHub repo", instead of leaving the owner to retry the
+            // create and hit "name already exists".
+            rpc_error(
+                format!(
+                    "GitHub repository {} was created but could not be cloned: {}",
+                    repo.html_url.trim(),
+                    err
+                )
+                .replace(&token, "[REDACTED]"),
+            )
+        })?;
 
         Ok(CreatedGithubRepo {
             repo_path: cloned_path.to_string_lossy().into_owned(),

@@ -705,7 +705,7 @@ export function ModelsSection(): React.ReactElement {
                         {t('settings.providers.disconnect')}
                       </Button>
                     )}
-                    {(authStatus?.kind !== 'authenticated' || testState === 'fail') && (
+                    {(rawKind !== 'authenticated' || testState === 'fail') && (
                       <Button
                         size="sm"
                         variant="ghost"

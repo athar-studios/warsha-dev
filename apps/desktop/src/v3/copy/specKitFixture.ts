@@ -18,4 +18,3 @@ export const DAEMON_SPEC_KIT = [
   '- success_criteria [covered]: One full cycle',
   '- non_goals [system_chosen]: Skip advanced integrations (system default)',
 ].join('\n');
-

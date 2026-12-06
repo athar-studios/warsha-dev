@@ -288,3 +288,27 @@ it('W1: the English spec kit uses natural English labels, never raw codes', asyn
   expect(text).toContain('Arabic');
   expect(text).toContain('Break reminders');
 });
+
+it('V2: after a second re-staff the whole card is natively written in the UI language, with both owner notes', async () => {
+  const twice = `${DAEMON_SPEC_KIT}\n\nRe-staffing request: add a designer\n\nRe-staffing request: add a tester\nfor the checkout`;
+  for (const locale of ['ar', 'en'] as const) {
+    const assessment = locale === 'ar' ? 'تقييم إعادة التوظيف (sec-hr-1): الفريق المقترح هو مدير المنتج، مدقق الواقع.' : 'Re-staffing assessment (sec-hr-1): proposed team is Product Manager, Reality Checker.';
+    const client = {
+      getStaffing: vi.fn().mockResolvedValue({ project_id: 'p', revision: 5, status: 'proposed', proposal: { spec_kit: twice, hr_consultant: 'hr/hr-recruiter', hr_assessment: assessment, roster: { members: [] }, provisioning: [] } }),
+      approveStaffing: vi.fn(),
+    } as unknown as WarshaClient;
+    const view = render(<I18nProvider initialLocale={locale}><ClientProvider client={client}><StaffingDecisions projects={[{ id: 'p', name: 'Timer' }]} /></ClientProvider></I18nProvider>);
+    const kit = await screen.findByTestId('spec-kit');
+    const text = kit.textContent ?? '';
+    expect(text).not.toContain('Re-staffing request');
+    expect(text).not.toMatch(RAW_SPEC_TOKENS);
+    expect(text).toContain(locale === 'ar' ? 'طلبك لإعادة تشكيل الفريق' : 'Your re-staffing request');
+    expect(text).toContain('add a designer');
+    expect(text).toContain('add a tester\nfor the checkout');
+    expect(text.indexOf('add a designer')).toBeLessThan(text.indexOf('add a tester'));
+    const card = view.container.textContent ?? '';
+    expect(card).toContain(assessment);
+    if (locale === 'ar') expect(card).not.toContain('Re-staffing assessment');
+    view.unmount();
+  }
+});

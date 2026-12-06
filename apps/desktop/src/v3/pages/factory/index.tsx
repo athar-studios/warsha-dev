@@ -88,10 +88,15 @@ function useFactoryData(
         }));
         if (cancelled) return;
         const hiredByRun = new Map<string, Set<string> | null>(staffing);
-        const derived = Array.from(placeWaitingAgents(reduceEvents(merged), active).values()).filter((agent) => {
-          const hired = hiredByRun.get(agent.runId);
-          return hired == null || (agent.role !== null && hired.has(agent.role));
-        });
+        // Hired-role filtering comes first so the owner's Gate marker is placed afterwards and can
+        // never be filtered away (a staffed run waiting at a gate always keeps its decision card).
+        const hiredOnly = new Map(
+          Array.from(reduceEvents(merged)).filter(([, agent]) => {
+            const hired = hiredByRun.get(agent.runId);
+            return hired == null || (agent.role !== null && hired.has(agent.role));
+          })
+        );
+        const derived = Array.from(placeWaitingAgents(hiredOnly, active).values());
         setAgents(derived);
         setEventsByRun(new Map(eventLists.map((entry) => [entry.runId as string, entry.events])));
         setProjectByRun(new Map(runs.map((run) => [run.id, run.projectId])));

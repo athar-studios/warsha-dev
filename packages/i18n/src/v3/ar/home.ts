@@ -107,7 +107,7 @@ export default {
   'home.source.folder_name_placeholder': 'مثال: مشروع-ورشة',
   'home.source.browse_folder': 'اختر مجلدًا…',
   'home.source.existing_hint':
-    'اختر مجلد مشروع موجودًا على جهازك، وستُهيّئ ورشة مستودع Git تلقائيًا عند الحاجة.',
+    'اختر مجلد مشروع موجودًا على جهازك. إن لم يكن مستودع Git فستسألك ورشة قبل أن تُهيّئه.',
   'home.source.existing_label': 'مسار مجلد المشروع',
   'home.source.existing_placeholder': 'مسار المجلد المحلي',
   'home.source.picker_unavailable':
@@ -135,7 +135,7 @@ export default {
   'home.source.visibility_public': 'عام — يمكن لأي شخص على GitHub رؤيته',
   'home.source.confirm_init_title': 'تهيئة Git في هذا المجلد؟',
   'home.source.confirm_init_body':
-    'هذا المجلد ليس مستودع Git بعد. ستُهيّئ ورشة Git داخله وتُنشئ أول commit يتضمّن ملفات المجلد الحالية. لن يُحذف أي شيء.',
+    'هذا المجلد ليس مستودع Git بعد. ستُهيّئ ورشة Git داخله وتُنشئ أول commit يتضمّن ملفات المجلد الحالية، وقد تضيف ملفَي .gitignore وREADME.md إن لم يكونا موجودين. لن يُحذف أي شيء ولن يُعدَّل ملف موجود.',
   'home.source.confirm_init_accept': 'هيّئ وتابع',
   'home.source.confirm_init_cancel': 'إلغاء',
   'home.source.err_missing_folder_name':
@@ -145,6 +145,8 @@ export default {
   'home.source.err_missing_folder': 'اختر مسار مجلد محلي أو أدخله.',
   'home.source.err_missing_repo_url': 'أدخل رابط مستودع GitHub أو صيغة المالك/المستودع.',
   'home.source.err_missing_repo_name': 'أدخل اسمًا لمستودع GitHub الجديد.',
+  'home.source.err_bad_repo_name':
+    'اسم مستودع GitHub يقبل الحروف الإنجليزية والأرقام والرموز . _ - فقط، ولا يبدأ بـ - أو ينتهي بـ .git.',
   'home.errors.not_git_repo': 'هذا المجلد ليس مستودع Git.',
   'home.errors.clone_failed': 'تعذّر استنساخ المستودع.',
   'home.errors.github_not_configured': 'حساب GitHub غير متصل.',
@@ -152,5 +154,11 @@ export default {
   'home.errors.folder_exists_not_empty': 'هذا المجلد موجود وغير فارغ.',
   'home.errors.folder_missing': 'هذا المجلد غير موجود أو ليس مجلدًا.',
   'home.errors.repo_name_empty': 'يجب ألا يكون اسم المستودع فارغًا.',
+  'home.errors.repo_name_invalid':
+    'اسم المستودع غير مقبول: استخدم الحروف الإنجليزية والأرقام والرموز . _ - فقط.',
+  'home.errors.repo_created_not_cloned':
+    'أُنشئ مستودع GitHub لكن تعذّر نسخه إلى جهازك. لا تُنشئه مرة ثانية: اختر «ربط مستودع GitHub» وأدخل عنوانه المذكور أدناه.',
+  'home.errors.folder_too_broad':
+    'هذا المجلد واسع جدًا ليكون مشروعًا (مجلدك الشخصي أو جذر القرص). اختر مجلدًا خاصًا بالمشروع.',
   'home.errors.server_error': 'أعاد الخادم خطأ.',
 };

@@ -25,8 +25,11 @@ export interface ParsedSpecKit {
   successCriteria: string[];
   language: string;
   topics: SpecTopic[];
-  /** Owner-written note appended by "Re-staff with HR", when present. */
-  restaffRequest: string | null;
+  /**
+   * Owner-written notes appended by "Re-staff with HR", oldest first. Every re-staff appends one
+   * (V2), so there can be several; each is the owner's own words with the machine label removed.
+   */
+  restaffRequests: string[];
 }
 
 const RESTAFF_MARKER = '\n\nRe-staffing request: ';
@@ -68,10 +71,15 @@ function bullets(block: string): string[] {
 /** Parse the daemon's Spec Kit text, or `null` when it is not in that shape. */
 export function parseSpecKit(text: string): ParsedSpecKit | null {
   let body = text;
-  let restaffRequest: string | null = null;
+  let restaffRequests: string[] = [];
   const restaffAt = body.indexOf(RESTAFF_MARKER);
   if (restaffAt >= 0) {
-    restaffRequest = body.slice(restaffAt + RESTAFF_MARKER.length).trim() || null;
+    // Each re-staff appends its own marked note, so split on every marker, not just the first.
+    restaffRequests = body
+      .slice(restaffAt)
+      .split(RESTAFF_MARKER)
+      .map((note) => note.trim())
+      .filter((note) => note.length > 0);
     body = body.slice(0, restaffAt);
   }
   // Every label must open a line, in order; anything else is not a Spec Kit.
@@ -116,6 +124,6 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
     successCriteria: bullets(section(4)),
     language: section(5).trim(),
     topics,
-    restaffRequest,
+    restaffRequests,
   };
 }

@@ -223,10 +223,6 @@
   white-space: pre-line;
 }
 
-.v3-spec-kit dd {
-  margin-inline: 0;
-}
-
 .v3-spec-kit ul {
   margin-block: 0;
   padding-inline-start: var(--w-space-6);

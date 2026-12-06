@@ -16,12 +16,21 @@ describe('parseSpecKit', () => {
     expect(parsed?.topics).toHaveLength(7);
     expect(parsed?.topics[2]).toEqual({ topic: 'status_quo_alternative', status: 'system_chosen', value: 'Manual workflows or ad-hoc general tools' });
     expect(parsed?.topics[3].value).toBe('إصدار أولي مركّز');
-    expect(parsed?.restaffRequest).toBeNull();
+    expect(parsed?.restaffRequests).toEqual([]);
   });
 
   it('keeps the re-staffing request apart from the specification', () => {
     const parsed = parseSpecKit(`${DAEMON_SPEC_KIT}\n\nRe-staffing request: add a tester`);
-    expect(parsed?.restaffRequest).toBe('add a tester');
+    expect(parsed?.restaffRequests).toEqual(['add a tester']);
+    expect(parsed?.topics).toHaveLength(7);
+  });
+
+  it('keeps every re-staffing note apart, oldest first, with no machine label left (V2)', () => {
+    const parsed = parseSpecKit(
+      `${DAEMON_SPEC_KIT}\n\nRe-staffing request: add a designer\n\nRe-staffing request: add a tester\nand a security reviewer`
+    );
+    expect(parsed?.restaffRequests).toEqual(['add a designer', 'add a tester\nand a security reviewer']);
+    expect(JSON.stringify(parsed)).not.toContain('Re-staffing request');
     expect(parsed?.topics).toHaveLength(7);
   });
 

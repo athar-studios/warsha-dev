@@ -1,3 +1,10 @@
+## D-RN-Z-1 — refuse early, name the leftovers, show what is true (2026-12-07)
+- Direct-only owner mandate; self-review not independent; local `r-next/integration` merge only.
+- Creating a GitHub repository is not undoable from the app, so every check that can fail locally (name, parent folder, occupied target) runs before the remote call; a failure after it names the created repository so the owner can link it instead of retrying.
+- A home folder or filesystem root is refused as a project in the daemon (not only the UI) because the daemon is the one that would `git init` there.
+- The Log in button follows the effective auth state (stored key wins), matching Home; the persisted last test result is already the Settings source of truth (RN-2).
+- HR output language follows the project language, not the UI language, because the stored assessment is shown later in whichever UI the owner opens.
+
 ## D-RN-V1-1 — continuation lines belong to the entry above (2026-12-06)
 - Direct-only owner mandate; self-review not independent; local `r-next/integration` merge only.
 - The daemon text is line-based, so the display parser cannot tell where an answer ends except by the next known marker. Rule: a line that is not a section label, a `- ` bullet or a `- topic [status]:` entry continues the previous entry. Showing a stray line under the wrong heading is the lesser risk; hiding the owner's words is not acceptable.

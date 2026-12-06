@@ -322,6 +322,202 @@ async fn create_github_repo_rpc_uses_integration_token_and_mock_server() {
     server.abort();
 }
 
+/// A mock GitHub whose `POST /user/repos` records every request and answers with
+/// `clone_url`. Returns the base URL, the captured bodies and the server task.
+async fn spawn_mock_github(
+    clone_url: String,
+) -> (
+    String,
+    Arc<Mutex<Vec<(String, serde_json::Value)>>>,
+    tokio::task::JoinHandle<()>,
+) {
+    let captured = Arc::new(Mutex::new(Vec::new()));
+    let app =
+        Router::new()
+            .route(
+                "/user/repos",
+                post(
+                    |AxumState(st): AxumState<MockGitHubState>,
+                     Json(body): Json<serde_json::Value>| async move {
+                        st.captured
+                            .lock()
+                            .expect("lock")
+                            .push((String::new(), body.clone()));
+                        let name = body
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("repo")
+                            .to_string();
+                        Json(serde_json::json!({
+                            "id": 7,
+                            "name": name,
+                            "full_name": format!("octo/{name}"),
+                            "private": true,
+                            "html_url": format!("https://github.com/octo/{name}"),
+                            "clone_url": st.clone_url,
+                            "default_branch": "main"
+                        }))
+                    },
+                ),
+            )
+            .with_state(MockGitHubState {
+                clone_url,
+                captured: captured.clone(),
+            });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind mock github");
+    let addr = listener.local_addr().expect("local addr");
+    let server = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    (format!("http://{addr}"), captured, server)
+}
+
+async fn github_rpc_with_mock(root: &Path, base_url: String) -> (WarshaRpc, RpcExtensions) {
+    let (state, _store) = test_state_with(root, |cfg| {
+        cfg.github_api_base = Some(base_url);
+    })
+    .await;
+    let rpc = WarshaRpc::new(state);
+    let owner = owner_ext();
+    rpc.connect_integration(
+        &owner,
+        "github".to_string(),
+        IntegrationConfig {
+            token: Some("ghp_test_integration_secret".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("integrations.connect succeeds");
+    (rpc, owner)
+}
+
+/// R-5: a name GitHub (or the local clone folder) would reject is refused
+/// BEFORE any request reaches GitHub, so nothing is left orphaned.
+#[tokio::test]
+async fn create_github_repo_rejects_unusable_names_before_touching_github() {
+    let temp = crate::test_util::fresh_tempdir();
+    let bare = temp.path().join("remote-empty.git");
+    run_git_sync(&["init", "--bare", "-q", &bare.to_string_lossy()]);
+    let (base_url, captured, server) = spawn_mock_github(bare.to_string_lossy().to_string()).await;
+    let (rpc, owner) = github_rpc_with_mock(temp.path(), base_url).await;
+    let parent_dir = temp.path().join("gh-projects");
+    std::fs::create_dir_all(&parent_dir).expect("parent");
+
+    for bad in [
+        "مشروعي",
+        "my app",
+        "-leading",
+        "..",
+        "a/b",
+        "repo.git",
+        &"x".repeat(101),
+    ] {
+        let err = rpc
+            .create_github_repo(
+                &owner,
+                bad.to_string(),
+                None,
+                Some(parent_dir.to_string_lossy().to_string()),
+                None,
+            )
+            .await
+            .expect_err("unusable name must be refused");
+        assert!(
+            err.message().contains("repository name"),
+            "name {bad:?} gave: {}",
+            err.message()
+        );
+    }
+    assert!(
+        captured.lock().expect("lock").is_empty(),
+        "no GitHub request may be made for a refused name"
+    );
+    server.abort();
+}
+
+/// R-2: everything the local clone needs is checked before the remote exists.
+#[tokio::test]
+async fn create_github_repo_checks_the_local_target_before_creating_the_remote() {
+    let temp = crate::test_util::fresh_tempdir();
+    let bare = temp.path().join("remote-empty.git");
+    run_git_sync(&["init", "--bare", "-q", &bare.to_string_lossy()]);
+    let (base_url, captured, server) = spawn_mock_github(bare.to_string_lossy().to_string()).await;
+    let (rpc, owner) = github_rpc_with_mock(temp.path(), base_url).await;
+
+    // A parent folder that does not exist.
+    let missing = temp.path().join("nope");
+    let err = rpc
+        .create_github_repo(
+            &owner,
+            "demo".to_string(),
+            None,
+            Some(missing.to_string_lossy().to_string()),
+            None,
+        )
+        .await
+        .expect_err("missing parent must be refused");
+    assert!(err
+        .message()
+        .contains("does not exist or is not a directory"));
+
+    // A target folder that is already occupied.
+    let parent_dir = temp.path().join("gh-projects");
+    std::fs::create_dir_all(parent_dir.join("demo")).expect("target");
+    std::fs::write(parent_dir.join("demo").join("keep.txt"), "x").expect("file");
+    let err = rpc
+        .create_github_repo(
+            &owner,
+            "demo".to_string(),
+            None,
+            Some(parent_dir.to_string_lossy().to_string()),
+            None,
+        )
+        .await
+        .expect_err("occupied target must be refused");
+    assert!(err.message().contains("already exists and is not empty"));
+    assert!(
+        captured.lock().expect("lock").is_empty(),
+        "the remote must not be created when the local side cannot receive it"
+    );
+    server.abort();
+}
+
+/// R-2: when the clone fails after the remote was created, the error names the
+/// created repository so the owner can use "Link GitHub repo" instead of retrying.
+#[tokio::test]
+async fn create_github_repo_clone_failure_names_the_created_repository() {
+    let temp = crate::test_util::fresh_tempdir();
+    let missing_remote = temp.path().join("does-not-exist.git");
+    let (base_url, captured, server) =
+        spawn_mock_github(missing_remote.to_string_lossy().to_string()).await;
+    let (rpc, owner) = github_rpc_with_mock(temp.path(), base_url).await;
+    let parent_dir = temp.path().join("gh-projects");
+    std::fs::create_dir_all(&parent_dir).expect("parent");
+
+    let err = rpc
+        .create_github_repo(
+            &owner,
+            "orphan-risk".to_string(),
+            None,
+            Some(parent_dir.to_string_lossy().to_string()),
+            None,
+        )
+        .await
+        .expect_err("clone of a missing remote fails");
+    assert_eq!(captured.lock().expect("lock").len(), 1);
+    assert!(
+        err.message()
+            .contains("https://github.com/octo/orphan-risk was created but could not be cloned"),
+        "error must name the created repo: {}",
+        err.message()
+    );
+    assert!(!err.message().contains("ghp_test_integration_secret"));
+    server.abort();
+}
+
 #[tokio::test]
 async fn github_status_unconfigured_and_create_github_repo_refuses() {
     let temp = crate::test_util::fresh_tempdir();
@@ -415,6 +611,43 @@ async fn existing_folder_probe_prepare_then_create_succeeds() {
         project.repo_path.as_deref(),
         Some(prepared.repo_path.as_str())
     );
+}
+
+/// N-3: a filesystem root or the user's home folder is never turned into a
+/// project (git init + a commit of everything inside). The probe uses only
+/// refusals and read-only checks: no test here may ever initialize a real
+/// home folder or root.
+#[tokio::test]
+async fn very_broad_folders_are_refused_before_git_is_initialized() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state);
+    let owner = owner_ext();
+
+    let err = rpc
+        .prepare_existing_folder(&owner, "/".to_string())
+        .await
+        .expect_err("a filesystem root must be refused");
+    assert!(
+        err.message().contains("too broad to be a project"),
+        "unexpected refusal: {}",
+        err.message()
+    );
+
+    assert!(crate::rpc_projects::folder_is_too_broad(
+        std::path::Path::new("/")
+    ));
+    if let Some(home) = std::env::var_os("HOME").filter(|h| !h.is_empty()) {
+        assert!(crate::rpc_projects::folder_is_too_broad(
+            std::path::Path::new(&home)
+        ));
+    }
+    // An ordinary project folder (even deep inside a temp dir) is allowed.
+    let ordinary = temp.path().join("my-app");
+    std::fs::create_dir_all(&ordinary).expect("ordinary dir");
+    assert!(!crate::rpc_projects::folder_is_too_broad(&ordinary));
+    // A folder that is already a repository is not "broad" for the guard's
+    // purposes because `prepare_existing_folder` leaves it untouched.
 }
 
 /// `projects.repo_status` on a git repo with HEAD, a missing path, and the

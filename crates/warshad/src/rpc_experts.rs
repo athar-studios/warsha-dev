@@ -398,7 +398,7 @@ impl WarshaRpc {
                 messages: vec![
                     warsha_providers::ChatMessage {
                         role: warsha_providers::MessageRole::System,
-                        content: format!("{}\n\nConsulted HR expert ({}):\n{persona}\n\nAct as the Secretary's HR consultant. Re-evaluate the smallest sufficient delivery team for this project. Name missing skills, explain each hire, and flag unnecessary roles. Do not approve a roster or start work.", crate::secretary_chat::FIXED_SECRETARY_SYSTEM_PROMPT, crate::staffing::HR_EXPERT_ID),
+                        content: format!("{}\n\nConsulted HR expert ({}):\n{persona}\n\nAct as the Secretary's HR consultant. Re-evaluate the smallest sufficient delivery team for this project. Name missing skills, explain each hire, and flag unnecessary roles. Do not approve a roster or start work.\n\n{}", crate::secretary_chat::FIXED_SECRETARY_SYSTEM_PROMPT, crate::staffing::HR_EXPERT_ID, crate::staffing::hr_output_language_directive(&project.language)),
                     },
                     warsha_providers::ChatMessage {
                         role: warsha_providers::MessageRole::User,
@@ -451,16 +451,10 @@ cache_system_messages: 0,
             }
         }
         if proposal.hr_assessment.trim().is_empty() {
-            let roles = proposal
-                .roster
-                .members
-                .iter()
-                .map(|m| m.expert_id.as_str())
-                .collect::<Vec<_>>()
-                .join(", ");
-            proposal.hr_assessment = format!(
-                "Re-staffing assessment ({}): proposed team [{}].",
-                proposal.prompt_version, roles
+            proposal.hr_assessment = crate::staffing::fallback_hr_assessment(
+                &project.language,
+                &proposal.prompt_version,
+                &proposal.roster.members,
             );
         }
         crate::staffing::persist_proposal(&self.state.store, &proposal)

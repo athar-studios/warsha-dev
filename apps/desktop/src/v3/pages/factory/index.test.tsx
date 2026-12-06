@@ -145,6 +145,20 @@ describe('Factory floor (E3)', () => {
     expect(screen.queryByTestId('factory-agent-run-1:marketer')).toBeNull();
   });
 
+  it('keeps the owner Gate card for a staffed run waiting at a gate (W6)', async () => {
+    const staffed = JSON.stringify({ roster: { members: [{ expert_id: 'custom/coder', role: 'coder' }] } });
+    const client = createMockClient({
+      listRuns: vi.fn().mockResolvedValue([{ ...run('run-1', 'running'), stage: 'gate_a' }]),
+      getRunArtifacts: vi.fn().mockResolvedValue([{ name: 'approved_staffing', content: staffed }]),
+      getRunEvents: vi.fn().mockResolvedValue([event({ id: 'unhired', role: 'marketer', stage: 'design' })]),
+      subscribeRun: vi.fn().mockResolvedValue({ seq: 0, gap_detected: false, resync_required: false, dropped_count: 0, run: null, events: [] }),
+    });
+    renderFactory(client);
+    await screen.findByTestId('factory-agent-run-1:owner');
+    expect(screen.getByTestId('factory-needs-you')).toBeDefined();
+    expect(screen.queryByTestId('factory-agent-run-1:marketer')).toBeNull();
+  });
+
   it('shows the swarm banner for runs with subtasks', async () => {
     renderFactory(createMockClient());
     await waitFor(() => expect(screen.getAllByTestId(/^factory-swarm-/).length).toBeGreaterThan(0));

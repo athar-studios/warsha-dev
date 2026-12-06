@@ -59,6 +59,24 @@ function isProjectSourceMode(value: string): value is ProjectSourceMode {
   return VALID_MODES.has(value as ProjectSourceMode);
 }
 
+/** R-5: what GitHub (and a local folder name) accepts, mirrored from the daemon check. */
+export function isValidGithubRepoName(name: string): boolean {
+  return (
+    name.length <= 100 &&
+    /^[A-Za-z0-9._-]+$/.test(name) &&
+    !name.startsWith('-') &&
+    name !== '.' &&
+    name !== '..' &&
+    !name.toLowerCase().endsWith('.git')
+  );
+}
+
+/** N-4: join with the separator the typed parent folder already uses. */
+export function joinFolderPath(parent: string, folder: string): string {
+  const sep = parent.includes('\\') && !parent.includes('/') ? '\\' : '/';
+  return `${parent.replace(/[\\/]+$/, '')}${sep}${folder}`;
+}
+
 export function validateProjectSource(
   value: ProjectSourceValue,
   githubStatus: GithubStatus | null,
@@ -84,9 +102,12 @@ export function validateProjectSource(
       if (!githubStatus?.configured) {
         return t('home.source.github_not_connected_title');
       }
-      return value.githubRepoName.trim().length > 0
+      if (value.githubRepoName.trim().length === 0) {
+        return t('home.source.err_missing_repo_name');
+      }
+      return isValidGithubRepoName(value.githubRepoName.trim())
         ? null
-        : t('home.source.err_missing_repo_name');
+        : t('home.source.err_bad_repo_name');
   }
 }
 
@@ -106,7 +127,7 @@ export async function resolveProjectSource(
       }
       const status = await client.repoStatus({ parentDir: parent, name: folder });
       if (status.exists && !(status.isRepo && status.hasHead)) {
-        const targetPath = `${parent.replace(/\/+$/, '')}/${folder}`;
+        const targetPath = joinFolderPath(parent, folder);
         return { kind: 'confirm-init', targetPath };
       }
       const prepared = await client.prepareProjectFolder(parent, folder);
@@ -115,6 +136,10 @@ export async function resolveProjectSource(
     case 'existing': {
       const path = value.existingPath.trim();
       const status = await client.repoStatus({ path });
+      if (!status.exists) {
+        // N-2: a path that is not there is an error, not an invitation to initialize it.
+        throw new Error(`path \`${path}\` does not exist or is not a directory`);
+      }
       if (status.isRepo && status.hasHead) {
         return { kind: 'ready', repoPath: path };
       }

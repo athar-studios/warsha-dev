@@ -367,7 +367,7 @@ describe('HomePage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('calls projects.create -> runs.start -> budget.set IN THAT EXACT ORDER on home.start', async () => {
+  it('calls projects.create -> budget.set -> staffing.restaff IN THAT EXACT ORDER on home.start and starts no run until the team is approved', async () => {
     const callOrder: string[] = [];
     const client = makeMockClient({
       createProject: vi

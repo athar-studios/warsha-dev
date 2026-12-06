@@ -109,7 +109,7 @@ export default {
   'home.source.folder_name_placeholder': 'e.g. my-app',
   'home.source.browse_folder': 'Choose folder…',
   'home.source.existing_hint':
-    'Pick an existing project folder on your computer. Warsha initializes Git automatically if needed.',
+    'Pick an existing project folder on your computer. If it is not a Git repository yet, Warsha asks before initializing it.',
   'home.source.existing_label': 'Project folder path',
   'home.source.existing_placeholder': 'e.g. /home/user/my-project',
   'home.source.picker_unavailable':
@@ -139,7 +139,7 @@ export default {
   'home.source.visibility_public': 'Public — anyone on GitHub can see it',
   'home.source.confirm_init_title': 'Initialize Git in this folder?',
   'home.source.confirm_init_body':
-    "This folder is not a Git repository yet. Warsha will initialize Git inside it and create the first commit containing the folder's current files. Nothing will be deleted.",
+    "This folder is not a Git repository yet. Warsha will initialize Git inside it and create the first commit containing the folder's current files, and may add a .gitignore and README.md if they are missing. Nothing will be deleted and no existing file will be changed.",
   'home.source.confirm_init_accept': 'Initialize and continue',
   'home.source.confirm_init_cancel': 'Cancel',
   'home.source.err_missing_folder_name':
@@ -149,6 +149,8 @@ export default {
   'home.source.err_missing_folder': 'Choose or enter a local folder path.',
   'home.source.err_missing_repo_url': 'Enter a GitHub repository URL or owner/repo.',
   'home.source.err_missing_repo_name': 'Enter a repository name for the new GitHub repository.',
+  'home.source.err_bad_repo_name':
+    'A GitHub repository name may only use English letters, digits and . _ - and cannot start with - or end with .git.',
   'home.errors.not_git_repo': 'This folder is not a Git repository.',
   'home.errors.clone_failed': 'Git clone failed.',
   'home.errors.github_not_configured': 'GitHub is not connected.',
@@ -156,5 +158,11 @@ export default {
   'home.errors.folder_exists_not_empty': 'This folder already exists and is not empty.',
   'home.errors.folder_missing': 'This folder does not exist or is not a directory.',
   'home.errors.repo_name_empty': 'The repository name must not be empty.',
+  'home.errors.repo_name_invalid':
+    'This repository name is not allowed: use English letters, digits and . _ - only.',
+  'home.errors.repo_created_not_cloned':
+    'The GitHub repository was created, but copying it to this computer failed. Do not create it again: choose "Link GitHub repo" and enter its address shown below.',
+  'home.errors.folder_too_broad':
+    'This folder is too broad to be a project (your home folder or a disk root). Choose a folder just for this project.',
   'home.errors.server_error': 'The server returned an error.',
 };

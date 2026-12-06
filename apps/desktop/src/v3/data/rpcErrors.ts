@@ -17,6 +17,9 @@ export type RpcErrorKey =
   | 'home.errors.folder_exists_not_empty'
   | 'home.errors.folder_missing'
   | 'home.errors.repo_name_empty'
+  | 'home.errors.repo_name_invalid'
+  | 'home.errors.repo_created_not_cloned'
+  | 'home.errors.folder_too_broad'
   | 'home.errors.server_error';
 
 /**
@@ -30,6 +33,11 @@ export interface DescribedRpcError {
 }
 
 const SUBSTRING_RULES: ReadonlyArray<{ needle: string; key: RpcErrorKey }> = [
+  // R-2: the remote exists but the local copy failed. This message also carries
+  // the clone failure text, so it must match before `git clone failed`.
+  { needle: 'was created but could not be cloned', key: 'home.errors.repo_created_not_cloned' },
+  // N-3: the daemon refuses a home folder or filesystem root as a project.
+  { needle: 'is too broad to be a project', key: 'home.errors.folder_too_broad' },
   { needle: 'not a git repository', key: 'home.errors.not_git_repo' },
   { needle: 'git clone failed', key: 'home.errors.clone_failed' },
   { needle: 'github token is not configured', key: 'home.errors.github_not_configured' },
@@ -42,6 +50,7 @@ const SUBSTRING_RULES: ReadonlyArray<{ needle: string; key: RpcErrorKey }> = [
   { needle: 'does not exist or is not a directory', key: 'home.errors.folder_missing' },
   { needle: 'is not a directory', key: 'home.errors.folder_missing' },
   { needle: 'repository name must not be empty', key: 'home.errors.repo_name_empty' },
+  { needle: 'repository name', key: 'home.errors.repo_name_invalid' },
 ];
 
 /** The message of a thrown value, or an empty string when it carries none. */

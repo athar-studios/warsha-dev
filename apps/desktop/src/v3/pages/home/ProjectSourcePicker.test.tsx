@@ -1,11 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type {
-  ProjectId,
-  ProjectSummary,
-  RunId,
-  RunSummary,
-  WarshaClient,
-} from '@warsha/client';
+import type { ProjectId, ProjectSummary, RunId, RunSummary, WarshaClient } from '@warsha/client';
 import { I18nProvider, translate } from '@warsha/i18n/v3';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +18,7 @@ import { DensityProvider } from '../../app/DensityContext';
 import { clearToastListeners } from '../../app/toast';
 import { RouterProvider, useRoute } from '../../router';
 
+import { isValidGithubRepoName, joinFolderPath } from './ProjectSourcePicker';
 import { pickProjectFolder } from './folderPicker';
 
 import HomePage, { NewProjectDialog } from './index';
@@ -80,9 +75,7 @@ function makeMockClient(overrides: Record<string, unknown> = {}): WarshaClient {
     getGithubStatus: vi.fn().mockResolvedValue({ configured: false, source: null }),
     repoStatus: vi.fn().mockResolvedValue({ exists: true, isRepo: true, hasHead: true }),
     prepareExistingFolder: vi.fn(async (path: string) => ({ repoPath: path })),
-    prepareProjectFolder: vi
-      .fn()
-      .mockResolvedValue({ repoPath: '/tmp/prepared-projects/my-app' }),
+    prepareProjectFolder: vi.fn().mockResolvedValue({ repoPath: '/tmp/prepared-projects/my-app' }),
     cloneProjectRepo: vi.fn().mockResolvedValue({
       repoPath: '/tmp/cloned/warsha-repo',
       repoUrl: 'https://github.com/acme/warsha-repo',
@@ -325,10 +318,7 @@ describe('ProjectSourcePicker + HomePage integration', () => {
     });
 
     await waitFor(() => {
-      expect(client.prepareProjectFolder).toHaveBeenCalledWith(
-        '/tmp/prepared-projects',
-        'my-app'
-      );
+      expect(client.prepareProjectFolder).toHaveBeenCalledWith('/tmp/prepared-projects', 'my-app');
       expect(client.createProject).toHaveBeenCalledWith(
         'Inventory tracker',
         'Inventory tracker',
@@ -439,12 +429,9 @@ describe('ProjectSourcePicker + HomePage integration', () => {
       ).toBeTruthy();
     });
 
-    fireEvent.change(
-      screen.getByLabelText(translate('en', 'home.source.github_repo_name_label')),
-      {
-        target: { value: 'analytics-cli' },
-      }
-    );
+    fireEvent.change(screen.getByLabelText(translate('en', 'home.source.github_repo_name_label')), {
+      target: { value: 'analytics-cli' },
+    });
     fireEvent.change(screen.getByLabelText(translate('en', 'home.source.parent_dir_label')), {
       target: { value: '/tmp/github' },
     });
@@ -454,7 +441,12 @@ describe('ProjectSourcePicker + HomePage integration', () => {
     });
 
     await waitFor(() => {
-      expect(client.createGithubRepo).toHaveBeenCalledWith('analytics-cli', undefined, '/tmp/github', true);
+      expect(client.createGithubRepo).toHaveBeenCalledWith(
+        'analytics-cli',
+        undefined,
+        '/tmp/github',
+        true
+      );
       expect(client.createProject).toHaveBeenCalledWith(
         'Build analytics CLI',
         'Build analytics CLI',
@@ -493,9 +485,7 @@ describe('ProjectSourcePicker + HomePage integration', () => {
   it('existing non-git folder: probes repoStatus, shows confirm dialog, accept calls prepareExistingFolder then createProject', async () => {
     const client = makeMockClient({
       repoStatus: vi.fn().mockResolvedValue({ exists: true, isRepo: false, hasHead: false }),
-      prepareExistingFolder: vi
-        .fn()
-        .mockResolvedValue({ repoPath: '/workspace/plain-folder' }),
+      prepareExistingFolder: vi.fn().mockResolvedValue({ repoPath: '/workspace/plain-folder' }),
     });
     const { client: renderedClient } = await renderHomeWithSource({ client, locale: 'en' });
 
@@ -692,10 +682,9 @@ describe('ProjectSourcePicker + HomePage integration', () => {
     fireEvent.change(screen.getByLabelText(translate('en', 'home.idea_label')), {
       target: { value: 'A brilliant idea that must never become the repo description' },
     });
-    fireEvent.change(
-      screen.getByLabelText(translate('en', 'home.source.github_repo_name_label')),
-      { target: { value: 'visibility-check' } }
-    );
+    fireEvent.change(screen.getByLabelText(translate('en', 'home.source.github_repo_name_label')), {
+      target: { value: 'visibility-check' },
+    });
     await act(async () => {
       fireEvent.click(screen.getByTestId('home-start-button'));
     });
@@ -735,16 +724,20 @@ describe('ProjectSourcePicker + HomePage integration', () => {
     fireEvent.change(screen.getByLabelText(translate('en', 'home.idea_label')), {
       target: { value: 'Open source the world' },
     });
-    fireEvent.change(
-      screen.getByLabelText(translate('en', 'home.source.github_repo_name_label')),
-      { target: { value: 'open-world' } }
-    );
+    fireEvent.change(screen.getByLabelText(translate('en', 'home.source.github_repo_name_label')), {
+      target: { value: 'open-world' },
+    });
     await act(async () => {
       fireEvent.click(screen.getByTestId('home-start-button'));
     });
 
     await waitFor(() => {
-      expect(client.createGithubRepo).toHaveBeenCalledWith('open-world', undefined, undefined, false);
+      expect(client.createGithubRepo).toHaveBeenCalledWith(
+        'open-world',
+        undefined,
+        undefined,
+        false
+      );
     });
   });
 
@@ -901,5 +894,137 @@ describe('ProjectSourcePicker + HomePage integration', () => {
     expect(client.createProject).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByTestId('new-project-dialog')).toBeTruthy();
+  });
+  it('N-2: a typed existing path that does not exist shows the folder-missing error, never the init panel', async () => {
+    const client = makeMockClient({
+      repoStatus: vi.fn().mockResolvedValue({ exists: false, isRepo: false, hasHead: false }),
+    });
+    await renderHomeWithSource({ client, locale: 'en' });
+
+    fireEvent.click(screen.getByRole('radio', { name: /Choose folder/i }));
+    fireEvent.change(screen.getByLabelText(translate('en', 'home.source.existing_label')), {
+      target: { value: '/workspace/typo-folder' },
+    });
+    fireEvent.change(screen.getByLabelText(translate('en', 'home.idea_label')), {
+      target: { value: 'Fix the typo case' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-start-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-composer-error').textContent).toContain(
+        translate('en', 'home.errors.folder_missing')
+      );
+    });
+    expect(screen.queryByTestId('home-source-confirm')).toBeNull();
+    expect(client.prepareExistingFolder).not.toHaveBeenCalled();
+    expect(client.createProject).not.toHaveBeenCalled();
+  });
+
+  it('R-5: an unusable GitHub repository name is refused in the form before any GitHub call (AR)', async () => {
+    const client = makeMockClient({
+      getGithubStatus: vi
+        .fn()
+        .mockResolvedValue({ configured: true, source: 'integration_secret' }),
+    });
+    await renderHomeWithSource({ client, locale: 'ar' });
+
+    fireEvent.change(screen.getByLabelText(translate('ar', 'home.idea_label')), {
+      target: { value: 'تطبيق جديد' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /إنشاء مستودع GitHub/ }));
+    });
+    // The create-repo option is the one whose name field exists.
+    const nameLabel = translate('ar', 'home.source.github_repo_name_label');
+    for (const radio of screen.getAllByRole('radio')) {
+      if (screen.queryByLabelText(nameLabel)) break;
+      await act(async () => {
+        fireEvent.click(radio);
+      });
+    }
+    await waitFor(() => {
+      expect(screen.getByLabelText(nameLabel)).toBeTruthy();
+    });
+    fireEvent.change(screen.getByLabelText(nameLabel), { target: { value: 'مشروعي' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-start-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-composer-error').textContent).toContain(
+        translate('ar', 'home.source.err_bad_repo_name')
+      );
+    });
+    expect(client.createGithubRepo).not.toHaveBeenCalled();
+    expect(client.createProject).not.toHaveBeenCalled();
+  });
+
+  it('R-2: a created-but-not-cloned repository tells the owner to link it instead of creating again', async () => {
+    const client = makeMockClient({
+      getGithubStatus: vi
+        .fn()
+        .mockResolvedValue({ configured: true, source: 'integration_secret' }),
+      createGithubRepo: vi
+        .fn()
+        .mockRejectedValue(
+          new Error(
+            'GitHub repository https://github.com/acme/new-repo was created but could not be cloned: git clone failed: boom'
+          )
+        ),
+    });
+    await renderHomeWithSource({ client, locale: 'en' });
+
+    fireEvent.change(screen.getByLabelText(translate('en', 'home.idea_label')), {
+      target: { value: 'Build analytics CLI' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /Create GitHub repo/i }));
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText(translate('en', 'home.source.github_repo_name_label'))
+      ).toBeTruthy();
+    });
+    fireEvent.change(screen.getByLabelText(translate('en', 'home.source.github_repo_name_label')), {
+      target: { value: 'new-repo' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-start-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-composer-error').textContent).toContain(
+        translate('en', 'home.errors.repo_created_not_cloned')
+      );
+    });
+    expect(client.createProject).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProjectSourcePicker pure helpers (R-5, N-4)', () => {
+  it('accepts only names GitHub and the local clone can both use', () => {
+    for (const ok of ['my-app', 'my_app.v2', 'App1', 'a'])
+      expect(isValidGithubRepoName(ok)).toBe(true);
+    for (const bad of [
+      'مشروعي',
+      'my app',
+      '-lead',
+      '.',
+      '..',
+      'a/b',
+      'repo.git',
+      'x'.repeat(101),
+      '',
+    ])
+      expect(isValidGithubRepoName(bad)).toBe(false);
+  });
+
+  it('joins a folder onto its parent with the separator the parent already uses', () => {
+    expect(joinFolderPath('/home/me/', 'app')).toBe('/home/me/app');
+    expect(joinFolderPath('/home/me', 'app')).toBe('/home/me/app');
+    expect(joinFolderPath('C:\\Users\\me\\', 'app')).toBe('C:\\Users\\me\\app');
+    expect(joinFolderPath('C:\\Users\\me', 'app')).toBe('C:\\Users\\me\\app');
   });
 });

@@ -587,14 +587,6 @@ enum ProbeFailure {
     Rejected(String),
 }
 
-impl ProbeFailure {
-    fn message(&self) -> &str {
-        match self {
-            ProbeFailure::NotAnswering(message) | ProbeFailure::Rejected(message) => message,
-        }
-    }
-}
-
 /// One authorized probe of `rpc_url`, with the failure classified.
 fn probe_rpc_url_classified(
     rpc_url: &str,
@@ -644,14 +636,6 @@ fn probe_rpc_url_classified(
             first_line(&response)
         )))
     }
-}
-
-/// Probe a given RPC URL with an authorized JSON-RPC `projects.list` request.
-/// Returns the base_url and ws_url on success, or an error message on failure.
-#[allow(dead_code)]
-fn probe_rpc_url(rpc_url: &str, ws_url: &str, token: &str) -> Result<(String, String), String> {
-    probe_rpc_url_classified(rpc_url, ws_url, token)
-        .map_err(|failure| failure.message().to_string())
 }
 
 /// How long a live sibling that is not answering yet is given to come up before the shell reports
@@ -2625,10 +2609,16 @@ mod tests {
                 )
                 .map(|e| e.owned)
         });
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        // Long enough for an ungated retry to finish starting its daemon (it takes well under
+        // this); a gated one must not have touched anything yet.
+        std::thread::sleep(std::time::Duration::from_millis(2500));
         assert!(
             !waiter.is_finished(),
             "the second retry must wait for the first"
+        );
+        assert!(
+            shell.process.lock().expect("process lock").is_none(),
+            "the waiting retry must not start a daemon while the first retry holds the gate"
         );
         drop(guard);
         let owned = waiter

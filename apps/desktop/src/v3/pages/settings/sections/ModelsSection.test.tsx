@@ -127,13 +127,19 @@ describe('ModelsSection - Model Discovery & Live List Diff', () => {
     const select = wrapper.tagName === 'SELECT' ? wrapper : within(wrapper).getByRole('combobox');
     expect(within(select).queryByRole('option', { name: /local-ollama.*Auto/ })).toBeNull();
     fireEvent.change(select, { target: { value: 'mock-provider::auto' } });
-    expect(screen.getByTestId('role-auto-estimate-intake').textContent).toContain('Estimated cost unavailable');
+    expect(screen.getByTestId('role-auto-estimate-intake').textContent).toContain(
+      'Estimated cost unavailable'
+    );
     const row = wrapper.closest('tr');
     if (!row) throw new Error('Missing role row');
     fireEvent.click(within(row).getByRole('button', { name: 'Save route' }));
-    await waitFor(() => expect(client.setRoleConfig).toHaveBeenCalledWith(expect.objectContaining({
-      targets: [{ provider_id: 'mock-provider', model_id: 'auto', weight: 100 }],
-    })));
+    await waitFor(() =>
+      expect(client.setRoleConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targets: [{ provider_id: 'mock-provider', model_id: 'auto', weight: 100 }],
+        })
+      )
+    );
   });
 
   it('renders provider list and discovers live models with diff badges and model chips', async () => {
@@ -722,5 +728,52 @@ describe('persisted provider status', () => {
     if (state.last_test_at)
       expect(row.querySelector('time')?.dateTime).toBe('2023-11-14T22:13:20.000Z');
     if (state.last_test_error) expect(within(row).getByText('HTTP 403')).toBeDefined();
+  });
+});
+
+describe('Log in button follows the effective auth state (RN-3)', () => {
+  it.each([
+    {
+      name: 'the status call says unauthenticated',
+      status: () => Promise.resolve({ kind: 'unauthenticated' }),
+    },
+    { name: 'the status call fails', status: () => Promise.reject(new Error('offline')) },
+  ])('hides Log in for a healthy stored key when $name', async ({ status }) => {
+    const client = createClient({
+      listProviders: vi
+        .fn()
+        .mockResolvedValue([
+          {
+            name: 'openai',
+            kind: 'openai',
+            enabled: true,
+            has_stored_key: true,
+            last_test_ok: true,
+          },
+        ]),
+      providerAuthStatus: vi.fn().mockImplementation(status),
+    });
+    renderSection(client);
+    const row = await screen.findByTestId('provider-row-openai');
+    await waitFor(() => expect(client.providerAuthStatus).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(row.querySelector('[data-action="settings.provider.login"]')).toBeNull();
+  });
+
+  it('still offers Log in when the stored key is unreadable', async () => {
+    const client = createClient({
+      listProviders: vi.fn().mockResolvedValue([
+        {
+          name: 'openai',
+          kind: 'openai',
+          enabled: true,
+          has_stored_key: true,
+          key_read_error: 'stored key could not be read; re-enter it',
+        },
+      ]),
+    });
+    renderSection(client);
+    const row = await screen.findByTestId('provider-row-openai');
+    expect(row.querySelector('[data-action="settings.provider.login"]')).not.toBeNull();
   });
 });

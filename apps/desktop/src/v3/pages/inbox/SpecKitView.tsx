@@ -44,6 +44,9 @@ export function SpecKitView({ text, index }: { text: string; index: ExpertIndex 
         </React.Fragment>)}
       </dl>
     </>}
-    {parsed.restaffRequest && <><h4>{t('inbox.spec.restaff')}</h4><p>{human(parsed.restaffRequest)}</p></>}
+    {parsed.restaffRequests.length > 0 && <>
+      <h4>{t('inbox.spec.restaff')}</h4>
+      <ul className="v3-spec-kit-notes">{parsed.restaffRequests.map((note, i) => <li key={i}>{human(note)}</li>)}</ul>
+    </>}
   </div>;
 }

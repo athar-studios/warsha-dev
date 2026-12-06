@@ -121,6 +121,63 @@ async fn expert_staffing_edits_require_owner_and_fresh_proposed_revision() {
     assert!(members_after.contains(&"security/security-appsec-engineer"));
 }
 
+/// V2: a second re-staff must stay natively written in the project's language. With no HR route the
+/// stored assessment is the daemon's own fallback text, so it must be Arabic for an Arabic project
+/// and English for an English one, name experts by job title (never by id), and never print ids.
+#[tokio::test]
+async fn second_restaff_assessment_is_written_in_the_project_language() {
+    for (language, needle, forbidden) in [
+        ("ar", "تقييم إعادة التوظيف", "Re-staffing assessment"),
+        ("en", "Re-staffing assessment", "تقييم"),
+    ] {
+        let temp = crate::test_util::fresh_tempdir();
+        let (state, store) = crate::tests::test_state(temp.path()).await;
+        let project = warsha_core::Project {
+            id: ProjectId::new(),
+            name: "Staffed".into(),
+            language: language.into(),
+            ..Default::default()
+        };
+        store.create_project(&project).await.unwrap();
+        let mut proposal = crate::staffing::propose_staffing(&crate::staffing::assess_brief(
+            project.id.0,
+            "timer",
+        ));
+        proposal.spec_kit = "Accessible timer".into();
+        crate::staffing::persist_proposal(&store, &proposal)
+            .await
+            .unwrap();
+        let rpc = WarshaRpc::new(state);
+        let owner = owner();
+        rpc.restaff_staffing(&owner, project.id, Some("add a designer".into()))
+            .await
+            .unwrap();
+        let second = rpc
+            .restaff_staffing(&owner, project.id, Some("add a tester".into()))
+            .await
+            .unwrap();
+        let assessment = second["proposal"]["hr_assessment"].as_str().unwrap();
+        assert!(assessment.contains(needle), "{language}: {assessment}");
+        assert!(!assessment.contains(forbidden), "{language}: {assessment}");
+        assert!(
+            !assessment.contains('/'),
+            "{language}: expert ids leaked: {assessment}"
+        );
+        assert!(
+            !assessment.contains('['),
+            "{language}: raw list leaked: {assessment}"
+        );
+        let kit = second["proposal"]["spec_kit"].as_str().unwrap();
+        assert_eq!(kit.matches("Re-staffing request: ").count(), 2);
+    }
+}
+
+#[test]
+fn hr_output_language_directive_names_the_project_language() {
+    assert!(crate::staffing::hr_output_language_directive("ar").contains("Arabic"));
+    assert!(crate::staffing::hr_output_language_directive("en").contains("English"));
+}
+
 #[tokio::test]
 async fn expert_teams_validate_members_and_preserve_builtins() {
     let temp = crate::test_util::fresh_tempdir();
