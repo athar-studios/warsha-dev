@@ -25,7 +25,7 @@ import { notify } from '../../app/toast';
 import { GateArtifacts } from '../../components/GateArtifacts';
 import { getGateQuestionKey, getSimpleStageLabelKey } from '../../copy/stages';
 import { useProjects } from '../../data';
-import { describeRpcError } from '../../data/rpcErrors';
+import { plainRpcErrorMessage } from '../../data/rpcErrors';
 import { useNavigate } from '../../router';
 import {
   collectMcpItems,
@@ -329,8 +329,7 @@ export default function InboxPage(): React.ReactElement {
       notify({ type: 'success', message: t('inbox.gate_approve') });
       reload();
     } catch (err) {
-      const described = describeRpcError(err, t);
-      throw new Error(described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key));
+      throw new Error(plainRpcErrorMessage(err, t));
     } finally {
       setApprovingId(null);
     }
@@ -351,8 +350,7 @@ export default function InboxPage(): React.ReactElement {
         setSelectedDecision(null);
         reload();
       } catch (err) {
-        const described = describeRpcError(err, t);
-        throw new Error(described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key));
+        throw new Error(plainRpcErrorMessage(err, t));
       }
     }
   );
@@ -376,8 +374,7 @@ export default function InboxPage(): React.ReactElement {
         setSelectedDecision(null);
         reload();
       } catch (err) {
-        const described = describeRpcError(err, t);
-        throw new Error(described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key));
+        throw new Error(plainRpcErrorMessage(err, t));
       }
     }
   );

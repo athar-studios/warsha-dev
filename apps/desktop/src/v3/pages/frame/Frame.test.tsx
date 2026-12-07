@@ -33,7 +33,7 @@ import { CapabilitiesProvider } from '../../app/CapabilitiesContext';
 import { ClientProvider } from '../../app/ClientContext';
 import { DataReadyProvider } from '../../app/DataReadyContext';
 import { DensityProvider } from '../../app/DensityContext';
-import { clearToastListeners, notify } from '../../app/toast';
+import { clearToastListeners, dismissActionToast, notify } from '../../app/toast';
 import { RouterProvider } from '../../router';
 import OnboardingPage from '../onboarding';
 
@@ -471,6 +471,23 @@ describe('Frame component', () => {
     });
     expect(screen.getByRole('status')).toBeDefined();
     expect(screen.getByText('Saved successfully')).toBeDefined();
+  });
+
+  it('takes an action error toast off the screen when that action later succeeds (F-2)', async () => {
+    await renderFrame({ locale: 'en' });
+
+    act(() => {
+      notify({ type: 'error', message: 'Start failed once', actionId: 'home.start' });
+    });
+    expect(screen.getByText('Start failed once')).toBeDefined();
+
+    act(() => {
+      dismissActionToast('home.start');
+    });
+    expect(screen.queryByText('Start failed once')).toBeNull();
+    // Removed, not replaced by an empty toast.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('shows danger Banner when daemon health fails, notifies on retry failure, and clears on recovery', async () => {

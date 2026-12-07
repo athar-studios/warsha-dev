@@ -251,6 +251,14 @@ function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }:
   const [records, setRecords] = useState<ProvisioningRecord[] | null>(null);
   const [recordsError, setRecordsError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const doneRef = useRef<HTMLDivElement | null>(null);
+  // F-9: the panel stays scrolled to the answer box the owner just used; when the interview ends, bring the
+  // next step (open the Inbox) into view instead of leaving it above the fold. jsdom has no scrollIntoView.
+  useEffect(() => {
+    if (!state.is_done) return;
+    const node = doneRef.current;
+    if (node !== null && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start' });
+  }, [state.is_done]);
   useEffect(() => {
     if (!state.is_done) return;
     let active = true;
@@ -294,8 +302,8 @@ function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }:
   return <section className="v3-secretary" data-testid="secretary-interview" aria-label={t('secretary.interview.title')}>
     <h3>{t('secretary.interview.title')}</h3>
     <p role="status">{t(interviewProgressKey(state.covered_topics.length, state.covered_topics.length + state.open_topics.length, state.is_done), { covered: state.covered_topics.length, total: state.covered_topics.length + state.open_topics.length })}</p>
-    {state.transcript.map((turn, index) => <div key={index}><p dir="auto">{turn.question}</p><p dir="auto">{isStopAnswer(turn.answer) ? t('secretary.interview.enough_answer') : turn.answer}</p></div>)}
-    {state.is_done ? <>
+    {/* F-9: the next step sits right under the progress line, above the 7-answer transcript, so it is visible without scrolling. */}
+    {state.is_done ? <div className="v3-secretary-done" data-testid="secretary-interview-done" ref={doneRef}>
       <h4>{t('secretary.interview.completed')}</h4>
       <p>{t('secretary.interview.developers')}</p>
       <Button
@@ -309,6 +317,9 @@ function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }:
       >
         {t('secretary.interview.open_inbox')}
       </Button>
+    </div> : null}
+    {state.transcript.map((turn, index) => <div key={index}><p dir="auto">{turn.question}</p><p dir="auto">{isStopAnswer(turn.answer) ? t('secretary.interview.enough_answer') : turn.answer}</p></div>)}
+    {state.is_done ? <>
       {recordsError ? <Banner variant="danger">{t('secretary.error')}<Button onClick={() => setRetry((value) => value + 1)}>{t('secretary.interview.retry')}</Button></Banner> : records === null ? <p role="status">{t('secretary.loading')}</p> : <>
         <h4>{t('secretary.interview.provisioning')}</h4>
         {records.length === 0 && <p>{t('secretary.interview.empty')}</p>}

@@ -4,6 +4,8 @@ export interface ToastMessage {
   message: string;
   actionId?: string;
   timestamp?: number;
+  /** When true the listener removes the toast with this id instead of showing one (F-2). */
+  dismiss?: boolean;
 }
 
 export type ToastListener = (toast: ToastMessage) => void;
@@ -24,7 +26,7 @@ export function notify(toast: ToastMessage): void {
   const id =
     toast.id ??
     (toast.actionId
-      ? `toast-action-${toast.actionId}`
+      ? toastIdForAction(toast.actionId)
       : `toast-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
   const payload: ToastMessage = {
@@ -41,6 +43,16 @@ export function notify(toast: ToastMessage): void {
       // Listener failures must not propagate
     }
   }
+}
+
+/** The toast id `notify` gives an error raised by `actionId`. */
+export function toastIdForAction(actionId: string): string {
+  return `toast-action-${actionId}`;
+}
+
+/** Removes the error toast an earlier failed run of `actionId` left on screen (F-2). */
+export function dismissActionToast(actionId: string): void {
+  notify({ type: 'info', message: '', actionId, id: toastIdForAction(actionId), dismiss: true });
 }
 
 export function subscribeToast(listener: ToastListener): () => void {

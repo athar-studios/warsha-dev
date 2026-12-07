@@ -8,9 +8,19 @@
  */
 import { canonicalRoleKey } from '@warsha/client';
 
+/** Catalog key for the owner's name; the owner is a person, so it has no `settings.role.*` entry. */
+export const OWNER_ROLE_KEY = 'secretary.role.owner';
+
+/** True for the owner pseudo-role the Factory floor puts on a waiting gate card. */
+export function isOwnerRole(role: string): boolean {
+  return role.trim().toLowerCase() === 'owner';
+}
+
 /** The catalog name for a stored role id; the plain id when no catalog entry exists. */
 export function roleLabel(role: string | null, t: (key: string) => string): string {
   if (role === null || role.trim().length === 0) return '—';
+  // The owner is not a model role: it is the person who decides at a gate (F-1).
+  if (isOwnerRole(role)) return t(OWNER_ROLE_KEY);
   const canonical = canonicalRoleKey(role);
   if (canonical === null) return role;
   const key = `settings.role.${canonical}`;

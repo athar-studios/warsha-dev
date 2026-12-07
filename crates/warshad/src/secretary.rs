@@ -1146,10 +1146,18 @@ fn apply_reply_to_topic(state: &mut InterviewState, topic: Topic, reply: &str) {
     state.mark_covered(topic, trimmed.to_string());
 }
 
+/// Split an owner's answer into list items. Items are separated only by explicit list structure: new
+/// lines (with optional `-`, `*`, `•` bullets) or semicolons. Commas stay inside an item because a
+/// sentence such as "Start, pause, and reset controls" is one feature, not three.
 fn split_list_items(raw: &str) -> Vec<String> {
     let parts: Vec<String> = raw
-        .split([',', '\n', ';', '،'])
-        .map(|s| s.trim().trim_start_matches('-').trim().to_string())
+        .split(['\n', ';', '؛'])
+        .map(|s| {
+            s.trim()
+                .trim_start_matches(['-', '*', '•'])
+                .trim()
+                .to_string()
+        })
         .filter(|s| !s.is_empty())
         .collect();
     if parts.is_empty() {
@@ -1185,6 +1193,29 @@ fn detect_language(text: &str) -> String {
 #[allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_answers_split_on_lines_and_semicolons_never_on_commas() {
+        assert_eq!(
+            split_list_items("Start, pause, and reset controls"),
+            vec!["Start, pause, and reset controls"]
+        );
+        assert_eq!(
+            split_list_items(
+                "- 25-minute focus, 5-minute break\n* Start, pause, reset\n• Spacebar shortcut"
+            ),
+            vec![
+                "25-minute focus, 5-minute break",
+                "Start, pause, reset",
+                "Spacebar shortcut"
+            ]
+        );
+        assert_eq!(
+            split_list_items("مؤقت 25 دقيقة، واستراحة 5 دقائق؛ زر بدء وإيقاف"),
+            vec!["مؤقت 25 دقيقة، واستراحة 5 دقائق", "زر بدء وإيقاف"]
+        );
+        assert_eq!(split_list_items("a; b"), vec!["a", "b"]);
+    }
     use async_trait::async_trait;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tempfile::TempDir;

@@ -1,3 +1,11 @@
+## D-RN-SAD-1 — Plain-language owner-facing text and retry/scroll fixes (2026-12-07)
+
+- Decision: never render a raw i18n key, internal role id or server error text to the owner. Unknown roles map to a neutral mark; non-provider failures use one generic localized sentence; provider failures keep `home.errors.provider_unavailable`.
+- Why: external verification (CLEAR at df16478) listed F-1..F-5 and F-9 as visible polish defects; each was reproducible in a real daemon.
+- F-5 trade-off: no rename/update-project RPC exists, so the retry reuses the first project (name from the first idea) and sends the edited idea to `interviewStart`; reuse is keyed on the chosen folder/repo source, not the idea text.
+- F-3: list answers split only on newlines, `;` and `؛`; a comma is part of an item.
+- Self-review only (not independent). Left open on purpose: Home Spec Kit repeats the idea line; V1 label mis-attribution (see `D-RN-SH-1`).
+
 ## D-RN-SH-1 — hardening round: what was fixed, what was deliberately left (2026-12-07)
 - Context: Chain SH asked to close the open notes from the latest verification reports and re-prove the tip. No new external report arrived, so no blockers pre-empted it.
 - Fixed/locked: multi-line re-staffing notes keep their line breaks — the `li` rule in `apps/desktop/src/v3/pages/inbox/inbox.css` already had `white-space: pre-line`, so no CSS change; a CSS-contract test now fails if `dd` or `li` loses it. `build-expert-catalog.mjs` documents that `data/experts/names_ar.json` is curated by hand and only validated (generating Arabic names would mean machine translation of 331 names, which we do not want unreviewed).

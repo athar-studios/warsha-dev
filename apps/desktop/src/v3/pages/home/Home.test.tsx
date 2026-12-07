@@ -587,6 +587,39 @@ describe('HomePage', () => {
     clearInterviewEntry('proj-retry');
   });
 
+  it('editing the idea after a failed start still reuses the project already created (F-5)', async () => {
+    const client = makeMockClient({
+      createProject: vi.fn().mockResolvedValue({
+        id: 'proj-edit' as ProjectId,
+        name: 'first idea',
+        createdAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T08:00:00.000Z',
+      }),
+      interviewStart: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('RPC error -32000: provider error: HTTP 503'))
+        .mockResolvedValueOnce(undefined),
+    });
+    await renderHome({ client, locale: 'en' });
+    const input = document.getElementById('home-idea-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'A focus timer for students' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-interview-button'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    fireEvent.change(input, { target: { value: 'A focus timer for students and remote workers' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-interview-button'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(client.createProject).toHaveBeenCalledTimes(1);
+    expect(client.interviewStart).toHaveBeenLastCalledWith(
+      'proj-edit',
+      'A focus timer for students and remote workers'
+    );
+    clearInterviewEntry('proj-edit');
+  });
+
   it('creates exactly one project for one team start, even on a rapid double click (HO-1)', async () => {
     const client = makeMockClient({
       createProject: vi.fn().mockResolvedValue({

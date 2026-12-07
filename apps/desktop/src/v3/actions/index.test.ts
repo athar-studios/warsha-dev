@@ -44,6 +44,27 @@ describe('action registry and useAction', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('removes the failure toast once a retry of the same action succeeds (F-2)', async () => {
+    const toasts: ToastMessage[] = [];
+    const unsubscribe = subscribeToast((t) => toasts.push(t));
+    const fn = vi.fn().mockRejectedValueOnce(new Error('first try failed')).mockResolvedValue('ok');
+    const { result } = renderHook(() => useAction<[], string>('test.retry', fn));
+
+    await act(async () => {
+      await result.current.run();
+    });
+    expect(toasts.filter((t) => t.dismiss !== true)).toHaveLength(1);
+    const shown = toasts[0];
+
+    await act(async () => {
+      await result.current.run();
+    });
+    const dismissals = toasts.filter((t) => t.dismiss === true);
+    expect(dismissals).toHaveLength(1);
+    expect(dismissals[0].id).toBe(shown.id);
+    unsubscribe();
+  });
+
   it('routes action failure to toast notification and updates error state', async () => {
     const toasts: ToastMessage[] = [];
     const unsubscribe = subscribeToast((t) => toasts.push(t));

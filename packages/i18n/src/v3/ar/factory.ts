@@ -51,6 +51,8 @@ export default {
   'factory.role.marketer': 'تس',
   'factory.role.feedback': 'مت',
   'factory.role.secretary': 'سك',
+  'factory.role.owner': 'أنت',
+  'factory.role.unknown': '؟',
   'factory.action.start_run': 'بدء التشغيل',
   'factory.action.run_resumed': 'استئناف التشغيل',
   'factory.action.run_cancelled': 'أُلغي التشغيل',

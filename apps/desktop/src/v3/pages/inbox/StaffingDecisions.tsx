@@ -7,13 +7,12 @@ import { useClient } from '../../app/ClientContext';
 import { expertLabel, humanizeExpertIds, indexExperts } from '../../copy/experts';
 import { roleLabel } from '../../copy/roles';
 import { clearPendingStart, getPendingStart } from '../../data/pendingStart';
-import { describeRpcError, type Translate } from '../../data/rpcErrors';
+import { plainRpcErrorMessage, type Translate } from '../../data/rpcErrors';
 
 import { SpecKitView } from './SpecKitView';
 
 function formatStaffingError(cause: unknown, t: Translate): string {
-  const described = describeRpcError(cause, t);
-  return described.detail ? `${t(described.key)}: ${described.detail}` : t(described.key);
+  return plainRpcErrorMessage(cause, t);
 }
 
 const CORE_TEAM_PRESET: StaffingProposalRecord['proposal']['roster']['members'] = [

@@ -167,4 +167,5 @@ export default {
   'home.errors.provider_unavailable':
     "We couldn't reach the AI provider just now. It may be busy or down. Please try again in a moment.",
   'home.errors.server_error': 'The server returned an error.',
+  'home.errors.action_failed': 'We couldn’t complete that. Please try again in a moment.',
 };

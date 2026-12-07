@@ -39,6 +39,14 @@ describe('roleLabel (D-RN-UI-R5)', () => {
     expect(roleLabel('q_a', t)).toBe(roleLabel('qa', t));
   });
 
+  it.each(['en', 'ar'] as const)('names the owner, never the raw id or a key, in %s (F-1)', (locale: Locale) => {
+    const t = (key: string): string => translate(locale, key);
+    const label = roleLabel('owner', t);
+    expect(label).not.toBe('owner');
+    expect(label).not.toContain('role.');
+    expect(label.length).toBeGreaterThan(0);
+  });
+
   it('falls back to the plain id for a role the catalog does not know and never leaks a key', () => {
     const t = (key: string): string => translate('en', key);
     expect(roleLabel('mystery_role', t)).toBe('mystery_role');

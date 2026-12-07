@@ -786,6 +786,65 @@ describe('SecretaryChat', () => {
     expect(onOpenInbox).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the Inbox button above the answered-question transcript so it needs no scrolling (F-9)', async () => {
+    const transcript = Array.from({ length: 7 }, (_, i) => ({
+      topic: 'audience', question: `Question number ${i + 1}?`, answer: `Answer ${i + 1}`,
+    }));
+    const state = {
+      project_id: 'p-f9', brief: {}, covered_topics: ['audience'], open_topics: [],
+      current_topic: null, next_question: null, transcript,
+      is_done: true, updated_at: '2026-12-07T00:00:00Z',
+    } as unknown as InterviewState;
+    const client = {
+      ...mockClient({}),
+      interviewStatus: vi.fn().mockResolvedValue(state),
+      listProvisioning: vi.fn().mockResolvedValue([]),
+    } as unknown as WarshaClient;
+    render(
+      <I18nProvider initialLocale="en">
+        <ClientProvider client={client}>
+          <SecretaryChat projectId={'p-f9' as ProjectId} t={(key, vars) => translate('en', key, vars)} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    const button = await screen.findByTestId('secretary-interview-open-inbox');
+    const firstQuestion = await screen.findByText('Question number 1?');
+    // DOCUMENT_POSITION_FOLLOWING (4): the first transcript question comes after the button.
+    expect(button.compareDocumentPosition(firstQuestion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('scrolls the finished interview block into view when the interview completes (F-9)', async () => {
+    const scrolled: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoViewSpy(this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      const state = {
+        project_id: 'p-f9s', brief: {}, covered_topics: ['audience'], open_topics: [],
+        current_topic: null, next_question: null,
+        transcript: [{ topic: 'audience', question: 'Who?', answer: 'Students' }],
+        is_done: true, updated_at: '2026-12-07T00:00:00Z',
+      } as unknown as InterviewState;
+      const client = {
+        ...mockClient({}),
+        interviewStatus: vi.fn().mockResolvedValue(state),
+        listProvisioning: vi.fn().mockResolvedValue([]),
+      } as unknown as WarshaClient;
+      render(
+        <I18nProvider initialLocale="en">
+          <ClientProvider client={client}>
+            <SecretaryChat projectId={'p-f9s' as ProjectId} t={(key, vars) => translate('en', key, vars)} />
+          </ClientProvider>
+        </I18nProvider>
+      );
+      const done = await screen.findByTestId('secretary-interview-done');
+      expect(scrolled).toContain(done);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('shows a plain localized error without raw 503/RPC text when interviewTurn hits a provider failure (S-2)', async () => {
     const state: InterviewState = {
       project_id: 'p-503', brief: {}, covered_topics: [], open_topics: ['audience'],

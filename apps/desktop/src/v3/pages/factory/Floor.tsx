@@ -1,4 +1,7 @@
+import { canonicalRoleKey } from '@warsha/client';
 import React from 'react';
+
+import { isOwnerRole } from '../../copy/roles';
 
 import type { AgentStatus } from './state';
 import { idleMsOf, isGateStage } from './state';
@@ -217,8 +220,11 @@ export function showsNeedsYou(agent: AgentStatus, index: number, all: AgentStatu
 
 /** Short role mark painted inside a marker. Catalog short labels, never a slice of the role id. */
 export function markerRoleKey(role: string | null): string {
-  if (role === null || role.length === 0) return 'factory.panel.unknown';
-  return `factory.role.${role}`;
+  if (role === null || role.trim().length === 0) return 'factory.role.unknown';
+  if (isOwnerRole(role)) return 'factory.role.owner';
+  // The daemon answers `p_m` / `q_a`; the catalog keys are `pm` / `qa`. Never build a key from the wire id.
+  const canonical = canonicalRoleKey(role);
+  return canonical === null ? 'factory.role.unknown' : `factory.role.${canonical}`;
 }
 
 /** Status → marker colours: soft fill, strong outline, readable ink — the same pairing chips use. */

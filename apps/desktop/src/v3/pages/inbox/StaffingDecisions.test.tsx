@@ -365,3 +365,28 @@ it('shows plain localized copy without raw 503/RPC text when restaffing or appro
     view.unmount();
   }
 });
+
+it('never prints "<server error>: <raw detail>" for a non-provider failure on the team card (F-4)', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const client = {
+      getStaffing: vi.fn().mockResolvedValue({
+        project_id: 'p-f4', revision: 1, status: 'proposed',
+        proposal: { spec_kit: DAEMON_SPEC_KIT, hr_consultant: 'hr/hr-recruiter', roster: { members: [] }, provisioning: [] },
+      }),
+      restaffStaffing: vi.fn().mockRejectedValue(new Error('RPC error -32603: sqlite constraint failed: UNIQUE staffing_proposals.project_id')),
+      approveStaffing: vi.fn(),
+    } as unknown as WarshaClient;
+    const view = render(
+      <I18nProvider initialLocale={locale}>
+        <ClientProvider client={client}>
+          <StaffingDecisions projects={[{ id: 'p-f4', name: 'Timer' }]} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    await screen.findByTestId('spec-kit');
+    fireEvent.click(screen.getByRole('button', { name: translate(locale, 'inbox.staffing.restaff') }));
+    await screen.findByText(translate(locale, 'home.errors.action_failed'));
+    expect(view.container.textContent ?? '').not.toMatch(/RPC error|-32603|sqlite|UNIQUE|staffing_proposals/);
+    view.unmount();
+  }
+});

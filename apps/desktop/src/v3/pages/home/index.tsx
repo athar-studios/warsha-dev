@@ -1049,7 +1049,10 @@ export default function HomePage(): React.ReactElement {
   // `interview.start` (e.g. provider 503) leaves the project it created behind, so a retry
   // of the SAME idea reuses it instead of creating a duplicate.
   const interviewInFlightRef = useRef(false);
-  const interviewProjectRef = useRef<{ idea: string; project: ProjectSummary } | null>(null);
+  const interviewProjectRef = useRef<{ sourceKey: string; project: ProjectSummary } | null>(null);
+  // F-5: the retry is tied to the project that was created and the folder/repo it was created for,
+  // not to the literal idea text — editing the idea after a failed start must not create a second project.
+  const sourceKeyOf = (): string => JSON.stringify(sourceValue);
 
   // Action: home.interview.start
   const startInterviewAction = useAction('home.interview.start', async () => {
@@ -1070,11 +1073,11 @@ export default function HomePage(): React.ReactElement {
     interviewInFlightRef.current = true;
     try {
       const reused =
-        interviewProjectRef.current?.idea === trimmedIdea
+        interviewProjectRef.current?.sourceKey === sourceKeyOf()
           ? interviewProjectRef.current.project
           : null;
       const project = reused ?? (await createConfiguredProject(projectName, trimmedIdea));
-      interviewProjectRef.current = { idea: trimmedIdea, project };
+      interviewProjectRef.current = { sourceKey: sourceKeyOf(), project };
       setComposerConfirm(null);
       setComposerPendingFlow(null);
       setComposerPendingIdea(null);
@@ -1123,11 +1126,11 @@ export default function HomePage(): React.ReactElement {
     try {
       // 1. projects.create (HO-1: a retry of the same idea reuses the project it created)
       const reused =
-        interviewProjectRef.current?.idea === trimmedIdea
+        interviewProjectRef.current?.sourceKey === sourceKeyOf()
           ? interviewProjectRef.current.project
           : null;
       const project = reused ?? (await createConfiguredProject(projectName, trimmedIdea));
-      interviewProjectRef.current = { idea: trimmedIdea, project };
+      interviewProjectRef.current = { sourceKey: sourceKeyOf(), project };
       setComposerConfirm(null);
       setComposerPendingFlow(null);
       setComposerPendingIdea(null);

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import { notify } from '../app/toast';
+import { dismissActionToast, notify } from '../app/toast';
 
 import { ACTIONS as benchActions } from './registry/bench';
 import { ACTIONS as developersActions } from './registry/developers';
@@ -73,6 +73,8 @@ export function useAction<TArgs extends unknown[] = unknown[], TResult = unknown
         }
         const result = await fn(...args);
         setPending(false);
+        // A retry that works must not leave the earlier failure on screen (F-2).
+        dismissActionToast(id);
         return result;
       } catch (err) {
         const failure = err instanceof Error ? err : new Error(String(err));

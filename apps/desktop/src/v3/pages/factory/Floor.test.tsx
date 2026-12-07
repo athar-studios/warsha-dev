@@ -2,6 +2,7 @@
 // Design pass: GUI re-test 3 saw the break-area label («منطقة الاستراحة») touch its neighbouring station box.
 // These pin the geometry (label clear of the station row and above its own box) and the RTL mirror.
 import { cleanup, render, screen } from '@testing-library/react';
+import { translate } from '@warsha/i18n/v3';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +17,17 @@ import {
 import type { AgentStatus } from './state';
 
 const t = (key: string): string => key;
+
+describe('marker role marks come from the catalog (F-1)', () => {
+  it.each(['en', 'ar'] as const)('every role, including the owner, has a short mark in %s', (locale) => {
+    for (const role of ['owner', 'intake', 'p_m', 'q_a', 'secretary', 'mystery_role', null]) {
+      const key = markerRoleKey(role);
+      const mark = translate(locale, key);
+      expect(mark, String(role)).not.toBe(key);
+      expect(mark.length, String(role)).toBeLessThanOrEqual(3);
+    }
+  });
+});
 
 function agent(overrides: Partial<AgentStatus> = {}): AgentStatus {
   return {
@@ -196,7 +208,11 @@ describe('Factory floor geometry', () => {
 
   it('paints the catalog short role, not a three-character slice of the role id', () => {
     expect(markerRoleKey('intake')).toBe('factory.role.intake');
-    expect(markerRoleKey(null)).toBe('factory.panel.unknown');
+    expect(markerRoleKey(null)).toBe('factory.role.unknown');
+    expect(markerRoleKey('owner')).toBe('factory.role.owner');
+    expect(markerRoleKey('p_m')).toBe('factory.role.pm');
+    expect(markerRoleKey('q_a')).toBe('factory.role.qa');
+    expect(markerRoleKey('mystery_role')).toBe('factory.role.unknown');
     draw('ltr', [
       agent({ key: 'run-1:intake', role: 'intake', state: 'waiting_on_owner', stage: 'gate_a' }),
     ]);

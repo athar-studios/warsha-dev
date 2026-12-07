@@ -51,6 +51,8 @@ export default {
   'factory.role.marketer': 'Mk',
   'factory.role.feedback': 'Fb',
   'factory.role.secretary': 'Sy',
+  'factory.role.owner': 'You',
+  'factory.role.unknown': '?',
   'factory.action.start_run': 'Starting run',
   'factory.action.run_resumed': 'Resumed run',
   'factory.action.run_cancelled': 'Run cancelled',

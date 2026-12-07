@@ -60,11 +60,15 @@ export function countPendingGatesAtCurrentStage(
 }
 
 function ToastBridge(): null {
-  const { toast } = useToast();
+  const { toast, dismiss } = useToast();
   const t = useT();
 
   useEffect(() => {
     return subscribeToast((msg: ToastMessage) => {
+      if (msg.dismiss === true) {
+        if (msg.id !== undefined) dismiss(msg.id);
+        return;
+      }
       const variantMap = {
         error: 'danger',
         warning: 'attention',
@@ -79,7 +83,7 @@ function ToastBridge(): null {
         dismissLabel: t('common.close'),
       });
     });
-  }, [toast, t]);
+  }, [toast, dismiss, t]);
 
   return null;
 }

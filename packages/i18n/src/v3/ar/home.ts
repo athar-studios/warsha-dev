@@ -163,4 +163,5 @@ export default {
   'home.errors.provider_unavailable':
     'تعذّر الوصول إلى مزوّد الذكاء الاصطناعي الآن، وربما يكون مشغولًا أو متوقفًا. حاول مرة أخرى بعد قليل.',
   'home.errors.server_error': 'أعاد الخادم خطأ.',
+  'home.errors.action_failed': 'تعذّر إكمال هذا الإجراء. حاول مرة أخرى بعد قليل.',
 };

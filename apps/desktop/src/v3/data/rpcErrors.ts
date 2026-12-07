@@ -21,7 +21,8 @@ export type RpcErrorKey =
   | 'home.errors.repo_created_not_cloned'
   | 'home.errors.folder_too_broad'
   | 'home.errors.provider_unavailable'
-  | 'home.errors.server_error';
+  | 'home.errors.server_error'
+  | 'home.errors.action_failed';
 
 /**
  * What an error banner renders for a daemon rejection: a catalog key through
@@ -123,4 +124,15 @@ const PROVIDER_FAILURE_NEEDLES = [
 function isProviderFailure(lowered: string): boolean {
   if (lowered.includes('no active credentials')) return false;
   return PROVIDER_FAILURE_NEEDLES.some((needle) => lowered.includes(needle));
+}
+
+/**
+ * F-4: the one sentence a decision surface (Inbox gates, team approval) shows for a failed action.
+ * Known failures keep their specific plain-language sentence; anything else becomes a generic
+ * "could not complete, try again" line. The raw daemon text (`<key>: <detail>`) never reaches the owner.
+ */
+export function plainRpcErrorMessage(err: unknown, t: Translate): string {
+  const described = describeRpcError(err, t);
+  const key = described.key === 'home.errors.server_error' ? 'home.errors.action_failed' : described.key;
+  return t(key);
 }
