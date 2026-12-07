@@ -236,6 +236,10 @@ export default {
   'settings.devices.last_seen': 'Last seen',
   'settings.devices.status.active': 'Active',
   'settings.devices.status.revoked': 'Revoked',
+  'settings.devices.steer.on': 'Can steer runs',
+  'settings.devices.steer.off': 'View & gates only',
+  'settings.devices.steer.allow': 'Allow steering',
+  'settings.devices.steer.revoke': 'Restrict to view',
   'settings.devices.revoke': 'Revoke access',
   'settings.devices.revoke.title': 'Revoke access for {name}',
   'settings.devices.revoke.desc':

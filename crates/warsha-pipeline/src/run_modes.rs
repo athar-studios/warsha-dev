@@ -539,6 +539,7 @@ impl InMemoryPairingStore {
                     created_at: pairing.created_at,
                     revoked: pairing.revoked,
                     expires_at: pairing.expires_at,
+                    can_steer: pairing.can_steer,
                 })
                 .await?;
         }
@@ -562,7 +563,7 @@ impl InMemoryPairingStore {
                 created_at: row.created_at,
                 revoked: row.revoked,
                 expires_at: row.expires_at,
-                can_steer: false,
+                can_steer: row.can_steer,
             })
             .collect();
         Ok(Self { pairings })

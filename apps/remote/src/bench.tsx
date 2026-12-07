@@ -24,6 +24,7 @@
 import {
   type BudgetStatus,
   type CostEstimate,
+  type DeviceCapabilities,
   type DeviceId,
   type McpApproval,
   type McpApprovalAnswer,
@@ -126,6 +127,8 @@ export interface BenchApi {
   applyHandoff?(path: string, ownerWins: boolean): Promise<HandoffApplySummary>;
   listDevices?(): Promise<DeviceInfo[]>;
   revokeDevice?(deviceId: DeviceId): Promise<void>;
+  /** M-3: session steering capability (`devices.capabilities`) — false hides steering controls. */
+  deviceCapabilities?(): Promise<DeviceCapabilities>;
   /** E2: the pre-run estimate (`runs.estimate`) — a `null` ceiling is no estimate on screen. */
   estimateRun?(projectId: ProjectId, idea: string): Promise<CostEstimate>;
   /** E2: the ask-queue read (`mcp.approvals.list`) — calls waiting for the owner's answer. */
@@ -355,14 +358,16 @@ export function RemoteProvider({
     const client = createClient(session.baseUrl, session.token);
     // The client spells revocation `removeDevice` (RPC `devices.revoke`); the bench surface — and the
     // screens built on it — call it by what it does. One adapter line, so the names cannot drift.
+    const estimateRun = client.estimateRun.bind(client);
+    const mcpApprovalsList = client.mcpApprovalsList.bind(client);
+    const mcpAllowOnce = client.mcpAllowOnce.bind(client);
     return Object.assign(client, {
       revokeDevice: (deviceId: DeviceId): Promise<void> => client.removeDevice(deviceId),
       // E2: the client spells these closer to their RPC names; the bench surface
       // keeps its own words. Adapter lines only — the names cannot drift.
-      estimateRun: (projectId: ProjectId, idea: string): Promise<CostEstimate> =>
-        client.estimateRun(projectId, idea),
-      mcpApprovalsList: (): Promise<McpApproval[]> => client.mcpApprovalsList(),
-      mcpAllowOnce: (id: string): Promise<McpApprovalAnswer> => client.mcpAllowOnce(id),
+      estimateRun,
+      mcpApprovalsList,
+      mcpAllowOnce,
     });
   }, [apiOverride, session]);
 
@@ -415,6 +420,7 @@ export function RemoteProvider({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [decision, setDecision] = useState<DecisionState>({ stage: null, status: 'idle', detail: null });
+  const [canSteer, setCanSteer] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [gatesNonce, setGatesNonce] = useState(0);
 
@@ -442,6 +448,31 @@ export function RemoteProvider({
         // The bench is not broken; it has no live data. That difference is the banner's job (§7).
         setConnection('offline');
         setDaemonVersion(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, reloadNonce]);
+
+  // ---------------------------------------------------------------- M-3 steering capability
+  useEffect(() => {
+    if (api === null) {
+      setCanSteer(false);
+      return undefined;
+    }
+    if (api.deviceCapabilities === undefined) {
+      setCanSteer(true);
+      return undefined;
+    }
+    let cancelled = false;
+    setCanSteer(false);
+    api
+      .deviceCapabilities()
+      .then((caps) => {
+        if (!cancelled) setCanSteer(Boolean(caps.canSteer));
+      })
+      .catch(() => {
+        if (!cancelled) setCanSteer(false);
       });
     return () => {
       cancelled = true;
@@ -901,7 +932,7 @@ export function RemoteProvider({
 
   const advanceCurrentRun = useMemo(() => {
     const advance = api?.advanceRun?.bind(api);
-    if (advance === undefined) return null;
+    if (advance === undefined || !canSteer) return null;
     return (): Promise<boolean> => {
       if (run === null) return Promise.resolve(false);
       return runAction(async () => {
@@ -910,7 +941,7 @@ export function RemoteProvider({
         setRuns((previous) => previous.map((row) => (row.id === answer.id ? answer : row)));
       });
     };
-  }, [api, run, runAction]);
+  }, [api, canSteer, run, runAction]);
 
   const cancelCurrentRun = useMemo(() => {
     const cancel = api?.cancelRun?.bind(api);
@@ -926,7 +957,7 @@ export function RemoteProvider({
 
   const sendFollowup = useMemo(() => {
     const followup = api?.followupRun?.bind(api);
-    if (followup === undefined) return null;
+    if (followup === undefined || !canSteer) return null;
     return (prompt: string): Promise<boolean> => {
       if (run === null) return Promise.resolve(false);
       return runAction(async () => {
@@ -934,7 +965,7 @@ export function RemoteProvider({
         setRuns((previous) => previous.map((row) => (row.id === answer.id ? answer : row)));
       });
     };
-  }, [api, run, runAction]);
+  }, [api, canSteer, run, runAction]);
 
   const triggerHandoff = useMemo(() => {
     const createBundle = api?.createHandoff?.bind(api);

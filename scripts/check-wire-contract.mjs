@@ -552,6 +552,7 @@ const BENCH_API_TO_RPC = {
   applyHandoff: 'handoff.apply',
   listDevices: 'devices.list',
   revokeDevice: 'devices.revoke',
+  deviceCapabilities: 'devices.capabilities',
   // E2 lane B: the three adapter methods the remote bench gained.
   estimateRun: 'runs.estimate',
   mcpApprovalsList: 'mcp.approvals.list',

@@ -290,6 +290,7 @@ function capabilityDefaults(call: (name: string) => void): Partial<BenchApi> {
       call('revokeDevice');
       return Promise.resolve();
     },
+    deviceCapabilities: () => Promise.resolve({ canSteer: true }),
   };
 }
 

@@ -647,6 +647,16 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
         policy: Owner,
         tier: Pairing,
     },
+    M {
+        method: "devices.set_can_steer",
+        policy: Owner,
+        tier: Pairing,
+    },
+    M {
+        method: "devices.capabilities",
+        policy: Session,
+        tier: Standard,
+    },
     // Owner, because the response carries every other device's plaintext secret;
     // a paired device that could read it could impersonate the rest. No legitimate
     // paired consumer exists (`devices.list` is the secret-free view), so this is

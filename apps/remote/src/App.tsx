@@ -16,7 +16,7 @@
 // fallbacks are gone — a missing key is a failing catalog test, not English appearing inside Arabic.
 import type { ProjectId, RunId } from '@warsha/client';
 import { t, useDirection, useLocale } from '@warsha/i18n';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Route, Routes, useSearchParams } from 'react-router-dom';
 
 import { RemoteProvider, useRemote, type BenchApi, type EventStreamOpener } from './bench';
@@ -60,23 +60,34 @@ function useSessionController(
   initialSession: DaemonSession | null | undefined,
   store: SessionStore | null | undefined
 ) {
+  const urlSessionRef = useRef<DaemonSession | null>(null);
   const [session, setSession] = useState<DaemonSession | null>(() => {
     // A caller that already holds a session (the test harness, or a future shell) outranks the address.
     if (initialSession !== undefined) return initialSession;
     const fromUrl = readSessionFromSearch(currentLocation().search);
-    return fromUrl.ok ? fromUrl.session : readStoredSession(store);
+    if (fromUrl.ok) {
+      urlSessionRef.current = fromUrl.session;
+      return fromUrl.session;
+    }
+    return readStoredSession(store);
   });
 
   // The token is taken out of the address as soon as the bench has it: it must not survive in the
   // address bar, the history entry, a screenshot of either, or a link the owner forwards. After paint,
   // not during render — rewriting the URL while React is still building the tree is a side effect in a
-  // place that has to stay pure. The same moment is where a URL hand-off becomes this tab's session.
+  // place that has to stay pure. Capture `urlSessionRef` before child effects (e.g. `LocationSync`)
+  // rewrite the query string so tab-scoped persistence still runs when `LocationSync` strips first.
   useEffect(() => {
+    const pendingUrlSession = urlSessionRef.current;
     const { pathname, search, hash } = currentLocation();
     const fromUrl = readSessionFromSearch(search);
-    if (!fromUrl.ok) return;
-    storeSession(fromUrl.session, store);
-    window.history.replaceState(null, '', `${pathname}${stripSessionParams(search)}${hash}`);
+    const toStore = fromUrl.ok ? fromUrl.session : pendingUrlSession;
+    if (toStore === null) return;
+    urlSessionRef.current = null;
+    storeSession(toStore, store);
+    if (fromUrl.ok) {
+      window.history.replaceState(null, '', `${pathname}${stripSessionParams(search)}${hash}`);
+    }
   }, [store]);
 
   const pair = useCallback(

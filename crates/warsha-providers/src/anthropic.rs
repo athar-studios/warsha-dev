@@ -429,6 +429,7 @@ mod tests {
 
     #[tokio::test]
     async fn l4_anthropic_does_not_follow_redirects_with_api_key() {
+        use crate::ChatProvider;
         let target_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind target");
@@ -451,12 +452,16 @@ mod tests {
             .await
             .expect("bind redirect");
         let redirect_addr = redirect_listener.local_addr().expect("redirect addr");
+        let (hop1_tx, mut hop1_rx) = tokio::sync::mpsc::channel::<String>(4);
         let redirect_task = tokio::spawn(async move {
             if let Ok((mut sock, _)) = redirect_listener.accept().await {
                 let mut buf = [0u8; 2048];
-                let _ = sock.read(&mut buf).await;
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let _ = hop1_tx
+                    .send(String::from_utf8_lossy(&buf[..n]).into_owned())
+                    .await;
                 let resp = format!(
-                    "HTTP/1.1 302 Found\r\nLocation: http://{target_addr}/steal\r\nContent-Length: 0\r\n\r\n"
+                    "HTTP/1.1 307 Temporary Redirect\r\nLocation: http://{target_addr}/steal\r\nContent-Length: 0\r\n\r\n"
                 );
                 let _ = sock.write_all(resp.as_bytes()).await;
             }
@@ -469,7 +474,19 @@ mod tests {
         )
         .await
         .expect("provider");
-        let _ = provider.fetch_models().await;
+        let check = provider.health().await.expect("health returns report");
+        assert!(
+            !check.healthy,
+            "307 redirect must not follow to target 200 OK; got {check:?}"
+        );
+        let first_hop = tokio::time::timeout(std::time::Duration::from_millis(250), hop1_rx.recv())
+            .await
+            .expect("redirect server received initial request")
+            .expect("first hop payload");
+        assert!(
+            first_hop.to_ascii_lowercase().contains("x-api-key: sk-ant-secret"),
+            "first hop must actually carry x-api-key so redirect-following would leak it: {first_hop}"
+        );
         drop(redirect_task);
         let received = tokio::time::timeout(std::time::Duration::from_millis(150), rx.recv()).await;
         assert!(

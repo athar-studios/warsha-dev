@@ -143,6 +143,7 @@ pub(crate) async fn load_device_registry(store: &Store) -> Result<DeviceRegistry
             created_at: stored.paired_at,
             revoked: false,
             revoked_at: None,
+            can_steer: false,
         },
         None => {
             let identity = warsha_remote::DeviceIdentity::generate("Warsha Daemon".to_string())?;
@@ -171,6 +172,7 @@ pub(crate) async fn load_device_registry(store: &Store) -> Result<DeviceRegistry
                 created_at: stored.paired_at,
                 revoked: stored.revoked,
                 revoked_at: stored.revoked_at,
+                can_steer: false,
             })
             .await;
     }

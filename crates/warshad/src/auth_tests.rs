@@ -100,6 +100,7 @@ fn every_privileged_mutation_names_the_owner_and_a_session_does_not_reach_it() {
         "devices.pair",
         "devices.pair-start",
         "devices.revoke",
+        "devices.set_can_steer",
         "pairing.create",
         "pairing.revoke",
         "runmode.set",

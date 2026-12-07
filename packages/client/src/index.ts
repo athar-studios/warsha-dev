@@ -261,6 +261,11 @@ export interface DeviceSummary {
   pairedAt: string;
   lastSeen?: string;
   revoked?: boolean;
+  canSteer?: boolean;
+}
+
+export interface DeviceCapabilities {
+  canSteer: boolean;
 }
 
 export type SessionId = string & { readonly __brand: unique symbol };
@@ -784,12 +789,14 @@ export function decodeDeviceSummary(source: unknown): DeviceSummary {
     summaryString(field(record, 'created_at', 'createdAt', 'pairedAt', 'paired_at')) ?? '';
   const lastSeen = summaryString(field(record, 'last_seen', 'lastSeen'));
   const rawRevoked = field(record, 'revoked', 'revoked_at');
+  const rawCanSteer = field(record, 'can_steer', 'canSteer');
   return {
     id: summaryId(field(record, 'device_id', 'id'), 'device') as DeviceId,
     name: summaryString(field(record, 'name')) ?? '',
     pairedAt,
     ...(lastSeen !== undefined ? { lastSeen } : {}),
     revoked: Boolean(rawRevoked),
+    ...(rawCanSteer !== undefined ? { canSteer: Boolean(rawCanSteer) } : {}),
   };
 }
 
@@ -3906,6 +3913,30 @@ export class WarshaClient
    */
   async removeDevice(deviceId: DeviceId): Promise<void> {
     await this.rpc<unknown>('devices.revoke', { deviceId });
+  }
+
+  /**
+   * `devices.set_can_steer` — owner-only toggle granting or revoking run-steering
+   * authority (`runs.advance`, `runs.followup`, `runs.resume`, `gates.changes`) on a
+   * paired device. Persists across daemon restarts in SQLite `pairing_devices.can_steer`.
+   */
+  async setDeviceCanSteer(deviceId: DeviceId, canSteer: boolean): Promise<void> {
+    await this.rpc<unknown>('devices.set_can_steer', {
+      device_id: deviceId,
+      can_steer: canSteer,
+    });
+  }
+
+  /**
+   * `devices.capabilities` — returns whether the caller's authenticated session is
+   * authorized to steer runs (`canSteer`).
+   */
+  async deviceCapabilities(): Promise<DeviceCapabilities> {
+    const result = await this.rpc<unknown>('devices.capabilities');
+    const record = summaryObject(result, 'device_capabilities');
+    return {
+      canSteer: Boolean(field(record, 'can_steer', 'canSteer')),
+    };
   }
 
   /**

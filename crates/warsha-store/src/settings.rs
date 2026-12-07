@@ -29,7 +29,7 @@ use warsha_core::ProjectPermissions;
 
 use crate::{
     column_int, column_opt_int, column_opt_text, column_text, repair_provider_last_test,
-    repair_settings_expiry, Result, StoreError,
+    repair_settings_can_steer, repair_settings_expiry, Result, StoreError,
 };
 
 // --------------------------------------------------------------- stored rows
@@ -105,6 +105,11 @@ pub struct StoredPairing {
     /// Unix seconds after which the secret stops authenticating; `None` for a
     /// record the legacy `pairing.create` path wrote.
     pub expires_at: Option<u64>,
+    /// Whether the owner explicitly granted this paired phone steering rights
+    /// (`runs.advance` / `runs.followup` / `runs.resume` / `gates.changes`).
+    /// Defaults to `false` (view + gate approvals only).
+    #[serde(default)]
+    pub can_steer: bool,
 }
 
 impl fmt::Debug for StoredPairing {
@@ -115,6 +120,7 @@ impl fmt::Debug for StoredPairing {
             .field("created_at", &self.created_at)
             .field("revoked", &self.revoked)
             .field("expires_at", &self.expires_at)
+            .field("can_steer", &self.can_steer)
             .finish()
     }
 }
@@ -353,6 +359,7 @@ impl SettingsRepo {
             .execute(&mut *transaction)
             .await?;
         repair_settings_expiry(&mut transaction).await?;
+        repair_settings_can_steer(&mut transaction).await?;
         repair_provider_last_test(&mut transaction).await?;
         transaction.commit().await?;
         Ok(())
@@ -612,17 +619,19 @@ impl SettingsRepo {
             .map(|expires_at| sql_int(expires_at, "pairing_devices.expires_at"))
             .transpose()?;
         sqlx::query(
-            "INSERT INTO pairing_devices (device_id, secret, created_at, revoked, expires_at) \
-             VALUES (?, ?, ?, ?, ?) \
+            "INSERT INTO pairing_devices (device_id, secret, created_at, revoked, expires_at, can_steer) \
+             VALUES (?, ?, ?, ?, ?, ?) \
              ON CONFLICT(device_id) DO UPDATE SET \
              secret = excluded.secret, created_at = excluded.created_at, \
-             revoked = excluded.revoked, expires_at = excluded.expires_at",
+             revoked = excluded.revoked, expires_at = excluded.expires_at, \
+             can_steer = excluded.can_steer",
         )
         .bind(&pairing.device_id)
         .bind(&pairing.secret)
         .bind(sql_int(pairing.created_at, "pairing_devices.created_at")?)
         .bind(i64::from(pairing.revoked))
         .bind(expires_at)
+        .bind(i64::from(pairing.can_steer))
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -631,7 +640,7 @@ impl SettingsRepo {
     /// Every pairing, active and revoked, oldest first.
     pub async fn load_pairings(&self) -> Result<Vec<StoredPairing>> {
         let rows = sqlx::query(
-            "SELECT device_id, secret, created_at, revoked, expires_at FROM pairing_devices \
+            "SELECT device_id, secret, created_at, revoked, expires_at, can_steer FROM pairing_devices \
              ORDER BY created_at ASC, device_id ASC",
         )
         .fetch_all(&self.pool)
@@ -650,6 +659,7 @@ impl SettingsRepo {
                     )?,
                     revoked: column_bool(row, "revoked")?,
                     expires_at,
+                    can_steer: column_bool(row, "can_steer")?,
                 })
             })
             .collect()

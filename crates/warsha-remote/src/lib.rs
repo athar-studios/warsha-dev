@@ -87,6 +87,10 @@ pub struct DeviceIdentity {
     pub created_at: DateTime<Utc>,
     pub revoked: bool,
     pub revoked_at: Option<DateTime<Utc>>,
+    /// Whether the owner explicitly granted this paired device steering authority
+    /// (`runs.advance` / `runs.followup` / `runs.resume` / `gates.changes`).
+    #[serde(default)]
+    pub can_steer: bool,
 }
 
 impl DeviceIdentity {
@@ -105,6 +109,7 @@ impl DeviceIdentity {
             created_at: Utc::now(),
             revoked: false,
             revoked_at: None,
+            can_steer: false,
         })
     }
 }

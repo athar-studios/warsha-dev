@@ -158,7 +158,14 @@ impl WarshaRpc {
         ext: &RpcExtensions,
     ) -> RpcResult<Vec<warsha_remote::DeviceIdentity>> {
         self.authorize(ext, "devices.list").await?;
-        Ok(self.state.devices.list_devices().await)
+        let pairings = self.state.pairings.read().await;
+        let mut devices = self.state.devices.list_devices().await;
+        for device in &mut devices {
+            if let Some(pairing) = pairings.get(&device.device_id.to_string()) {
+                device.can_steer = pairing.can_steer;
+            }
+        }
+        Ok(devices)
     }
 
     pub(crate) async fn pair_device_impl(
@@ -189,6 +196,7 @@ impl WarshaRpc {
             created_at: Utc::now(),
             revoked: false,
             revoked_at: None,
+            can_steer: false,
         };
         // The registry is rebuilt from the `devices` table on the next start, so the
         // row has to land before the in-memory copy: a crash between the two leaves a
@@ -322,6 +330,42 @@ impl WarshaRpc {
         }
         self.save_pairings().await?;
         Ok(())
+    }
+
+    pub(crate) async fn set_device_can_steer_impl(
+        &self,
+        ext: &RpcExtensions,
+        device_id: DeviceId,
+        can_steer: bool,
+    ) -> RpcResult<()> {
+        self.authorize(ext, "devices.set_can_steer").await?;
+        {
+            let mut pairings = self.state.pairings.write().await;
+            let key = device_id.to_string();
+            let existing = pairings
+                .get(&key)
+                .ok_or_else(|| rpc_error(format!("pairing not found for device {device_id}")))?;
+            if existing.revoked {
+                return Err(rpc_error(format!(
+                    "cannot change steering permission for revoked device {device_id}"
+                )));
+            }
+            pairings
+                .set_can_steer(&key, can_steer)
+                .map_err(|e| rpc_error(e.to_string()))?;
+        }
+        self.save_pairings().await?;
+        Ok(())
+    }
+
+    pub(crate) async fn device_capabilities_impl(
+        &self,
+        ext: &RpcExtensions,
+    ) -> RpcResult<DeviceCapabilities> {
+        let actor = self.authorize(ext, "devices.capabilities").await?;
+        Ok(DeviceCapabilities {
+            can_steer: actor.can_steer(),
+        })
     }
 
     pub(crate) async fn list_roles_impl(

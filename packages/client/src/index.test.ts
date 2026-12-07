@@ -1929,6 +1929,7 @@ describe('summary decoding — the snake_case wire into camelCase screens (P0 bl
       name: 'Pixel',
       created_at: '2026-10-28T00:00:00Z',
       revoked: false,
+      can_steer: true,
     };
     const device = decodeDeviceSummary(wire);
     expect(device.id).toBe('9a12c0de-0000-4000-8000-000000000001');
@@ -1936,6 +1937,7 @@ describe('summary decoding — the snake_case wire into camelCase screens (P0 bl
     // No `last_seen` on the wire: it is undefined, not fabricated from `pairedAt`.
     expect(device.lastSeen).toBeUndefined();
     expect(device.revoked).toBe(false);
+    expect(device.canSteer).toBe(true);
 
     // revoked_at is also preserved as revoked: true
     const revokedWire = {
@@ -1957,6 +1959,24 @@ describe('summary decoding — the snake_case wire into camelCase screens (P0 bl
 
     const bare = decodeDeviceSummary({ device_id: 'd', name: 'D' });
     expect(bare.lastSeen).toBeUndefined();
+    expect(bare.canSteer).toBeUndefined();
+  });
+
+  it('calls devices.set_can_steer and decodes devices.capabilities', async () => {
+    const client = createClient('http://127.0.0.1:18443', 'secret');
+    fetchMock
+      .mockResolvedValueOnce(okResponse(null))
+      .mockResolvedValueOnce(okResponse({ can_steer: false }))
+      .mockResolvedValueOnce(okResponse({ can_steer: true }));
+
+    await client.setDeviceCanSteer('dev-1' as DeviceId, true);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toMatchObject({
+      method: 'devices.set_can_steer',
+      params: { device_id: 'dev-1', can_steer: true },
+    });
+
+    await expect(client.deviceCapabilities()).resolves.toEqual({ canSteer: false });
+    await expect(client.deviceCapabilities()).resolves.toEqual({ canSteer: true });
   });
 
   it('refuses a run or device row without an id', () => {

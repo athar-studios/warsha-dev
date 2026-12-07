@@ -59,6 +59,10 @@ async fn every_read_method_refuses_a_caller_with_no_session() {
             rpc.list_devices(&anonymous).await.map(|_| ()),
         ),
         (
+            "devices.capabilities",
+            rpc.device_capabilities(&anonymous).await.map(|_| ()),
+        ),
+        (
             "pairing.list",
             rpc.list_pairings(&anonymous).await.map(|_| ()),
         ),
@@ -138,7 +142,7 @@ async fn every_read_method_refuses_a_caller_with_no_session() {
 
     assert_eq!(
         outcomes.len(),
-        24,
+        25,
         "the read surface the re-audit counted is what this asserts over"
     );
     for (method, outcome) in outcomes {

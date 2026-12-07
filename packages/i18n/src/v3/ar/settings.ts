@@ -231,6 +231,10 @@ export default {
   'settings.devices.last_seen': 'آخر ظهور',
   'settings.devices.status.active': 'نشط',
   'settings.devices.status.revoked': 'ملغى',
+  'settings.devices.steer.on': 'يمكنه توجيه التشغيلات',
+  'settings.devices.steer.off': 'عرض وبوابات فقط',
+  'settings.devices.steer.allow': 'السماح بالتوجيه',
+  'settings.devices.steer.revoke': 'قصر على العرض',
   'settings.devices.revoke': 'إلغاء الوصول',
   'settings.devices.revoke.title': 'إلغاء وصول {name}',
   'settings.devices.revoke.desc':

@@ -59,6 +59,16 @@ export function DevicesSection(): React.ReactElement {
     reload();
   });
 
+  const steerToggleAction = useAction(
+    'settings.device.steer.toggle',
+    async (dev: DeviceSummary) => {
+      if (!client) return;
+      await client.setDeviceCanSteer(dev.id, !dev.canSteer);
+      setStatusMessage(t('settings.common.action_done'));
+      reload();
+    }
+  );
+
   const anyDialogOpen = Boolean(pairOffer) || Boolean(revokeTarget);
 
   if (status === 'loading') {
@@ -149,6 +159,16 @@ export function DevicesSection(): React.ReactElement {
                   </div>
                 </div>
                 <div className="v3-settings-row-meta">
+                  {!dev.revoked && (
+                    <StatusPill
+                      status={dev.canSteer ? 'done' : 'idle'}
+                      label={
+                        dev.canSteer
+                          ? t('settings.devices.steer.on')
+                          : t('settings.devices.steer.off')
+                      }
+                    />
+                  )}
                   <StatusPill
                     status={dev.revoked ? 'failed' : 'done'}
                     label={
@@ -160,14 +180,30 @@ export function DevicesSection(): React.ReactElement {
                 </div>
                 <div className="v3-settings-row-actions">
                   {!dev.revoked && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      data-action="settings.device.revoke.open"
-                      onClick={() => setRevokeTarget(dev)}
-                    >
-                      {t('settings.devices.revoke')}
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={steerToggleAction.pending}
+                        data-action="settings.device.steer.toggle"
+                        data-testid={`device-steer-toggle-${dev.id}`}
+                        onClick={() => {
+                          void steerToggleAction.run(dev);
+                        }}
+                      >
+                        {dev.canSteer
+                          ? t('settings.devices.steer.revoke')
+                          : t('settings.devices.steer.allow')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        data-action="settings.device.revoke.open"
+                        onClick={() => setRevokeTarget(dev)}
+                      >
+                        {t('settings.devices.revoke')}
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>

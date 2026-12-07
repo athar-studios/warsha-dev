@@ -542,6 +542,20 @@ impl WarshaApiServer for WarshaRpc {
         self.revoke_device_impl(ext, device_id).await
     }
 
+    async fn set_device_can_steer(
+        &self,
+        ext: &RpcExtensions,
+        device_id: DeviceId,
+        can_steer: bool,
+    ) -> RpcResult<()> {
+        self.set_device_can_steer_impl(ext, device_id, can_steer)
+            .await
+    }
+
+    async fn device_capabilities(&self, ext: &RpcExtensions) -> RpcResult<DeviceCapabilities> {
+        self.device_capabilities_impl(ext).await
+    }
+
     // Providers
     async fn remove_provider(
         &self,

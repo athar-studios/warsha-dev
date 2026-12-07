@@ -302,6 +302,7 @@ impl Store {
             .map_err(|e| StoreError::Migration(e.to_string()))?;
         let mut transaction = pool.begin().await?;
         repair_settings_expiry(&mut transaction).await?;
+        repair_settings_can_steer(&mut transaction).await?;
         repair_provider_last_test(&mut transaction).await?;
         transaction.commit().await?;
         Ok(())
@@ -1862,6 +1863,24 @@ async fn repair_settings_expiry(connection: &mut sqlx::SqliteConnection) -> Resu
         )
         .execute(&mut *connection)
         .await?;
+    }
+    Ok(())
+}
+
+/// Add the per-pairing `can_steer` column to `pairing_devices` when absent.
+///
+/// Mirrors [`repair_settings_expiry`]: existing pairings default to `0` (`false`,
+/// inspect + gates only) and must be explicitly granted steering by the owner.
+async fn repair_settings_can_steer(connection: &mut sqlx::SqliteConnection) -> Result<()> {
+    let has_can_steer: Option<String> =
+        sqlx::query_scalar("SELECT name FROM pragma_table_info('pairing_devices') WHERE name = ?")
+            .bind("can_steer")
+            .fetch_optional(&mut *connection)
+            .await?;
+    if has_can_steer.is_none() {
+        sqlx::query("ALTER TABLE pairing_devices ADD COLUMN can_steer INTEGER NOT NULL DEFAULT 0")
+            .execute(&mut *connection)
+            .await?;
     }
     Ok(())
 }

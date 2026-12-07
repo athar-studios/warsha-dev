@@ -356,4 +356,20 @@ describe('the run under the owner’s thumb (W4 run controls)', () => {
     expect(screen.queryByTestId('remote-run-artifacts')).toBeNull();
     expect(screen.queryByTestId('remote-run-handoff')).toBeNull();
   });
+
+  it('hides steering controls (advance and follow-up) when devices.capabilities says canSteer is false', async () => {
+    renderRemote({
+      session: SESSION,
+      route: '/run',
+      api: fullApi({
+        deviceCapabilities: () => Promise.resolve({ canSteer: false }),
+      }),
+    });
+    await settle();
+
+    expect(screen.getByTestId('remote-run-controls')).toBeInTheDocument();
+    expect(screen.getByTestId('remote-run-cancel')).toBeInTheDocument();
+    expect(screen.queryByTestId('remote-run-advance')).toBeNull();
+    expect(screen.queryByTestId('remote-followup-form')).toBeNull();
+  });
 });

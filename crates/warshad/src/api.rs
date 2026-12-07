@@ -409,6 +409,17 @@ pub trait WarshaApi {
     #[method(name = "devices.revoke", with_extensions)]
     async fn revoke_device(&self, device_id: DeviceId) -> RpcResult<()>;
 
+    /// Owner-only toggle granting or revoking run-steering authority (`runs.advance`,
+    /// `runs.followup`, `runs.resume`, `gates.changes`) for a paired device, persisted
+    /// in SQLite `pairing_devices.can_steer`.
+    #[method(name = "devices.set_can_steer", with_extensions)]
+    async fn set_device_can_steer(&self, device_id: DeviceId, can_steer: bool) -> RpcResult<()>;
+
+    /// Caller-scoped device capabilities (`can_steer`), so a paired phone knows before
+    /// rendering steering controls whether the owner has granted steering authority.
+    #[method(name = "devices.capabilities", with_extensions)]
+    async fn device_capabilities(&self) -> RpcResult<DeviceCapabilities>;
+
     // Providers
     #[method(name = "providers.remove", with_extensions)]
     async fn remove_provider(&self, name: String) -> RpcResult<ProviderRecord>;
@@ -1442,4 +1453,10 @@ pub struct CreatedGithubRepo {
     pub repo_url: String,
     pub full_name: String,
     pub html_url: String,
+}
+
+/// Caller-scoped capability flags returned by `devices.capabilities`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceCapabilities {
+    pub can_steer: bool,
 }

@@ -107,6 +107,7 @@ function createMockClient(overrides: Partial<WarshaClient> = {}): WarshaClient {
     listDevices: vi.fn().mockResolvedValue(devices),
     startPairing: vi.fn().mockResolvedValue(offer),
     removeDevice: vi.fn().mockResolvedValue(undefined),
+    setDeviceCanSteer: vi.fn().mockResolvedValue(undefined),
     listHarnesses: vi.fn().mockResolvedValue([
       {
         id: 'wf-1',
@@ -609,6 +610,26 @@ describe('SettingsPage (Slice 1)', () => {
     await waitFor(() => expect(screen.getByTestId('device-revoke-dialog')).toBeDefined());
     fireEvent.click(document.querySelector('button[data-action="settings.device.revoke.confirm"]') as HTMLElement);
     await waitFor(() => expect(client.removeDevice).toHaveBeenCalledWith('dev-1'));
+  });
+
+  it('toggles run-steering authority for an active paired device in DevicesSection', async () => {
+    const client = createMockClient({
+      listDevices: vi.fn().mockResolvedValue([
+        {
+          id: 'dev-1' as DeviceId,
+          name: 'Phone Alpha',
+          pairedAt: '2026-10-05T07:00:00.000Z',
+          lastSeen: '2026-10-05T07:10:00.000Z',
+          revoked: false,
+          canSteer: false,
+        },
+      ]),
+    });
+    renderSettings('/settings/devices', client);
+    await waitFor(() => expect(screen.getByTestId('device-steer-toggle-dev-1')).toBeDefined());
+
+    fireEvent.click(screen.getByTestId('device-steer-toggle-dev-1'));
+    await waitFor(() => expect(client.setDeviceCanSteer).toHaveBeenCalledWith('dev-1', true));
   });
 
   it('renders empty state when no devices are paired in DevicesSection', async () => {

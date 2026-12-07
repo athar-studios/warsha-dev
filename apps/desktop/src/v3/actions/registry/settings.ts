@@ -103,6 +103,12 @@ export const ACTIONS: readonly ActionDef[] = [
     effect: 'rpc',
     rpc: ['devices.revoke'],
   },
+  {
+    id: 'settings.device.steer.toggle',
+    labelKey: 'settings.devices.steer.allow',
+    effect: 'rpc',
+    rpc: ['devices.set_can_steer'],
+  },
 
   // Permissions section
   {

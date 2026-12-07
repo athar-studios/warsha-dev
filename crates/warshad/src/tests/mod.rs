@@ -236,6 +236,8 @@ pub(super) async fn test_state_with_all_seams(
         default_kit,
     );
 
+    let loaded_pairings = settings.load_pairings().await.unwrap_or_default();
+
     let state = Arc::new(DaemonState {
         config,
         store: store.clone(),
@@ -266,7 +268,7 @@ pub(super) async fn test_state_with_all_seams(
         )),
         preferences: Arc::new(RwLock::new(InMemoryPreferenceStore::new())),
         stored_preferences: Arc::new(RwLock::new(HashMap::new())),
-        pairings: Arc::new(RwLock::new(InMemoryPairingStore::new())),
+        pairings: Arc::new(RwLock::new(loaded_pairings)),
         // A state built by hand is a state under test: no OS keychain is
         // reached, and a test that adds a provider can read its key back.
         secrets: secrets.unwrap_or_else(|| Arc::new(InMemorySecretStore::new())),

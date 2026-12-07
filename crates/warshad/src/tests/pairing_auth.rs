@@ -589,6 +589,98 @@ async fn m3_explicit_steering_pairing_may_steer_but_never_writes_owner_preferenc
     assert_eq!(rpc_error_code(&pref_err), auth::rpc_codes::FORBIDDEN);
 }
 
+#[tokio::test]
+async fn owner_can_grant_and_revoke_device_steering_persisted_across_restart() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state.clone());
+
+    let data = fresh_pairing_data();
+    let secret = data.secret_token();
+    let device_id = data.device_id;
+    rpc.pair_device(&owner_ext(), data)
+        .await
+        .expect("owner pairs device");
+
+    let mut paired_ext = RpcExtensions::default();
+    let initial_actor = state
+        .sessions
+        .resolve_at(&secret, &state.active_pairings().await, now_epoch_secs())
+        .expect("paired actor resolves");
+    paired_ext.insert(initial_actor);
+
+    // Default: paired phone cannot steer (`can_steer: false`), and cannot grant itself steering.
+    assert!(
+        !rpc.device_capabilities(&paired_ext)
+            .await
+            .expect("capabilities")
+            .can_steer
+    );
+    let self_grant_err = rpc
+        .set_device_can_steer(&paired_ext, device_id, true)
+        .await
+        .expect_err("paired device must not call owner-only devices.set_can_steer");
+    assert_eq!(rpc_error_code(&self_grant_err), auth::rpc_codes::FORBIDDEN);
+
+    // Owner grants steering -> capabilities and devices.list reflect true, and it survives restart.
+    rpc.set_device_can_steer(&owner_ext(), device_id, true)
+        .await
+        .expect("owner grants steering");
+    let listed = rpc.list_devices(&owner_ext()).await.expect("list devices");
+    let row = listed
+        .iter()
+        .find(|d| d.device_id == device_id)
+        .expect("device listed");
+    assert!(row.can_steer);
+
+    drop(rpc);
+    let (restarted, _store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(restarted.clone());
+    let restarted_actor = restarted
+        .sessions
+        .resolve_at(
+            &secret,
+            &restarted.active_pairings().await,
+            now_epoch_secs(),
+        )
+        .expect("paired actor resolves after restart");
+    assert!(restarted_actor.can_steer());
+
+    let mut restarted_paired_ext = RpcExtensions::default();
+    restarted_paired_ext.insert(restarted_actor);
+    assert!(
+        rpc.device_capabilities(&restarted_paired_ext)
+            .await
+            .expect("capabilities after restart")
+            .can_steer
+    );
+    let listed_after = rpc
+        .list_devices(&owner_ext())
+        .await
+        .expect("list after restart");
+    assert!(
+        listed_after
+            .iter()
+            .find(|d| d.device_id == device_id)
+            .expect("device listed after restart")
+            .can_steer
+    );
+
+    // Owner revokes steering -> persists as false.
+    rpc.set_device_can_steer(&owner_ext(), device_id, false)
+        .await
+        .expect("owner revokes steering");
+    let after_revoke_actor = restarted
+        .sessions
+        .resolve_at(
+            &secret,
+            &restarted.active_pairings().await,
+            now_epoch_secs(),
+        )
+        .expect("paired actor still valid");
+    assert!(!after_revoke_actor.can_steer());
+}
+
 /// A role-routing config with no targets, for a test that only needs it to parse.
 fn role_config() -> RoleRoutingConfig {
     RoleRoutingConfig {

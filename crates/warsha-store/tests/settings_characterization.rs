@@ -755,6 +755,7 @@ async fn save_and_load_pairings_keeps_revoked_rows<S: SettingsOps>() {
         created_at: 1_700_000_000,
         revoked: false,
         expires_at: Some(1_700_000_600),
+        can_steer: false,
     };
     let second = StoredPairing {
         device_id: "device-2".to_string(),
@@ -762,6 +763,7 @@ async fn save_and_load_pairings_keeps_revoked_rows<S: SettingsOps>() {
         created_at: 1_700_000_100,
         revoked: true,
         expires_at: None,
+        can_steer: true,
     };
     store.save_pairing(&first).await.expect("the first row");
     store.save_pairing(&second).await.expect("the second row");
@@ -800,6 +802,7 @@ async fn save_and_load_pairings_preserves_the_expiry<S: SettingsOps>() {
         created_at: 1_700_000_000,
         revoked: false,
         expires_at: Some(1_700_000_600),
+        can_steer: false,
     };
     let permanent = StoredPairing {
         device_id: "device-2".to_string(),
@@ -807,6 +810,7 @@ async fn save_and_load_pairings_preserves_the_expiry<S: SettingsOps>() {
         created_at: 1_700_000_100,
         revoked: false,
         expires_at: None,
+        can_steer: true,
     };
     store
         .save_pairing(&expiring)
@@ -821,6 +825,22 @@ async fn save_and_load_pairings_preserves_the_expiry<S: SettingsOps>() {
     assert_eq!(loaded, vec![expiring, permanent]);
     assert_eq!(loaded[0].expires_at, Some(1_700_000_600));
     assert_eq!(loaded[1].expires_at, None);
+    assert!(!loaded[0].can_steer);
+    assert!(loaded[1].can_steer);
+
+    // Toggling `can_steer` persists cleanly across updates.
+    let updated_steer = StoredPairing {
+        can_steer: true,
+        ..loaded[0].clone()
+    };
+    store
+        .save_pairing(&updated_steer)
+        .await
+        .expect("can_steer true lands");
+    assert!(
+        store.load_pairings().await.expect("reload")[0].can_steer,
+        "can_steer must persist as true"
+    );
 
     // A rewrite replaces the deadline rather than keeping the old one.
     let extended = StoredPairing {
@@ -850,6 +870,7 @@ async fn migration_applies_to_an_empty_and_a_legacy_database<S: SettingsOps>() {
         created_at: 1_700_000_000,
         revoked: false,
         expires_at: None,
+        can_steer: false,
     };
     empty
         .save_pairing(&fresh_row)
@@ -896,6 +917,7 @@ async fn migration_applies_to_an_empty_and_a_legacy_database<S: SettingsOps>() {
         "legacy row expires at {expires_at}, not ~10 minutes after {before}"
     );
     assert!(!rows[0].revoked);
+    assert!(!rows[0].can_steer);
 
     // The other settings tables are there too, so one migrate leaves a usable
     // schema behind on a legacy file.
@@ -1339,6 +1361,7 @@ fn debug_redacts_the_pairing_secret() {
         created_at: 42,
         revoked: false,
         expires_at: None,
+        can_steer: false,
     };
     let rendered = format!("{pairing:?}");
     assert!(rendered.contains("device-1"));

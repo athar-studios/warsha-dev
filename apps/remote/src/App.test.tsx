@@ -5,12 +5,15 @@
 // line in both languages, `<html lang>`/`<html dir>` — because the phone's redesign must not break the way
 // B4's harness finds it (docs/design/REDESIGN.md §10: the *pixels* are regenerated, the anchors are not
 // rewritten).
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { LocaleProvider } from '@warsha/i18n';
+import { BrowserRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
+import App from './App';
 import type { WarshaNativeBridge } from './session';
-import { SESSION, renderRemote, settle, stubApi } from './testkit';
+import { SESSION, memoryStore, renderRemote, settle, stubApi } from './testkit';
 
 describe('the bench shell', () => {
   it('is the region the visual harness waits for, with its chrome around the screen', async () => {
@@ -279,6 +282,27 @@ describe('the address bar after a pairing hand-off', () => {
     expect(window.location.search).toMatch(/[?&]run=/);
     // And nowhere else on the page repeats it.
     expect(document.body.textContent).not.toContain('sekrit-token-abcdef');
+  });
+
+  it('persists a URL pairing session to storage even when LocationSync strips query params first', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?server=http%3A%2F%2F127.0.0.1%3A8766&token=sekrit-token-abcdef&project=proj-1&run=run-1'
+    );
+    const sessionStore = memoryStore();
+
+    render(
+      <LocaleProvider initialLocale="ar" storage={memoryStore()}>
+        <BrowserRouter>
+          <App store={sessionStore} themeStore={memoryStore()} api={stubApi()} />
+        </BrowserRouter>
+      </LocaleProvider>
+    );
+    await settle();
+
+    expect(window.location.search).not.toContain('sekrit-token-abcdef');
+    expect(sessionStore.values['warsha.remote.session']).toContain('sekrit-token-abcdef');
   });
 });
 

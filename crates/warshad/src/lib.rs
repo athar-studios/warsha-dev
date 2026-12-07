@@ -117,11 +117,11 @@ pub(crate) use api::provider_model;
 pub(crate) use api::{default_base_url_for_kind, non_empty, provider_endpoint};
 pub use api::{
     AgentState, AuthCompleteResponse, AuthStartResponse, AuthStatus, BudgetStatus, ClonedRepo,
-    CodingBackendDiagnostics, CodingBackendSummary, CostEstimate, CreatedGithubRepo, GateSummary,
-    GateSummaryState, GithubStatus, HealthCapabilities, HealthResponse, PreparedFolder,
-    ProviderQuotaStatus, ProviderRecord, QuotaState, RepoStatus, RoleRoutingConfig,
-    RoutingTargetConfig, SubscriptionWindow, ToolRulesReply, UsageRow, UsageTimeRow,
-    WarshaApiServer, WindowUsage,
+    CodingBackendDiagnostics, CodingBackendSummary, CostEstimate, CreatedGithubRepo,
+    DeviceCapabilities, GateSummary, GateSummaryState, GithubStatus, HealthCapabilities,
+    HealthResponse, PreparedFolder, ProviderQuotaStatus, ProviderRecord, QuotaState, RepoStatus,
+    RoleRoutingConfig, RoutingTargetConfig, SubscriptionWindow, ToolRulesReply, UsageRow,
+    UsageTimeRow, WarshaApiServer, WindowUsage,
 };
 // --- end P-H1 A1 ---
 
@@ -223,10 +223,10 @@ use warsha_backends::BackendFactory;
 use warsha_core::{RoleRouting, RoutingTarget};
 #[cfg(test)]
 use warsha_pipeline::{
-    BackendKind, InMemoryCrashReportStore, InMemoryMcpManager, InMemoryPairingStore,
-    InMemoryPreferenceStore, InMemoryProcessManager, InMemoryStoreReviewStore, LivePreviewManager,
-    McpApprovals, McpManager, ProcessManager, RoutineRegistry, RoutineRunner, RoutineScheduler,
-    RunAgentSessions, StaticPermissions,
+    BackendKind, InMemoryCrashReportStore, InMemoryMcpManager, InMemoryPreferenceStore,
+    InMemoryProcessManager, InMemoryStoreReviewStore, LivePreviewManager, McpApprovals, McpManager,
+    ProcessManager, RoutineRegistry, RoutineRunner, RoutineScheduler, RunAgentSessions,
+    StaticPermissions,
 };
 #[cfg(test)]
 use warsha_providers::{ProviderRouter, SecretStore};

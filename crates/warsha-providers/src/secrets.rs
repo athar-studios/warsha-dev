@@ -1320,15 +1320,47 @@ mod tests {
                 & 0o777;
             assert_eq!(key_mode, 0o600);
 
-            let sym_tmp = tempfile::tempdir().expect("sym dir");
-            let decoy = sym_tmp.path().join("decoy.json");
-            std::fs::write(&decoy, "{}").expect("decoy");
-            let link_path = sym_tmp.path().join(SECRETS_MAP_FILE);
-            std::os::unix::fs::symlink(&decoy, &link_path).expect("symlink");
-            let sym_store = EncryptedFileSecretStore::new(sym_tmp.path()).expect("sym store");
-            assert!(sym_store.store("x", "sk-123").await.is_err());
-            assert!(sym_store.load("x").await.is_err());
-            assert!(sym_store.delete("x").await.is_err());
+            let real_dir = tempfile::tempdir().expect("real dir");
+            let real_store = EncryptedFileSecretStore::new(real_dir.path()).expect("real store");
+            real_store
+                .store("x", "sk-real-secret")
+                .await
+                .expect("seed real encrypted store");
+
+            // Case 1: map file is a symlink to a valid, decryptable map (with real key copied).
+            let sym_map_dir = tempfile::tempdir().expect("sym map dir");
+            std::fs::copy(
+                real_dir.path().join(SECRETS_KEY_FILE),
+                sym_map_dir.path().join(SECRETS_KEY_FILE),
+            )
+            .expect("copy key");
+            std::os::unix::fs::symlink(
+                real_dir.path().join(SECRETS_MAP_FILE),
+                sym_map_dir.path().join(SECRETS_MAP_FILE),
+            )
+            .expect("symlink map");
+            let sym_map_store =
+                EncryptedFileSecretStore::new(sym_map_dir.path()).expect("sym map store");
+            assert!(sym_map_store.store("y", "sk-123").await.is_err());
+            assert!(sym_map_store.load("x").await.is_err());
+            assert!(sym_map_store.delete("x").await.is_err());
+
+            // Case 2: key file is a symlink to a valid 32-byte key (with real map copied).
+            let sym_key_dir = tempfile::tempdir().expect("sym key dir");
+            std::fs::copy(
+                real_dir.path().join(SECRETS_MAP_FILE),
+                sym_key_dir.path().join(SECRETS_MAP_FILE),
+            )
+            .expect("copy map");
+            std::os::unix::fs::symlink(
+                real_dir.path().join(SECRETS_KEY_FILE),
+                sym_key_dir.path().join(SECRETS_KEY_FILE),
+            )
+            .expect("symlink key");
+            let sym_key_store =
+                EncryptedFileSecretStore::new(sym_key_dir.path()).expect("sym key store");
+            assert!(sym_key_store.load("x").await.is_err());
+            assert!(sym_key_store.store("y", "sk-456").await.is_err());
         }
     }
 }

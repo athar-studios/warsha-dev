@@ -1169,6 +1169,16 @@ pub async fn clone_repository(
     folder_name: Option<&str>,
     github_token: Option<&str>,
 ) -> Result<(PathBuf, Option<String>)> {
+    clone_repository_with_env(source, dest_parent, folder_name, github_token, &[]).await
+}
+
+async fn clone_repository_with_env(
+    source: &str,
+    dest_parent: &Path,
+    folder_name: Option<&str>,
+    github_token: Option<&str>,
+    extra_env: &[(&str, &str)],
+) -> Result<(PathBuf, Option<String>)> {
     if !dest_parent.is_dir() {
         return Err(WorktreeError::Io(std::io::Error::new(
             std::io::ErrorKind::NotFound,
@@ -1215,6 +1225,9 @@ pub async fn clone_repository(
 
     let mut cmd = tokio::process::Command::new("git");
     cmd.env("GIT_TERMINAL_PROMPT", "0");
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
     let token_clean = github_token.map(str::trim).filter(|t| !t.is_empty());
     if is_github_https {
         if let Some(token) = token_clean {
@@ -2082,50 +2095,74 @@ mod e3 {
         use std::io::{Read, Write};
         use std::net::TcpListener;
 
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
-        listener.set_nonblocking(true).expect("nonblocking");
-        let addr = listener.local_addr().expect("addr");
-        let handle = std::thread::spawn(move || {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-            let mut stream = loop {
-                match listener.accept() {
-                    Ok((s, _)) => break s,
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        assert!(
-                            std::time::Instant::now() < deadline,
-                            "timed out waiting for git clone HTTP request"
-                        );
-                        std::thread::sleep(std::time::Duration::from_millis(10));
+        for (source_url, rewrite_prefix) in [
+            (
+                "https://evil.example/non-github.git",
+                "https://evil.example/",
+            ),
+            (
+                "https://github.com.evil.example/org/repo.git",
+                "https://github.com.evil.example/",
+            ),
+            ("https://github.com/org/repo.git", "https://github.com/"),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+            listener.set_nonblocking(true).expect("nonblocking");
+            let addr = listener.local_addr().expect("addr");
+            let handle = std::thread::spawn(move || {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+                let mut stream = loop {
+                    match listener.accept() {
+                        Ok((s, _)) => break s,
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                            assert!(
+                                std::time::Instant::now() < deadline,
+                                "timed out waiting for git clone HTTP request"
+                            );
+                            std::thread::sleep(std::time::Duration::from_millis(10));
+                        }
+                        Err(e) => panic!("accept failed: {e}"),
                     }
-                    Err(e) => panic!("accept failed: {e}"),
-                }
-            };
-            let _ = stream.set_nonblocking(false);
-            let mut buf = [0u8; 4096];
-            let n = stream.read(&mut buf).unwrap_or(0);
-            let req = String::from_utf8_lossy(&buf[..n]).to_string();
-            let _ = stream.write_all(
-                b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
-            );
-            let _ = stream.flush();
-            drop(stream);
-            req
-        });
+                };
+                let _ = stream.set_nonblocking(false);
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let _ = stream.write_all(
+                    b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+                );
+                let _ = stream.flush();
+                drop(stream);
+                req
+            });
 
-        let tmp = tempfile::tempdir().expect("tmp");
-        let dest = tmp.path().join("dest");
-        std::fs::create_dir_all(&dest).expect("dest");
-        let url = format!("http://{addr}/non-github.git");
-        let _ = clone_repository(&url, &dest, Some("victim"), Some("ghp_clone_secret_m2")).await;
-        let received = handle.join().expect("server");
-        assert!(
-            !received.is_empty(),
-            "mock HTTP server must have received request"
-        );
-        let lower = received.to_ascii_lowercase();
-        assert!(
-            !lower.contains("authorization:") && !received.contains("ghp_clone_secret_m2"),
-            "non-GitHub clone server received Authorization header: {received}"
-        );
+            let tmp = tempfile::tempdir().expect("tmp");
+            let dest = tmp.path().join("dest");
+            std::fs::create_dir_all(&dest).expect("dest");
+            // Rewrite the HTTPS URL to our loopback HTTP listener via git's own
+            // `url.*.insteadOf` config. Under the pre-M2 bare `http.extraHeader`,
+            // git attaches `Authorization: Basic ...` to all three requests; under M2,
+            // non-GitHub hosts attach no header at all and `http.https://github.com/.extraHeader`
+            // does not leak onto a non-`https://github.com/` target.
+            let git_param = format!("'url.http://{addr}/.insteadOf={rewrite_prefix}'");
+            let _ = clone_repository_with_env(
+                source_url,
+                &dest,
+                Some("victim"),
+                Some("ghp_clone_secret_m2"),
+                &[("GIT_CONFIG_PARAMETERS", &git_param)],
+            )
+            .await;
+            let received = handle.join().expect("server");
+            assert!(
+                !received.is_empty(),
+                "mock HTTP server must have received request for {source_url}"
+            );
+            let lower = received.to_ascii_lowercase();
+            assert!(
+                !lower.contains("authorization:") && !received.contains("ghp_clone_secret_m2"),
+                "non-GitHub target for {source_url} received Authorization header: {received}"
+            );
+        }
     }
 }

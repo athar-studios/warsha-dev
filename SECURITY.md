@@ -209,7 +209,9 @@ caller crosses, and what enforces each one today:
   (`can_steer: false`), a paired device can inspect runs and approve/reject gates (`gates.approve`,
   `gates.reject`) or cancel (`runs.cancel`), while prompt-steering and stage-driving RPCs (`runs.followup`,
   `gates.changes`, `runs.advance`, `runs.resume`) require `Owner` or explicit `can_steer: true` on the
-  pairing record (`crates/warshad/src/rpc_runs.rs`). Note that `gates.approve` on a permissive run mode or
+  pairing record (`crates/warshad/src/rpc_runs.rs`), toggled by the owner via `devices.set_can_steer`
+  (Desktop Settings › Devices) and queried by paired clients via `devices.capabilities` so `apps/remote`
+  hides steering controls when unauthorized. Note that `gates.approve` on a permissive run mode or
   an explicit `can_steer: true` pairing still reaches code execution in the workspace, so treat pairing
   tokens and steering grants with care.
 - **Browser-integrated agents (WebMCP)**: an assistant built into the browser, running in the same window,

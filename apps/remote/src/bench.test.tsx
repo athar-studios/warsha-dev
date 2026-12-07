@@ -4,12 +4,12 @@
 // These are the provider's promises (docs/design/REDESIGN.md §7 and §4's deep-linkable state), tested
 // through the shell because the shell is what makes them visible: a queue the owner never sees is a queue
 // that does not exist.
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { GateSummary, Stage } from '@warsha/client';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-
+import { RemoteProvider, useRemote } from './bench';
 import {
   PROJECT,
   RUN,
@@ -242,5 +242,54 @@ describe('capability gating', () => {
 
     expect(callsOf(api)).toContain('getRunArtifacts');
     expect(callsOf(api)).toContain('listDevices');
+  });
+
+  it('adapts a real WarshaClient without infinite recursion on inherited RPC methods', async () => {
+    const rpcMethods: string[] = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { id?: number; method?: string };
+      const method = body.method ?? '';
+      rpcMethods.push(method);
+      const resultByMethod: Record<string, unknown> = {
+        health: { ok: true, version: '0.3.1', status: 'ok', providers: { configured: 1, healthy: 1 } },
+        'devices.capabilities': { can_steer: false },
+        'projects.list': [],
+        'devices.list': [],
+        'mcp.approvals.list': [],
+      };
+      return new Response(
+        JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, result: resultByMethod[method] ?? null }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    });
+
+    function Probe() {
+      const { connection, advanceCurrentRun, approvalsState } = useRemote();
+      return (
+        <div data-testid="real-client-probe">
+          {connection}:{approvalsState}:{advanceCurrentRun === null ? 'no-steer' : 'steer'}
+        </div>
+      );
+    }
+
+    try {
+      render(
+        <RemoteProvider
+          session={SESSION}
+          onPair={() => null}
+          onUnpair={() => {}}
+          openEvents={() => ({ close: () => {} })}
+        >
+          <Probe />
+        </RemoteProvider>
+      );
+      await settle();
+
+      expect(screen.getByTestId('real-client-probe').textContent).toBe('online:ready:no-steer');
+      expect(rpcMethods).toContain('devices.capabilities');
+      expect(rpcMethods).toContain('mcp.approvals.list');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

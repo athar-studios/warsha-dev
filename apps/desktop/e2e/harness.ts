@@ -119,10 +119,12 @@ export const RPC_METHODS = [
   'integrations.github_poll',
   'coding_backends.list',
   'coding_backends.test',
+  'devices.capabilities',
   'devices.list',
   'devices.pair',
   'devices.pair-start',
   'devices.revoke',
+  'devices.set_can_steer',
   'experts.list',
   'experts.persona',
   'experts.save',
@@ -738,12 +740,14 @@ const DEVICES = [
     name: 'Warsha-Desktop',
     pairedAt: '2026-10-01T08:00:00.000Z',
     lastSeen: '2026-10-05T09:40:00.000Z',
+    can_steer: false,
   },
   {
     id: 'dev-phone',
     name: 'هاتف المالك',
     pairedAt: '2026-10-02T10:00:00.000Z',
     lastSeen: '2026-10-05T09:44:00.000Z',
+    can_steer: false,
   },
 ];
 
@@ -2156,6 +2160,14 @@ export function rpcResult(
     case 'roles.set':
     case 'devices.revoke':
       return { ok: true, result: null };
+    case 'devices.set_can_steer': {
+      const p = (params ?? {}) as { device_id?: string; can_steer?: boolean };
+      const target = DEVICES.find((d) => d.id === p.device_id);
+      if (target && typeof p.can_steer === 'boolean') target.can_steer = p.can_steer;
+      return { ok: true, result: null };
+    }
+    case 'devices.capabilities':
+      return { ok: true, result: { can_steer: false } };
     case 'budget.show':
       return { ok: true, result: BUDGET };
     case 'roles.list':
