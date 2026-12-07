@@ -1,3 +1,9 @@
+## D-RN-S-1 — connect Secretary interview completion to Inbox approval and live gate progression (2026-12-07)
+- Direct-only owner mandate (`chain-s-e2e`); self-review not independent; local `r-next/integration` merge only (`main` untouched, no push/publish).
+- Home interview start records the project budget up front (`setProjectBudget`), and `SecretaryInterview` records `setPendingStart(projectId, { idea: outcome.idea_text, budgetCents })` with a localized Inbox button only when the interview completes, preserving the existing rule that manually approving a standalone staffing proposal without `pendingStart` does not unexpectedly start a run.
+- All Secretary interview, StaffingDecisions, and Inbox gate-action catch paths map errors via `describeRpcError` so transient upstream 5xx/outage messages never surface raw JSON-RPC plumbing or HTTP status codes.
+- `InboxPage` refreshes on a 500ms interval only while a non-terminal run has no pending gate at its current stage, and reloads immediately via `onRunStarted`, bridging the asynchronous `Idea -> GateA` and inter-gate advancement gap without continuous polling when Inbox is idle or parked at a gate.
+
 ## D-RN-HO-1 — serialize starts, keep raw provider plumbing out of Simple mode, decouple Secretary cap (2026-12-07)
 - Direct-only owner mandate (`hands-on-fixes`); self-review not independent; local `r-next/integration` merge only (`main` untouched, no push/publish).
 - Home composer start actions use a synchronous ref guard alongside React `pending` state and hold the project created by an in-progress idea until `interview.start` / `staffing.restaff` succeeds, so rapid double clicks and retries after transient provider failures never create duplicate projects.
