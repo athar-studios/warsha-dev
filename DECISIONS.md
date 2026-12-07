@@ -3,7 +3,7 @@
 - Decision: any run/agent cell on the Factory screen shows a name the owner chose (project name) or a role name, never a run id or `<id>:owner`; an unnamed project shows a plain placeholder. Every Linux/Windows installer built for a verification is written to PROGRESS.md with bytes and SHA256 so a verifier can match it.
 - Why: the SAD/TAH verification (CLEAR) listed O-1 (ids in the Agent/Run columns), L-1 (builds not in the ledger), SH-2 (CSS test only read rule text) and N-1 (harness counter too broad).
 - SH-2 trade-off: jsdom computes `white-space` from injected CSS text, so the test proves the rule reaches the rendered elements but is not a browser layout test; the real-browser run covers that.
-- Self-review only (not independent). The THA Linux build is recorded below the entry once built.
+- Self-review only (not independent). THA build from 942aac6 (code tip; the docs-only commit after it changes no binary) = 18,840,550 bytes, SHA256 `3a0dc115e707052a46b6d909a24a7e8136a08ea650c4601155bcdbe80e700acc`, 17 entries.
 
 ## D-RN-TAH-1 — Windows unsigned bundle + Chain TAH full EN/AR re-proof (2026-12-07)
 
