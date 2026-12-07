@@ -1966,12 +1966,30 @@ export interface PluginDefinition {
   source: string;
 }
 
+export interface SpecKitTopicEntry {
+  topic: string;
+  status: string;
+  value: string;
+}
+
+export interface StructuredSpecKit {
+  problem: string;
+  target_users: string;
+  key_features: string[];
+  technical_constraints: string;
+  success_criteria: string[];
+  language: string;
+  topics: SpecKitTopicEntry[];
+  restaff_requests: string[];
+}
+
 export interface StaffingProposalRecord {
   project_id: string;
   revision: number;
   status: 'proposed' | 'approved';
   proposal: {
     spec_kit: string;
+    spec_kit_structured?: StructuredSpecKit | null;
     hr_consultant: string;
     hr_assessment?: string;
     roster: { members: { expert_id: string; role: string; core: boolean }[] };

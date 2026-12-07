@@ -113,6 +113,32 @@ pub struct TeamRoster {
     pub status: RosterStatus,
 }
 
+/// One Direction Card topic entry carried in structured form so the UI never
+/// has to guess section boundaries inside line-based prose.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpecKitTopicEntry {
+    pub topic: String,
+    pub status: String,
+    pub value: String,
+}
+
+/// Structured copy of a finalized interview Brief + Direction Card (plus any
+/// owner re-staffing notes). Keeps `spec_kit` untouched for the pipeline while
+/// eliminating V1 label mis-attribution in the desktop team card.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StructuredSpecKit {
+    pub problem: String,
+    pub target_users: String,
+    pub key_features: Vec<String>,
+    pub technical_constraints: String,
+    pub success_criteria: Vec<String>,
+    pub language: String,
+    #[serde(default)]
+    pub topics: Vec<SpecKitTopicEntry>,
+    #[serde(default)]
+    pub restaff_requests: Vec<String>,
+}
+
 /// What the owner sees before any work starts: the roster, and a provisioning
 /// record for every rostered agent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +149,8 @@ pub struct StaffingProposal {
     pub prompt_version: String,
     #[serde(default)]
     pub spec_kit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spec_kit_structured: Option<StructuredSpecKit>,
     #[serde(default)]
     pub hr_consultant: String,
     #[serde(default)]
@@ -364,6 +392,7 @@ pub fn propose_staffing(assessment: &ProjectAssessment) -> StaffingProposal {
         provisioning,
         prompt_version: STAFFING_PROMPT_VERSION.to_string(),
         spec_kit: String::new(),
+        spec_kit_structured: None,
         hr_consultant: HR_EXPERT_ID.to_string(),
         hr_assessment: String::new(),
     }

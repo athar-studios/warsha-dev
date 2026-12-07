@@ -172,6 +172,106 @@ async fn second_restaff_assessment_is_written_in_the_project_language() {
     }
 }
 
+#[tokio::test]
+async fn home_restaff_spec_kit_does_not_repeat_the_idea_line() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, store) = crate::tests::test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state);
+    let owner = owner();
+
+    // Case 1: Home derives name === description for a short idea.
+    let same = warsha_core::Project {
+        id: ProjectId::new(),
+        name: "Build an offline Pomodoro timer".into(),
+        description: "Build an offline Pomodoro timer".into(),
+        language: "en".into(),
+        ..Default::default()
+    };
+    store.create_project(&same).await.unwrap();
+    let res = rpc.restaff_staffing(&owner, same.id, None).await.unwrap();
+    assert_eq!(
+        res["proposal"]["spec_kit"].as_str().unwrap(),
+        "Build an offline Pomodoro timer"
+    );
+
+    // Case 2: Home truncates firstLine to 60 chars, so description starts with name.
+    let long_idea = "Build a focused offline Pomodoro timer for students working late at night\nWith calm colors";
+    let prefix = warsha_core::Project {
+        id: ProjectId::new(),
+        name: long_idea.lines().next().unwrap().chars().take(60).collect(),
+        description: long_idea.into(),
+        language: "en".into(),
+        ..Default::default()
+    };
+    store.create_project(&prefix).await.unwrap();
+    let res2 = rpc.restaff_staffing(&owner, prefix.id, None).await.unwrap();
+    assert_eq!(res2["proposal"]["spec_kit"].as_str().unwrap(), long_idea);
+
+    // Case 3: Distinct name + description from NewProjectDialog keeps both.
+    let distinct = warsha_core::Project {
+        id: ProjectId::new(),
+        name: "Pomodoro".into(),
+        description: "Build a calm focus timer".into(),
+        language: "en".into(),
+        ..Default::default()
+    };
+    store.create_project(&distinct).await.unwrap();
+    let res3 = rpc
+        .restaff_staffing(&owner, distinct.id, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        res3["proposal"]["spec_kit"].as_str().unwrap(),
+        "Pomodoro\nBuild a calm focus timer"
+    );
+}
+
+#[tokio::test]
+async fn restaff_preserves_structured_spec_kit_and_appends_owner_note() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, store) = crate::tests::test_state(temp.path()).await;
+    let project = warsha_core::Project {
+        id: ProjectId::new(),
+        name: "Focus".into(),
+        language: "en".into(),
+        ..Default::default()
+    };
+    store.create_project(&project).await.unwrap();
+    let mut proposal =
+        crate::staffing::propose_staffing(&crate::staffing::assess_brief(project.id.0, "timer"));
+    proposal.spec_kit = "Problem: Line 1\nTarget Users: everyone\nTarget Users: Students\nKey Features:\n- Timer\nTechnical Constraints: Static\nSuccess Criteria:\n- Works\nLanguage: en\nDirection Card:\n- audience [covered]: Students".into();
+    proposal.spec_kit_structured = Some(crate::staffing::StructuredSpecKit {
+        problem: "Line 1\nTarget Users: everyone".into(),
+        target_users: "Students".into(),
+        key_features: vec!["Timer".into()],
+        technical_constraints: "Static".into(),
+        success_criteria: vec!["Works".into()],
+        language: "en".into(),
+        topics: vec![crate::staffing::SpecKitTopicEntry {
+            topic: "audience".into(),
+            status: "covered".into(),
+            value: "Students".into(),
+        }],
+        restaff_requests: vec![],
+    });
+    crate::staffing::persist_proposal(&store, &proposal)
+        .await
+        .unwrap();
+    let rpc = WarshaRpc::new(state);
+    let owner = owner();
+    let updated = rpc
+        .restaff_staffing(&owner, project.id, Some("Add a reviewer".into()))
+        .await
+        .unwrap();
+    let structured = &updated["proposal"]["spec_kit_structured"];
+    assert_eq!(structured["problem"], "Line 1\nTarget Users: everyone");
+    assert_eq!(structured["target_users"], "Students");
+    assert_eq!(
+        structured["restaff_requests"],
+        serde_json::json!(["Add a reviewer"])
+    );
+}
+
 #[test]
 fn hr_output_language_directive_names_the_project_language() {
     assert!(crate::staffing::hr_output_language_directive("ar").contains("Arabic"));

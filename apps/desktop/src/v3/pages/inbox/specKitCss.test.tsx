@@ -61,6 +61,22 @@ function elementsHoldingLineBreaks(root: HTMLElement): HTMLElement[] {
   return found;
 }
 
+/**
+ * Resolve effective CSS `white-space` by walking ancestors up to `stopAt`.
+ * `white-space` inherits in browsers, whereas jsdom returns `""` on children when only an
+ * ancestor rule sets it — checking only the direct element would false-alarm on nested `<span>`s.
+ */
+function effectiveWhiteSpace(el: HTMLElement, stopAt: HTMLElement): string {
+  let cur: HTMLElement | null = el;
+  while (cur) {
+    const value = getComputedStyle(cur).whiteSpace;
+    if (value !== '' && value !== 'inherit' && value !== 'unset') return value;
+    if (cur === stopAt) break;
+    cur = cur.parentElement;
+  }
+  return 'normal';
+}
+
 describe('Spec Kit line breaks (SH, SH-2)', () => {
   it('keeps every line of a multi-line answer, list item and re-staffing note', () => {
     // The re-staffing notes render as `<ul className="v3-spec-kit-notes"><li>`, so they rely on the `li` rule.
@@ -85,7 +101,7 @@ describe('Spec Kit line breaks (SH, SH-2)', () => {
       expect(holders.length).toBeGreaterThanOrEqual(4);
       for (const holder of holders) {
         expect(
-          getComputedStyle(holder).whiteSpace,
+          effectiveWhiteSpace(holder, container),
           `<${holder.tagName.toLowerCase()}> holding "${(holder.textContent ?? '').slice(0, 30)}"`
         ).toBe('pre-line');
       }
@@ -95,11 +111,35 @@ describe('Spec Kit line breaks (SH, SH-2)', () => {
   it('would catch a rule that stops covering the elements the view renders', () => {
     const container = drawWithStylesheet('en', MULTI_LINE_KIT);
     const holder = elementsHoldingLineBreaks(container)[0];
-    expect(getComputedStyle(holder).whiteSpace).toBe('pre-line');
+    expect(effectiveWhiteSpace(holder, container)).toBe('pre-line');
     // The same document without the rule: the check above must see the difference.
     document.head.querySelectorAll('style[data-test-inbox-css]').forEach((node) => {
       node.textContent = (node.textContent ?? '').replace(/white-space:\s*pre-line;/g, 'white-space: normal;');
     });
-    expect(getComputedStyle(holder).whiteSpace).not.toBe('pre-line');
+    expect(effectiveWhiteSpace(holder, container)).not.toBe('pre-line');
+  });
+
+  it('does not false-alarm on nested inline elements that inherit white-space, while still catching an explicit normal override', () => {
+    const style = document.createElement('style');
+    style.setAttribute('data-test-inbox-css', 'true');
+    style.textContent = css;
+    document.head.append(style);
+    const { container } = render(
+      <div className="v3-spec-kit">
+        <dl>
+          <dt>Problem</dt>
+          <dd>
+            <span data-testid="nested-inherited">{'line one\nline two'}</span>
+            <p data-testid="nested-override" style={{ whiteSpace: 'normal' }}>{'line a\nline b'}</p>
+          </dd>
+        </dl>
+      </div>
+    );
+    const inherited = container.querySelector('[data-testid="nested-inherited"]') as HTMLElement;
+    const overridden = container.querySelector('[data-testid="nested-override"]') as HTMLElement;
+    // jsdom itself leaves the nested span's direct whiteSpace blank; inheritance resolves to pre-line.
+    expect(getComputedStyle(inherited).whiteSpace).toBe('');
+    expect(effectiveWhiteSpace(inherited, container)).toBe('pre-line');
+    expect(effectiveWhiteSpace(overridden, container)).toBe('normal');
   });
 });

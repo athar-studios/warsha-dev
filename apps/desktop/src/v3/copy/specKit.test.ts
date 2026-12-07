@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseSpecKit, splitSystemDefault } from './specKit';
+import { fromStructuredSpecKit, parseSpecKit, splitSystemDefault } from './specKit';
 import { DAEMON_SPEC_KIT } from './specKitFixture';
 
 describe('parseSpecKit', () => {
@@ -76,6 +76,53 @@ describe('parseSpecKit with multi-line answers (V1)', () => {
     expect(parsed?.problem).toBe('People lose focus\nwhile working remotely');
     expect(parsed?.technicalConstraints).toBe('Single static page\nno backend at all');
     expect(parsed?.keyFeatures).toEqual(['25 minute focus timer\nwith a long break after four rounds', 'Break reminders']);
+  });
+
+  it('keeps an answer line that starts with a later section label inside its own section (V1 label mis-attribution)', () => {
+    const tricky = [
+      'Problem: Line 1',
+      'Target Users: everyone in the building',
+      'Target Users: Students',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: Line A',
+      'Success Criteria: pass fast',
+      'Success Criteria:',
+      '- Works offline',
+      'Language: en',
+      'Direction Card:',
+      '- audience [covered]: Students',
+    ].join('\n');
+    const parsed = parseSpecKit(tricky);
+    expect(parsed?.problem).toBe('Line 1\nTarget Users: everyone in the building');
+    expect(parsed?.targetUsers).toBe('Students');
+    expect(parsed?.keyFeatures).toEqual(['Timer']);
+    expect(parsed?.technicalConstraints).toBe('Line A\nSuccess Criteria: pass fast');
+    expect(parsed?.successCriteria).toEqual(['Works offline']);
+    expect(parsed?.language).toBe('en');
+  });
+});
+
+describe('fromStructuredSpecKit', () => {
+  it('maps the structured payload without mis-attributing embedded section labels anywhere', () => {
+    const parsed = fromStructuredSpecKit({
+      problem: 'Line 1\nTarget Users: everyone',
+      target_users: 'Students\nTarget Users: also teachers',
+      key_features: ['Timer\nTechnical Constraints: none'],
+      technical_constraints: 'Static page',
+      success_criteria: ['One full cycle'],
+      language: 'ar',
+      topics: [
+        { topic: 'audience', status: 'covered', value: 'Students' },
+        { topic: 'non_goals', status: 'system_chosen', value: 'Skip integrations (اختيار تلقائي)' },
+      ],
+      restaff_requests: ['Add a reviewer'],
+    });
+    expect(parsed.problem).toBe('Line 1\nTarget Users: everyone');
+    expect(parsed.targetUsers).toBe('Students\nTarget Users: also teachers');
+    expect(parsed.keyFeatures).toEqual(['Timer\nTechnical Constraints: none']);
+    expect(parsed.topics[1]).toEqual({ topic: 'non_goals', status: 'system_chosen', value: 'Skip integrations' });
+    expect(parsed.restaffRequests).toEqual(['Add a reviewer']);
   });
 });
 

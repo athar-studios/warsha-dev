@@ -390,3 +390,56 @@ it('never prints "<server error>: <raw detail>" for a non-provider failure on th
     view.unmount();
   }
 });
+
+it('renders structured Spec Kit fields without mis-attributing an embedded section label', async () => {
+  const ambiguousText = [
+    'Problem: Need focus',
+    'Target Users: Students',
+    'Target Users: teachers too',
+    'Key Features:',
+    '- Timer',
+    'Technical Constraints: Static',
+    'Success Criteria:',
+    '- Works',
+    'Language: en',
+    'Direction Card:',
+    '- audience [covered]: Students',
+  ].join('\n');
+  const client = {
+    getStaffing: vi.fn().mockResolvedValue({
+      project_id: 'p-struct',
+      revision: 1,
+      status: 'proposed',
+      proposal: {
+        spec_kit: ambiguousText,
+        spec_kit_structured: {
+          problem: 'Need focus',
+          target_users: 'Students\nTarget Users: teachers too',
+          key_features: ['Timer'],
+          technical_constraints: 'Static',
+          success_criteria: ['Works'],
+          language: 'en',
+          topics: [{ topic: 'audience', status: 'covered', value: 'Students' }],
+          restaff_requests: [],
+        },
+        hr_consultant: 'hr/hr-recruiter',
+        roster: { members: [] },
+        provisioning: [],
+      },
+    }),
+  } as unknown as WarshaClient;
+  render(
+    <I18nProvider initialLocale="en">
+      <ClientProvider client={client}>
+        <StaffingDecisions projects={[{ id: 'p-struct', name: 'Focus' }]} />
+      </ClientProvider>
+    </I18nProvider>
+  );
+  const kit = await screen.findByTestId('spec-kit');
+  const dts = [...kit.querySelectorAll('dl:first-of-type dt')].map((n) => n.textContent);
+  const dds = [...kit.querySelectorAll('dl:first-of-type dd')].map((n) => n.textContent);
+  expect(dts[0]).toBe(translate('en', 'inbox.spec.problem'));
+  expect(dds[0]).toBe('Need focus');
+  expect(dts[1]).toBe(translate('en', 'inbox.spec.target_users'));
+  expect(dds[1]).toBe('Students\nTarget Users: teachers too');
+});

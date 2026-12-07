@@ -69,7 +69,7 @@ export function StaffingDecisions({ projects, onPendingChange, onRunStarted }: {
       return <article key={record.project_id}>
       <h2>{t('inbox.staffing.title')} · {projects.find((p) => p.id === record.project_id)?.name}</h2>
       <p>{t('inbox.staffing.before_work')}</p>
-      <h3>{t('inbox.staffing.spec')}</h3><SpecKitView text={record.proposal.spec_kit} index={index} />
+      <h3>{t('inbox.staffing.spec')}</h3><SpecKitView text={record.proposal.spec_kit} structured={record.proposal.spec_kit_structured} index={index} />
       {record.proposal.hr_assessment && <><h3>{t('inbox.staffing.hr_assessment')}</h3><p><bdi>{nameOf(record.proposal.hr_consultant, 'pm')}</bdi></p><pre>{humanizeExpertIds(record.proposal.hr_assessment, index, locale, t)}</pre></>}
       {suggested.length > 0 && (
         <div data-testid="staffing-suggested-experts">

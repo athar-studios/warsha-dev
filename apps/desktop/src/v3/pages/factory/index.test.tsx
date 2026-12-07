@@ -239,7 +239,7 @@ describe('Factory floor (E3)', () => {
     }
   });
 
-  it('shows a plain placeholder, never the run id, when the project has no name (O-1)', async () => {
+  it('shows a plain placeholder, never the run id, when the project has no name in EN and AR (O-1)', async () => {
     const client = createMockClient({
       listProjects: vi.fn().mockResolvedValue([{ ...PROJECT, name: '' }]),
       listRuns: vi.fn().mockResolvedValue([run('01HZRUNLONGIDENTIFIER9', 'running')]),
@@ -252,11 +252,22 @@ describe('Factory floor (E3)', () => {
         events: [event({ runId: '01HZRUNLONGIDENTIFIER9' as RunId, kind: 'agent_step', role: 'coder' })],
       }),
     });
-    renderFactory(client, 'en');
-    await waitFor(() => expect(screen.getAllByTestId(/^factory-agent-/).length).toBeGreaterThan(0));
-    fireEvent.keyDown(window, { key: 'l' });
-    const row = await screen.findByTestId('factory-list-row-01HZRUNLONGIDENTIFIER9:coder');
-    expect(row.querySelector('[data-testid="factory-list-run"]')?.textContent).toBe('Untitled project');
+    for (const [locale, expected] of [
+      ['en', 'Untitled project'],
+      ['ar', 'مشروع بلا اسم'],
+    ] as const) {
+      const { unmount } = renderFactory(client, locale);
+      await waitFor(() => expect(screen.getAllByTestId(/^factory-agent-/).length).toBeGreaterThan(0));
+      fireEvent.keyDown(window, { key: 'l' });
+      const row = await screen.findByTestId('factory-list-row-01HZRUNLONGIDENTIFIER9:coder');
+      expect(row.querySelector('[data-testid="factory-list-run"]')?.textContent).toBe(expected);
+      expect(row.textContent).not.toContain('01HZRUNLONGIDENTIFIER9');
+      fireEvent.click(row);
+      const panel = await screen.findByTestId('factory-agent-panel');
+      expect(panel.querySelector('[data-testid="factory-panel-run"]')?.textContent).toBe(expected);
+      expect(panel.textContent).not.toContain('01HZRUNLONGIDENTIFIER9');
+      unmount();
+    }
   });
 
   it('toggles the list view by keypress and the aria-live region announces it', async () => {

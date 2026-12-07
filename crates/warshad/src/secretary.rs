@@ -327,6 +327,35 @@ impl BriefSlots {
             topic_lines,
         )
     }
+
+    /// Build the structured twin of `to_idea_text` so UI rendering never splits
+    /// user-entered section labels (`Target Users: ...`) into the wrong heading.
+    pub fn to_structured_spec_kit(
+        &self,
+        direction_card: &DirectionCard,
+    ) -> crate::staffing::StructuredSpecKit {
+        crate::staffing::StructuredSpecKit {
+            problem: self.problem_statement.clone(),
+            target_users: self.target_users.clone(),
+            key_features: self.key_features.clone(),
+            technical_constraints: self.technical_constraints.clone(),
+            success_criteria: self.success_criteria.clone(),
+            language: self.language.clone(),
+            topics: direction_card
+                .topics
+                .iter()
+                .map(|t| crate::staffing::SpecKitTopicEntry {
+                    topic: t.topic.as_str().to_string(),
+                    status: match t.status {
+                        TopicStatus::Covered => "covered".to_string(),
+                        TopicStatus::SystemChosen => "system_chosen".to_string(),
+                    },
+                    value: t.value.clone(),
+                })
+                .collect(),
+            restaff_requests: Vec::new(),
+        }
+    }
 }
 
 /// Whether a topic on the Direction Card came from the owner or a system default.
@@ -865,6 +894,7 @@ impl SecretaryEngine {
         let assessment = crate::staffing::assess_brief(state.project_id.0, &idea_text);
         let mut proposal = crate::staffing::propose_staffing(&assessment);
         proposal.spec_kit = idea_text.clone();
+        proposal.spec_kit_structured = Some(state.brief.to_structured_spec_kit(&direction_card));
         let persona = warsha_catalog::experts::persona(crate::staffing::HR_EXPERT_ID)
             .map_err(|error| SecretaryError::InvalidBrief(error.to_string()))?
             .ok_or_else(|| SecretaryError::InvalidBrief("Mandatory HR expert is missing".into()))?;
@@ -1540,6 +1570,8 @@ mod tests {
         assert!(system.contains("Do not start work"));
         let stored = store.project_roster(project_id).await.unwrap().unwrap();
         assert_eq!(stored.status, "proposed");
+        assert!(stored.proposal["spec_kit_structured"]["problem"].is_string());
+        assert!(stored.proposal["spec_kit_structured"]["topics"].is_array());
         assert_eq!(
             stored.proposal["hr_consultant"],
             crate::staffing::HR_EXPERT_ID
@@ -1758,5 +1790,31 @@ mod tests {
             brief.to_idea_text(&card),
             "Problem: Focus drifts\nTarget Users: Students\nKey Features:\n- Timer\n- Breaks\nTechnical Constraints: Static page\nSuccess Criteria:\n- One full cycle\nLanguage: ar\nDirection Card:\n- audience [covered]: Students\n- non_goals [system_chosen]: Skip integrations (system default)"
         );
+    }
+
+    #[test]
+    fn structured_spec_kit_keeps_embedded_labels_inside_their_own_section() {
+        let brief = BriefSlots {
+            problem_statement: "Line 1\nTarget Users: everyone".into(),
+            target_users: "Students".into(),
+            key_features: vec!["Timer".into()],
+            technical_constraints: "Static page".into(),
+            success_criteria: vec!["One cycle".into()],
+            language: "en".into(),
+        };
+        let card = DirectionCard {
+            project_id: ProjectId(uuid::Uuid::nil()),
+            language: "en".into(),
+            topics: vec![DirectionTopicEntry {
+                topic: Topic::Audience,
+                status: TopicStatus::Covered,
+                value: "Students".into(),
+            }],
+            open_topics_count: 0,
+        };
+        let structured = brief.to_structured_spec_kit(&card);
+        assert_eq!(structured.problem, "Line 1\nTarget Users: everyone");
+        assert_eq!(structured.target_users, "Students");
+        assert_eq!(structured.topics.len(), 1);
     }
 }

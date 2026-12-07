@@ -1,6 +1,18 @@
 //! Owner-managed expert data. Persona text is never executed as code.
 use super::*;
 
+fn default_spec_kit(name: &str, description: &str) -> String {
+    let name = name.trim();
+    let desc = description.trim();
+    if desc.is_empty() {
+        name.to_string()
+    } else if name.is_empty() || desc == name || desc.starts_with(name) {
+        desc.to_string()
+    } else {
+        format!("{name}\n{desc}")
+    }
+}
+
 impl WarshaRpc {
     pub(crate) async fn list_experts_impl(
         &self,
@@ -382,14 +394,25 @@ impl WarshaRpc {
             .and_then(|row| row.proposal["spec_kit"].as_str())
             .map(str::to_string)
             .filter(|text| !text.trim().is_empty())
-            .unwrap_or_else(|| format!("{}\n{}", project.name, project.description));
+            .unwrap_or_else(|| default_spec_kit(&project.name, &project.description));
+        let mut existing_structured = existing
+            .as_ref()
+            .and_then(|row| {
+                serde_json::from_value::<crate::staffing::StaffingProposal>(row.proposal.clone())
+                    .ok()
+            })
+            .and_then(|proposal| proposal.spec_kit_structured);
         if let Some(note) = reason.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             spec_kit.push_str("\n\nRe-staffing request: ");
             spec_kit.push_str(note);
+            if let Some(structured) = existing_structured.as_mut() {
+                structured.restaff_requests.push(note.to_string());
+            }
         }
         let assessment = crate::staffing::assess_brief(project_id.0, &spec_kit);
         let mut proposal = crate::staffing::propose_staffing(&assessment);
         proposal.spec_kit = spec_kit.clone();
+        proposal.spec_kit_structured = existing_structured;
         if let Ok(Some(persona)) = warsha_catalog::experts::persona(crate::staffing::HR_EXPERT_ID) {
             let router = self.state.providers.read().await.clone();
             let project_key = project_id.0.to_string();

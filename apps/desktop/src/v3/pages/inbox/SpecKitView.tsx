@@ -1,21 +1,30 @@
+import type { StructuredSpecKit } from '@warsha/client';
 import { useLocale, useT } from '@warsha/i18n/v3';
 import React from 'react';
 
 import { humanizeExpertIds, type ExpertIndex } from '../../copy/experts';
-import { parseSpecKit, splitSystemDefault } from '../../copy/specKit';
+import { fromStructuredSpecKit, parseSpecKit, splitSystemDefault } from '../../copy/specKit';
 
 /**
  * The specification kit as a person reads it (W1): every field has a name in the active language,
  * the interview topics show their answer and who chose it, and no machine label — `[covered]`,
  * `non_goals`, `Target Users:` — reaches the screen. Text without the daemon's shape is shown as is.
  */
-export function SpecKitView({ text, index }: { text: string; index: ExpertIndex }): React.ReactElement {
+export function SpecKitView({
+  text,
+  structured,
+  index,
+}: {
+  text: string;
+  structured?: StructuredSpecKit | null;
+  index: ExpertIndex;
+}): React.ReactElement {
   const t = useT();
   const { locale } = useLocale();
   const human = (value: string): string => humanizeExpertIds(splitSystemDefault(value).text, index, locale, t);
   const badge = (value: string): React.ReactNode =>
     splitSystemDefault(value).system ? <> <small>({t('inbox.spec.status_system')})</small></> : null;
-  const parsed = parseSpecKit(text);
+  const parsed = structured ? fromStructuredSpecKit(structured) : parseSpecKit(text);
   if (!parsed) return <pre>{human(text)}</pre>;
   const none = t('inbox.spec.none');
   const language = parsed.language === 'ar' || parsed.language === 'en' ? t(`inbox.spec.language_${parsed.language}`) : parsed.language;
