@@ -9,6 +9,8 @@
 //   data/experts/index.json          small index, one record per expert (no persona body)
 //   data/experts/personas.ndjson.gz  one JSON line per expert {"id","persona"}, gzip level 9
 // The licence and attribution files are committed by hand next to them and are checked, not generated.
+// `names_ar.json` (curated Arabic display names, one per expert id) is likewise hand-maintained: `--check`
+// requires an Arabic name for every expert and rejects names for unknown ids, `write` never touches it.
 //
 // Dependency-free on purpose (node:fs, node:zlib, node:crypto) so it runs before `pnpm install`.
 
