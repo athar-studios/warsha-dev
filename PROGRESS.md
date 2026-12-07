@@ -1,3 +1,12 @@
+## Chain TAH — Windows desktop-bundle build + full EN/AR re-proof + fresh Linux build (DONE, verified 2026-12-07)
+
+- Direct-only in branch `chain-tah` from tip `9c860bd`; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched; no publish, no GitHub Release, no signing, no owner-profile access. Decision: `D-RN-TAH-1`. Plugins used: none.
+- External verification check: read `claude-code-verify-sh-2026-12-07.md` (`VERDICT: CLEAR`, SH-1 Low = F-3 already fixed in SAD) and `claude-code-verify-chainz-ho-s-2026-12-07.md` (`VERDICT: CLEAR`, F-1 Medium already fixed in SAD). No Chain SAD report existed yet, so no blockers pre-empted Chain TAH.
+- Step 1 (Windows installer via `desktop-bundle.yml` on `athar-studios/warsha-dev`): pushed ONLY `r-next/integration` (`9c860bd`) to `warsha-dev` (mirror was still at SH tip `5bc71a2`), ran `gh workflow run desktop-bundle.yml -R athar-studios/warsha-dev --ref r-next/integration` (run `47738106931`), all 4 jobs succeeded on the first attempt (`ubuntu-latest`, `macos-latest`, `windows-latest`, `Bundle Summary`). Downloaded Windows artifacts to `/home/moe/tools/windows-installer-tah/` and verified exact byte sizes and SHA256 against the CI `bundle-manifest.txt`:
+  - `Warsha_0.3.1_x64_en-US.msi`: `15638528` bytes, SHA256 `8b6a3d11fd3cc1f08ce2664390966461c22e61c5b08e9c2ad08887087e230f5b`
+  - `Warsha_0.3.1_x64-setup.exe`: `11973246` bytes, SHA256 `e9b58f3cbbb39d17c6671b3d15e4becf805c002c73cfaf4d8dd035941d0335de`
+- Step 2 (full end-to-end re-proof on `9c860bd` in isolated profile, mock OpenAI, EN and AR): `/home/moe/tools/playwright-ux/runs/2026-12-07-tah-en/` and `.../2026-12-07-tah-ar/` (`summary.json`, `report.md`, `shots`), both `ok: true` (`finalRunStatus: completed`, `repoIndexBytes: 2348`, `f9Visible: true`, `f3FeatureBullets: 1`, `f5ProjectsAfterEditedRetry: 1`, `f1RawKeyLeak: false`, 0 console/page errors).
+
 ## Chain SAD — external-verification notes F-1..F-5, F-9 (DONE, verified 2026-12-07)
 
 - Direct-only in branch `chain-sad` from tip 5bc71a2; the lead merges all roles; self-review is NOT independent; local merge only into `r-next/integration`; `main` (cbf5104) untouched, nothing pushed or published. Decision: `D-RN-SAD-1`. Plugins used: none.

@@ -1,3 +1,9 @@
+## D-RN-TAH-1 — Windows unsigned bundle + Chain TAH full EN/AR re-proof (2026-12-07)
+
+- Decision: sync only `r-next/integration` (`9c860bd`) to `athar-studios/warsha-dev` so `desktop-bundle.yml` (`workflow_dispatch`, unsigned, no secrets/publish) could build Windows MSI + NSIS from the current Chain SAD tip, verify downloaded sizes + SHA256 against CI `bundle-manifest.txt`, re-run the full Chain S/SAD Playwright proof in EN and AR in an isolated profile, and rebuild the Linux `.deb` from the resulting `r-next/integration` tip.
+- Why: `warsha-dev`'s `r-next/integration` still sat at `5bc71a2` (Chain SH); pushing only `r-next/integration` to `warsha-dev` follows `D-RN-MIRROR-PUBLIC-1` while leaving `main` untouched at `cbf5104`.
+- Self-review only (not independent); no source code changed in Chain TAH (docs + build/proof verification only).
+
 ## D-RN-SAD-1 — Plain-language owner-facing text and retry/scroll fixes (2026-12-07)
 
 - Decision: never render a raw i18n key, internal role id or server error text to the owner. Unknown roles map to a neutral mark; non-provider failures use one generic localized sentence; provider failures keep `home.errors.provider_unavailable`.
