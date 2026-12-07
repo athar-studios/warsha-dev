@@ -3,6 +3,7 @@ import React from 'react';
 
 import { isOwnerRole } from '../../copy/roles';
 
+import { runLabelOf } from './AgentPanel';
 import type { AgentStatus } from './state';
 import { idleMsOf, isGateStage } from './state';
 
@@ -24,6 +25,8 @@ export interface FloorProps {
   selectedKey: string | null;
   /** Swarm subtask counts per run (D5) — one banner per swarm run. */
   swarmCounts: Map<string, number>;
+  /** Natural run names (project names) for the banners; ids never reach the screen. */
+  runLabels?: Map<string, string>;
   t: (key: string, vars?: Record<string, string | number>) => string;
   /** Layout direction of the surrounding UI; the floor mirrors in RTL. */
   dir?: 'ltr' | 'rtl';
@@ -250,6 +253,7 @@ export const Floor: React.FC<FloorProps> = ({
   onSelect,
   selectedKey,
   swarmCounts,
+  runLabels,
   t,
   dir = 'ltr',
 }) => {
@@ -332,7 +336,7 @@ export const Floor: React.FC<FloorProps> = ({
               fill="var(--w-text-muted)"
               data-testid={`factory-swarm-${runId}`}
             >
-              {t('factory.swarm_banner', { count, run: runId })}
+              {t('factory.swarm_banner', { count, run: runLabelOf(runLabels ?? new Map(), runId, t) })}
             </text>
           ))}
         {agents.map((agent, index) => {

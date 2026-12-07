@@ -22,6 +22,7 @@ export default {
   'factory.floorView': 'اعرض الأرضية',
   'factory.empty': 'لا أحد يعمل الآن',
   'factory.empty.desc': 'ابدأ مشروعًا وسترى هنا كل وكيل وهو يتنقّل بين المحطّات.',
+  'factory.run.unnamed': 'مشروع بلا اسم',
   'factory.swarm_banner': 'تشغيل السرب {run}: {count} مهام فرعية',
   'factory.listViewHint': 'تُعرض القائمة الآن. اضغط L للرجوع إلى الأرضية.',
   'factory.state.idle': 'بلا عمل',

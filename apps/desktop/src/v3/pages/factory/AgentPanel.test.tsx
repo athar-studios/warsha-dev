@@ -24,7 +24,7 @@ function agent(overrides: Partial<AgentStatus> = {}): AgentStatus {
 
 function PanelHarness({ status }: { status: AgentStatus }): React.ReactElement {
   const t = useT();
-  return <AgentPanel agent={status} lastFile={null} codeHref="#" t={t} />;
+  return <AgentPanel agent={status} lastFile={null} codeHref="#" runLabel="Pomodoro" t={t} />;
 }
 
 function draw(locale: 'en' | 'ar', status: AgentStatus): void {

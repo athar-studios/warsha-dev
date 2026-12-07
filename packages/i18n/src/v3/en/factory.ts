@@ -22,6 +22,7 @@ export default {
   'factory.floorView': 'Show the floor',
   'factory.empty': 'Nobody is working right now',
   'factory.empty.desc': 'Start a project and you will see each agent move between the stations here.',
+  'factory.run.unnamed': 'Untitled project',
   'factory.swarm_banner': 'Swarm run {run}: {count} subtasks',
   'factory.listViewHint': 'Showing the list. Press L to go back to the floor.',
   'factory.state.idle': 'Idle',

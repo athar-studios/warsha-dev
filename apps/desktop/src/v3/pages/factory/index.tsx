@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useClient } from '../../app/ClientContext';
 
-import { actionLabel, AgentPanel, lastFileOf, roleLabel } from './AgentPanel';
+import { actionLabel, AgentPanel, lastFileOf, roleLabel, runLabelOf } from './AgentPanel';
 import { Floor } from './Floor';
 import type { AgentStatus } from './state';
 import { placeWaitingAgents, reduceEvents } from './state';
@@ -33,6 +33,7 @@ function useFactoryData(
   swarmCounts: Map<string, number>;
   activeRunIds: string[];
   projectByRun: Map<string, string>;
+  runLabels: Map<string, string>;
   error: string | null;
 } {
   const [agents, setAgents] = useState<AgentStatus[]>([]);
@@ -40,6 +41,7 @@ function useFactoryData(
   const [swarmCounts, setSwarmCounts] = useState<Map<string, number>>(new Map());
   const [activeRunIds, setActiveRunIds] = useState<string[]>([]);
   const [projectByRun, setProjectByRun] = useState<Map<string, string>>(new Map());
+  const [runLabels, setRunLabels] = useState<Map<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -100,6 +102,11 @@ function useFactoryData(
         setAgents(derived);
         setEventsByRun(new Map(eventLists.map((entry) => [entry.runId as string, entry.events])));
         setProjectByRun(new Map(runs.map((run) => [run.id, run.projectId])));
+        // The owner knows a run by its project's name, never by its internal id (O-1).
+        const nameByProject = new Map(projects.map((project) => [project.id as string, project.name]));
+        setRunLabels(
+          new Map(runs.map((run) => [run.id, nameByProject.get(run.projectId as string) ?? '']))
+        );
         const swarm = new Map<string, number>();
         await Promise.all(
           active.map(async (run) => {
@@ -125,7 +132,7 @@ function useFactoryData(
     };
   }, [client, reloadKey]);
 
-  return { agents, eventsByRun, swarmCounts, activeRunIds, projectByRun, error };
+  return { agents, eventsByRun, swarmCounts, activeRunIds, projectByRun, runLabels, error };
 }
 
 export const FactoryPage: React.FC = () => {
@@ -141,7 +148,7 @@ export const FactoryPage: React.FC = () => {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [reducedMotion, setReducedMotion] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const { agents, eventsByRun, swarmCounts, activeRunIds, projectByRun, error } = useFactoryData(
+  const { agents, eventsByRun, swarmCounts, activeRunIds, projectByRun, runLabels, error } = useFactoryData(
     client,
     reloadKey
   );
@@ -278,6 +285,7 @@ export const FactoryPage: React.FC = () => {
           selectedKey={selectedKey}
           onSelect={setSelectedKey}
           swarmCounts={swarmCounts}
+          runLabels={runLabels}
           t={t}
           dir={dir}
         />
@@ -304,11 +312,11 @@ export const FactoryPage: React.FC = () => {
                   data-testid={`factory-list-row-${agent.key}`}
                 >
                   <td>
-                    <bdi className="factory-mono">{agent.key}</bdi>
+                    <bdi dir="auto" data-testid="factory-list-agent">{roleLabel(agent.role, t)}</bdi>
                   </td>
                   <td>{t(`factory.state.${agent.state}`)}</td>
                   <td>
-                    <bdi className="factory-mono">{agent.runId}</bdi>
+                    <bdi dir="auto" data-testid="factory-list-run">{runLabelOf(runLabels, agent.runId, t)}</bdi>
                   </td>
                   <td data-testid="factory-list-role">
                     <bdi dir="auto">{roleLabel(agent.role, t)}</bdi>
@@ -329,6 +337,7 @@ export const FactoryPage: React.FC = () => {
         <AgentPanel
           agent={selected}
           lastFile={lastFileOf(selectedEvents)}
+          runLabel={runLabelOf(runLabels, selected.runId, t)}
           codeHref={selectedProjectId !== null ? `/p/${selectedProjectId}/code` : '#'}
           t={t}
         />

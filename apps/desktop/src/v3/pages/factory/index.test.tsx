@@ -162,6 +162,10 @@ describe('Factory floor (E3)', () => {
   it('shows the swarm banner for runs with subtasks', async () => {
     renderFactory(createMockClient());
     await waitFor(() => expect(screen.getAllByTestId(/^factory-swarm-/).length).toBeGreaterThan(0));
+    // O-1: the banner names the project, not the internal run id.
+    const banner = screen.getAllByTestId(/^factory-swarm-/)[0];
+    expect(banner.textContent).toContain('Warsha');
+    expect(banner.textContent).not.toContain('run-1');
   });
 
   it('localizes the list action, role, and cost in both languages', async () => {
@@ -202,6 +206,57 @@ describe('Factory floor (E3)', () => {
     expect(arabic.querySelector('[data-testid="factory-list-cost"]')?.textContent).toBe('1 سنت');
     expect(arabic.textContent).not.toContain('¢');
     expect(arabic.textContent).not.toContain('agent_step');
+  });
+
+  it('names the agent and the run naturally in the list and panel, with no internal id (O-1)', async () => {
+    const client = createMockClient({
+      listRuns: vi.fn().mockResolvedValue([run('01HZRUNLONGIDENTIFIER9', 'running')]),
+      subscribeRun: vi.fn().mockResolvedValue({
+        seq: 1,
+        gap_detected: false,
+        resync_required: false,
+        dropped_count: 0,
+        run: null,
+        events: [event({ runId: '01HZRUNLONGIDENTIFIER9' as RunId, kind: 'agent_step', role: 'coder' })],
+      }),
+    });
+    for (const locale of ['en', 'ar'] as const) {
+      const { unmount } = renderFactory(client, locale);
+      await waitFor(() => expect(screen.getAllByTestId(/^factory-agent-/).length).toBeGreaterThan(0));
+      fireEvent.keyDown(window, { key: 'l' });
+      const row = await screen.findByTestId('factory-list-row-01HZRUNLONGIDENTIFIER9:coder');
+      expect(row.querySelector('[data-testid="factory-list-run"]')?.textContent).toBe('Warsha');
+      expect(row.querySelector('[data-testid="factory-list-agent"]')?.textContent).toBe(
+        row.querySelector('[data-testid="factory-list-role"]')?.textContent
+      );
+      expect(row.textContent).not.toContain('01HZRUNLONGIDENTIFIER9');
+      expect(row.textContent).not.toContain(':coder');
+      fireEvent.click(row);
+      const panel = await screen.findByTestId('factory-agent-panel');
+      expect(panel.querySelector('[data-testid="factory-panel-run"]')?.textContent).toBe('Warsha');
+      expect(panel.textContent).not.toContain('01HZRUNLONGIDENTIFIER9');
+      unmount();
+    }
+  });
+
+  it('shows a plain placeholder, never the run id, when the project has no name (O-1)', async () => {
+    const client = createMockClient({
+      listProjects: vi.fn().mockResolvedValue([{ ...PROJECT, name: '' }]),
+      listRuns: vi.fn().mockResolvedValue([run('01HZRUNLONGIDENTIFIER9', 'running')]),
+      subscribeRun: vi.fn().mockResolvedValue({
+        seq: 1,
+        gap_detected: false,
+        resync_required: false,
+        dropped_count: 0,
+        run: null,
+        events: [event({ runId: '01HZRUNLONGIDENTIFIER9' as RunId, kind: 'agent_step', role: 'coder' })],
+      }),
+    });
+    renderFactory(client, 'en');
+    await waitFor(() => expect(screen.getAllByTestId(/^factory-agent-/).length).toBeGreaterThan(0));
+    fireEvent.keyDown(window, { key: 'l' });
+    const row = await screen.findByTestId('factory-list-row-01HZRUNLONGIDENTIFIER9:coder');
+    expect(row.querySelector('[data-testid="factory-list-run"]')?.textContent).toBe('Untitled project');
   });
 
   it('toggles the list view by keypress and the aria-live region announces it', async () => {

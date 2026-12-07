@@ -1,3 +1,10 @@
+## D-RN-THA-1 — No internal id on the Factory screen; ledger records every build (2026-12-07)
+
+- Decision: any run/agent cell on the Factory screen shows a name the owner chose (project name) or a role name, never a run id or `<id>:owner`; an unnamed project shows a plain placeholder. Every Linux/Windows installer built for a verification is written to PROGRESS.md with bytes and SHA256 so a verifier can match it.
+- Why: the SAD/TAH verification (CLEAR) listed O-1 (ids in the Agent/Run columns), L-1 (builds not in the ledger), SH-2 (CSS test only read rule text) and N-1 (harness counter too broad).
+- SH-2 trade-off: jsdom computes `white-space` from injected CSS text, so the test proves the rule reaches the rendered elements but is not a browser layout test; the real-browser run covers that.
+- Self-review only (not independent). The THA Linux build is recorded below the entry once built.
+
 ## D-RN-TAH-1 — Windows unsigned bundle + Chain TAH full EN/AR re-proof (2026-12-07)
 
 - Decision: sync only `r-next/integration` (`9c860bd`) to `athar-studios/warsha-dev` so `desktop-bundle.yml` (`workflow_dispatch`, unsigned, no secrets/publish) could build Windows MSI + NSIS from the current Chain SAD tip, verify downloaded sizes + SHA256 against CI `bundle-manifest.txt`, re-run the full Chain S/SAD Playwright proof in EN and AR in an isolated profile, and rebuild the Linux `.deb` from the resulting `r-next/integration` tip.

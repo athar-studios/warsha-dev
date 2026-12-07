@@ -1,3 +1,13 @@
+## Chain THA — verification notes of SAD/TAH: ledger of Linux builds, Factory ids, specKitCss strength (DONE, verified 2026-12-07)
+
+- Direct-only in branch `chain-tha` from tip d11b343; the lead merges all roles; self-review is NOT independent; local merge only into `r-next/integration`; `main` (cbf5104) untouched, nothing pushed or published. Decision: `D-RN-THA-1`. Plugins used: none. Input: `claude-code-verify-sad-tah-2026-12-07.md` (CLEAR, no blockers).
+- L-1 Linux `.deb` ledger (Warsha_0.3.1_amd64.deb, 17 entries each): SAD build from 9c860bd = 18,839,736 bytes, SHA256 `4d221e6656fadfff3dab64f850eb080e761c0f0fd408d8997226f618ff3ddd39`; TAH build from d11b343 = 18,839,742 bytes, SHA256 `428d19076995d9ce0ca158402de31b8beb7a0cf9653ce7d355b4e286ecf242e6` (values equal the verifier's own measurement). The THA build is recorded in `D-RN-THA-1`. Windows (TAH, CI run 47738106931): MSI 15,638,528 bytes `8b6a3d11fd3cc1f08ce2664390966461c22e61c5b08e9c2ad08887087e230f5b`; NSIS 11,973,246 bytes `e9b58f3cbbb39d17c6671b3d15e4becf805c002c73cfaf4d8dd035941d0335de`.
+- O-1 Factory list and panel no longer print internal ids: Agent column = role name, Run column and panel Run = project name (or «Untitled project» / «مشروع بلا اسم» when unnamed), swarm banner likewise. Three tests fail on the old cells and pass now.
+- SH-2 `specKitCss.test.tsx` (was `.ts`) now renders the real `SpecKitView` with the real `inbox.css` in EN and AR and asserts the computed `white-space` is `pre-line` on every element that holds a line break; two negative controls (rule changed to `normal`: 4 fail; view changed to `<p>`: 2 fail).
+- N-1 harness counter `f3FeatureBullets` now counts only items under the Key features heading (`/home/moe/tools/playwright-ux/runs/2026-12-07-tha/verify.mjs`); new O-1 checks read the Factory list cells and floor text for ids.
+- Real-daemon Chromium, isolated profile, EN and AR (`/home/moe/tools/playwright-ux/runs/2026-12-07-tha-en/`, `.../2026-12-07-tha-ar/`): both ok=true; key-features heading with 3 items, the comma line stays 1 bullet; Factory list shows «Owner»/«المالك» and the project name, no id; four gates approved to `completed`; real `index.html` 2348 bytes; no console/page errors.
+- Left open on purpose: N-2 (skipped, per brief), Home Spec Kit repeats the idea line, V1 label mis-attribution.
+
 ## Chain TAH — Windows desktop-bundle build + full EN/AR re-proof + fresh Linux build (DONE, verified 2026-12-07)
 
 - Direct-only in branch `chain-tah` from tip `9c860bd`; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched; no publish, no GitHub Release, no signing, no owner-profile access. Decision: `D-RN-TAH-1`. Plugins used: none.

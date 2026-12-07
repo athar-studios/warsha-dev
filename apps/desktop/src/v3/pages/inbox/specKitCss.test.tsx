@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
+import React from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { indexExperts } from '../../copy/experts';
+import { DAEMON_SPEC_KIT } from '../../copy/specKitFixture';
+
+import { SpecKitView } from './SpecKitView';
 
 const css = readFileSync(join(__dirname, 'inbox.css'), 'utf8');
 
@@ -14,7 +22,46 @@ function ruleFor(selector: string): string {
   return '';
 }
 
-describe('Spec Kit line breaks (SH)', () => {
+/** A daemon text in which every kind of value spans several lines. */
+const MULTI_LINE_KIT = [
+  DAEMON_SPEC_KIT.replace('Problem: People lose focus while working', 'Problem: People lose focus\nwhile working remotely')
+    .replace('- audience [covered]: Students', '- audience [covered]: Students\nand remote workers\nwho study at night')
+    .replace('- 25 minute focus timer', '- 25 minute focus timer\nwith a long break'),
+  'Re-staffing request: add a designer\nfor the checkout',
+].join('\n\n');
+
+afterEach(() => {
+  cleanup();
+  document.head.querySelectorAll('style[data-test-inbox-css]').forEach((node) => node.remove());
+});
+
+/** Draw the Spec Kit with the real stylesheet loaded, in the given language. */
+function drawWithStylesheet(locale: 'en' | 'ar', text: string): HTMLElement {
+  const style = document.createElement('style');
+  style.setAttribute('data-test-inbox-css', 'true');
+  style.textContent = css;
+  document.head.append(style);
+  const { container } = render(
+    <I18nProvider initialLocale={locale}>
+      <SpecKitView text={text} index={indexExperts([])} />
+    </I18nProvider>
+  );
+  return container;
+}
+
+/** Every element that directly holds a text node containing a line break. */
+function elementsHoldingLineBreaks(root: HTMLElement): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if ((node.textContent ?? '').includes('\n') && node.parentElement !== null) {
+      found.push(node.parentElement);
+    }
+  }
+  return found;
+}
+
+describe('Spec Kit line breaks (SH, SH-2)', () => {
   it('keeps every line of a multi-line answer, list item and re-staffing note', () => {
     // The re-staffing notes render as `<ul className="v3-spec-kit-notes"><li>`, so they rely on the `li` rule.
     expect(ruleFor('.v3-spec-kit dd')).toMatch(/white-space:\s*pre-line/);
@@ -22,6 +69,37 @@ describe('Spec Kit line breaks (SH)', () => {
   });
 
   it('declares each Spec Kit element rule only once', () => {
-    expect(css.match(/\.v3-spec-kit dd,?\s*(\n|\{)/g)?.length ?? 0).toBe(1);
+    const owners = [...css.matchAll(/([^{}]+)\{/g)]
+      .flatMap((match) => match[1].split(','))
+      .map((selector) => selector.trim())
+      .filter((selector) => selector === '.v3-spec-kit dd' || selector === '.v3-spec-kit li');
+    expect(owners.sort()).toEqual(['.v3-spec-kit dd', '.v3-spec-kit li']);
+  });
+
+  it.each(['en', 'ar'] as const)(
+    'every element that holds a multi-line value is computed as pre-line when rendered (%s)',
+    (locale) => {
+      const container = drawWithStylesheet(locale, MULTI_LINE_KIT);
+      const holders = elementsHoldingLineBreaks(container);
+      // problem, one audience answer, one key feature, one re-staffing note.
+      expect(holders.length).toBeGreaterThanOrEqual(4);
+      for (const holder of holders) {
+        expect(
+          getComputedStyle(holder).whiteSpace,
+          `<${holder.tagName.toLowerCase()}> holding "${(holder.textContent ?? '').slice(0, 30)}"`
+        ).toBe('pre-line');
+      }
+    }
+  );
+
+  it('would catch a rule that stops covering the elements the view renders', () => {
+    const container = drawWithStylesheet('en', MULTI_LINE_KIT);
+    const holder = elementsHoldingLineBreaks(container)[0];
+    expect(getComputedStyle(holder).whiteSpace).toBe('pre-line');
+    // The same document without the rule: the check above must see the difference.
+    document.head.querySelectorAll('style[data-test-inbox-css]').forEach((node) => {
+      node.textContent = (node.textContent ?? '').replace(/white-space:\s*pre-line;/g, 'white-space: normal;');
+    });
+    expect(getComputedStyle(holder).whiteSpace).not.toBe('pre-line');
   });
 });

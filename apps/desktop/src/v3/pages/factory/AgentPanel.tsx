@@ -21,6 +21,8 @@ export interface AgentPanelProps {
   lastFile: string | null;
   /** Desktop route for this run's code viewer (E6). */
   codeHref: string;
+  /** The run as the owner knows it: the project's name (never the internal run id). */
+  runLabel: string;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }
 
@@ -57,6 +59,16 @@ export function actionLabel(lastAction: string, t: (key: string) => string): str
   return `${named}: ${localizedDetail}`;
 }
 
+/** The run's natural name: its project's name; a plain placeholder, never the internal run id. */
+export function runLabelOf(
+  labels: Map<string, string>,
+  runId: string,
+  t: (key: string) => string
+): string {
+  const name = labels.get(runId)?.trim() ?? '';
+  return name.length > 0 ? name : t('factory.run.unnamed');
+}
+
 /** Panel role: the catalog name when one exists, the role id otherwise. */
 export { roleLabel };
 
@@ -76,7 +88,7 @@ export function lastFileOf(events: { payload: unknown }[]): string | null {
   return null;
 }
 
-export const AgentPanel: React.FC<AgentPanelProps> = ({ agent, lastFile, codeHref, t }) => (
+export const AgentPanel: React.FC<AgentPanelProps> = ({ agent, lastFile, codeHref, runLabel, t }) => (
   <aside className="factory-agent-panel" data-testid="factory-agent-panel" aria-live="polite">
     <h2>{t('factory.panel.title')}</h2>
     <dl>
@@ -86,7 +98,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({ agent, lastFile, codeHre
       <dt>{t('factory.panel.lastAction')}</dt>
       <dd data-testid="factory-panel-action">{actionLabel(agent.lastAction, t)}</dd>
       <dt>{t('factory.panel.run')}</dt>
-      <dd>{agent.runId}</dd>
+      <dd data-testid="factory-panel-run">{runLabel}</dd>
       <dt>{t('factory.panel.role')}</dt>
       <dd data-testid="factory-panel-role">{roleLabel(agent.role, t)}</dd>
       <dt>{t('factory.panel.model')}</dt>
