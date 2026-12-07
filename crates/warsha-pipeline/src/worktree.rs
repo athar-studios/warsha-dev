@@ -963,11 +963,30 @@ enum CloneSource {
     Remote {
         clone_arg: String,
         clean_repo_url: String,
-        is_https: bool,
+        is_github_https: bool,
     },
     LocalPath {
         clone_arg: String,
     },
+}
+
+fn is_github_https_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    let Some(prefix) = trimmed.get(..8) else {
+        return false;
+    };
+    if !prefix.eq_ignore_ascii_case("https://") {
+        return false;
+    }
+    let authority = trimmed[8..]
+        .split(['/', '?', '#', '\\'])
+        .next()
+        .unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let host = authority.strip_suffix(":443").unwrap_or(authority);
+    host.eq_ignore_ascii_case("github.com")
 }
 
 fn normalize_clone_source(source: &str) -> Result<CloneSource> {
@@ -993,7 +1012,7 @@ fn normalize_clone_source(source: &str) -> Result<CloneSource> {
         return Ok(CloneSource::Remote {
             clone_arg: normalized.clone(),
             clean_repo_url: normalized,
-            is_https: true,
+            is_github_https: true,
         });
     }
 
@@ -1005,11 +1024,11 @@ fn normalize_clone_source(source: &str) -> Result<CloneSource> {
             });
         }
         let clean = strip_url_credentials(trimmed, true)?;
-        let is_https = clean.starts_with("https://");
+        let is_github_https = is_github_https_url(&clean);
         return Ok(CloneSource::Remote {
             clone_arg: clean.clone(),
             clean_repo_url: clean,
-            is_https,
+            is_github_https,
         });
     }
 
@@ -1024,7 +1043,7 @@ fn normalize_clone_source(source: &str) -> Result<CloneSource> {
         return Ok(CloneSource::Remote {
             clone_arg: clean.clone(),
             clean_repo_url: clean,
-            is_https: false,
+            is_github_https: false,
         });
     }
 
@@ -1050,7 +1069,7 @@ fn normalize_clone_source(source: &str) -> Result<CloneSource> {
         return Ok(CloneSource::Remote {
             clone_arg: trimmed.to_string(),
             clean_repo_url: trimmed.to_string(),
-            is_https: false,
+            is_github_https: false,
         });
     }
 
@@ -1064,7 +1083,7 @@ fn normalize_clone_source(source: &str) -> Result<CloneSource> {
         return Ok(CloneSource::Remote {
             clone_arg: trimmed.to_string(),
             clean_repo_url: trimmed.to_string(),
-            is_https: false,
+            is_github_https: false,
         });
     }
 
@@ -1122,10 +1141,10 @@ fn base64_encode(input: &[u8]) -> String {
     out
 }
 
-/// Environment carrying the GitHub clone credential.
+/// Environment carrying the GitHub clone credential, scoped exclusively to `https://github.com/`.
 ///
 /// Returns the three `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0`
-/// pairs git reads as `-c http.extraHeader=...` without the secret ever
+/// pairs git reads as `-c http.https://github.com/.extraHeader=...` without the secret ever
 /// appearing in the child process argv (visible to other local users via
 /// `/proc/<pid>/cmdline` while the clone runs).
 fn github_clone_auth_env(token: &str) -> Vec<(String, String)> {
@@ -1134,7 +1153,7 @@ fn github_clone_auth_env(token: &str) -> Vec<(String, String)> {
         ("GIT_CONFIG_COUNT".to_string(), "1".to_string()),
         (
             "GIT_CONFIG_KEY_0".to_string(),
-            "http.extraHeader".to_string(),
+            "http.https://github.com/.extraHeader".to_string(),
         ),
         (
             "GIT_CONFIG_VALUE_0".to_string(),
@@ -1161,12 +1180,12 @@ pub async fn clone_repository(
     }
 
     let parsed = normalize_clone_source(source)?;
-    let (clone_arg, clean_repo_url, is_https) = match parsed {
+    let (clone_arg, clean_repo_url, is_github_https) = match parsed {
         CloneSource::Remote {
             clone_arg,
             clean_repo_url,
-            is_https,
-        } => (clone_arg, Some(clean_repo_url), is_https),
+            is_github_https,
+        } => (clone_arg, Some(clean_repo_url), is_github_https),
         CloneSource::LocalPath { clone_arg } => (clone_arg, None, false),
     };
 
@@ -1197,7 +1216,7 @@ pub async fn clone_repository(
     let mut cmd = tokio::process::Command::new("git");
     cmd.env("GIT_TERMINAL_PROMPT", "0");
     let token_clean = github_token.map(str::trim).filter(|t| !t.is_empty());
-    if is_https {
+    if is_github_https {
         if let Some(token) = token_clean {
             for (key, value) in github_clone_auth_env(token) {
                 cmd.env(key, value);
@@ -1921,7 +1940,7 @@ mod e3 {
             pairs[1],
             (
                 "GIT_CONFIG_KEY_0".to_string(),
-                "http.extraHeader".to_string()
+                "http.https://github.com/.extraHeader".to_string()
             )
         );
         let value = &pairs[2].1;
@@ -2007,11 +2026,11 @@ mod e3 {
             CloneSource::Remote {
                 clone_arg,
                 clean_repo_url,
-                is_https,
+                is_github_https,
             } => {
                 assert_eq!(clone_arg, "https://github.com/octocat/hello-world.git");
                 assert_eq!(clean_repo_url, "https://github.com/octocat/hello-world.git");
-                assert!(is_https);
+                assert!(is_github_https);
             }
             _ => panic!("expected remote"),
         }
@@ -2022,13 +2041,26 @@ mod e3 {
             CloneSource::Remote {
                 clone_arg,
                 clean_repo_url,
-                is_https,
+                is_github_https,
             } => {
                 assert_eq!(clone_arg, "https://github.com/org/repo.git");
                 assert_eq!(clean_repo_url, "https://github.com/org/repo.git");
-                assert!(is_https);
+                assert!(is_github_https);
             }
             _ => panic!("expected remote"),
+        }
+
+        for non_gh in [
+            "https://evil.example/org/repo.git",
+            "https://github.com.evil.example/org/repo.git",
+            "http://github.com/org/repo.git",
+        ] {
+            match normalize_clone_source(non_gh).expect("normalize non-github url") {
+                CloneSource::Remote {
+                    is_github_https, ..
+                } => assert!(!is_github_https),
+                _ => panic!("expected remote"),
+            }
         }
 
         for bad in [
@@ -2043,5 +2075,57 @@ mod e3 {
                 "expected error for `{bad}`"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn m2_clone_repository_never_sends_github_token_to_non_github_server() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        listener.set_nonblocking(true).expect("nonblocking");
+        let addr = listener.local_addr().expect("addr");
+        let handle = std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((s, _)) => break s,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(
+                            std::time::Instant::now() < deadline,
+                            "timed out waiting for git clone HTTP request"
+                        );
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    }
+                    Err(e) => panic!("accept failed: {e}"),
+                }
+            };
+            let _ = stream.set_nonblocking(false);
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let _ = stream.write_all(
+                b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+            );
+            let _ = stream.flush();
+            drop(stream);
+            req
+        });
+
+        let tmp = tempfile::tempdir().expect("tmp");
+        let dest = tmp.path().join("dest");
+        std::fs::create_dir_all(&dest).expect("dest");
+        let url = format!("http://{addr}/non-github.git");
+        let _ = clone_repository(&url, &dest, Some("victim"), Some("ghp_clone_secret_m2")).await;
+        let received = handle.join().expect("server");
+        assert!(
+            !received.is_empty(),
+            "mock HTTP server must have received request"
+        );
+        let lower = received.to_ascii_lowercase();
+        assert!(
+            !lower.contains("authorization:") && !received.contains("ghp_clone_secret_m2"),
+            "non-GitHub clone server received Authorization header: {received}"
+        );
     }
 }

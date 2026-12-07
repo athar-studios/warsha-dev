@@ -1357,9 +1357,15 @@ mod tests {
             .expect("Retry-After is a number of seconds");
         assert!(retry_after >= 1, "a refusal named no wait: {retry_after}");
 
-        // A different peer is not answerable for this one's probes.
+        // Rotating ephemeral ports on the same peer IP stays bounded by the same bucket (L-1).
         assert!(relay
             .authenticate(Some(&alice.secret_token()), peer(50_011))
+            .is_err());
+
+        // A different peer IP is not answerable for this one's probes.
+        let other_peer = SocketAddr::from(([127, 0, 0, 2], 50_011));
+        assert!(relay
+            .authenticate(Some(&alice.secret_token()), other_peer)
             .is_ok());
     }
 

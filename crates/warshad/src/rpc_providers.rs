@@ -485,13 +485,20 @@ impl WarshaRpc {
                         "the API key could not be removed from the OS keychain ({e}) or fallback store ({fb_err})"
                     ))
                 })?;
+                warn!(
+                    "removing key from keychain failed ({e}); removed encrypted fallback entry for {name}"
+                );
             } else {
                 return Err(provider_refusal(format!(
                     "the API key could not be removed from the OS keychain: {e}"
                 )));
             }
         } else if let Some(fallback) = warsha_providers::fallback_store() {
-            let _ = fallback.delete(&name).await;
+            fallback.delete(&name).await.map_err(|fb_err| {
+                provider_refusal(format!(
+                    "the API key could not be removed from the fallback store: {fb_err}"
+                ))
+            })?;
         }
         self.state
             .settings

@@ -138,8 +138,8 @@ fn validate_url(url: &str) -> Result<(), String> {
     if trimmed.is_empty() {
         return Err("Enter the base URL of the provider.".to_string());
     }
-    if trimmed.chars().any(char::is_whitespace) {
-        return Err("The URL contains a space.".to_string());
+    if trimmed.chars().any(char::is_whitespace) || trimmed.contains('\\') {
+        return Err("The URL contains invalid whitespace or backslash characters.".to_string());
     }
 
     let rest = if let Some(rest) = trimmed.strip_prefix("https://") {
@@ -150,7 +150,7 @@ fn validate_url(url: &str) -> Result<(), String> {
         return Err("The URL must start with http:// or https://.".to_string());
     };
 
-    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = rest.split(['/', '?', '#', '\\']).next().unwrap_or_default();
     if host.is_empty() {
         return Err("The URL has no host.".to_string());
     }

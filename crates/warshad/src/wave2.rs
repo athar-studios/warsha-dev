@@ -121,20 +121,29 @@ pub fn is_protected(name: &str) -> bool {
     let protected_patterns = [
         ".env",
         ".env.*",
+        ".envrc",
         "*.pem",
         "*.key",
         "*.p12",
         "*.pfx",
         "id_rsa*",
         "id_ed25519*",
+        "id_ecdsa*",
+        "id_dsa*",
         "*.keystore",
         "*.jks",
         ".npmrc",
         ".netrc",
+        ".pypirc",
+        ".pgpass",
+        ".htpasswd",
+        ".git-credentials",
+        "*.tfstate",
+        "*.tfstate.*",
         "credentials*",
         "secrets*",
     ];
-    let protected_dirs = [".git", ".ssh", ".aws", ".gnupg"];
+    let protected_dirs = [".git", ".ssh", ".aws", ".gnupg", ".docker", ".kube"];
 
     if protected_patterns
         .iter()
@@ -167,14 +176,33 @@ pub fn is_path_protected(rel_path: &str, extra_globs: &[String]) -> bool {
         .any(|segment| is_protected_with_extra(segment, extra_globs))
 }
 
+fn safe_git_command(cwd: &Path) -> std::process::Command {
+    let mut cmd = std::process::Command::new("git");
+    cmd.args([
+        "-c",
+        "core.fsmonitor=",
+        "-c",
+        "core.fsmonitorHook=",
+        "-c",
+        "core.fsmonitorDaemon=",
+        "-c",
+        "diff.external=",
+        "-c",
+        "core.pager=",
+        "-c",
+        "protocol.ext.allow=never",
+    ])
+    .current_dir(cwd);
+    cmd
+}
+
 /// Collect `git status --porcelain` entries for a repository root.
 ///
 /// Returns an empty map when `root` is not a git repository or git is unavailable,
 /// keeping non-git project folders browsable without noise.
 pub fn git_porcelain_status(root: &Path) -> HashMap<String, String> {
-    let output = match std::process::Command::new("git")
+    let output = match safe_git_command(root)
         .args(["status", "--porcelain"])
-        .current_dir(root)
         .output()
     {
         Ok(out) if out.status.success() => out,
@@ -217,17 +245,12 @@ pub fn git_porcelain_status(root: &Path) -> HashMap<String, String> {
 #[allow(dead_code)]
 pub fn resolve_run_base_ref(worktree_root: &Path, project_repo: Option<&Path>) -> String {
     if let Some(repo) = project_repo {
-        if let Ok(head_out) = std::process::Command::new("git")
-            .args(["rev-parse", "HEAD"])
-            .current_dir(repo)
-            .output()
-        {
+        if let Ok(head_out) = safe_git_command(repo).args(["rev-parse", "HEAD"]).output() {
             if head_out.status.success() {
                 let project_head = String::from_utf8_lossy(&head_out.stdout).trim().to_string();
                 if !project_head.is_empty() && !project_head.starts_with('-') {
-                    if let Ok(mb_out) = std::process::Command::new("git")
+                    if let Ok(mb_out) = safe_git_command(worktree_root)
                         .args(["merge-base", "HEAD", &project_head])
-                        .current_dir(worktree_root)
                         .output()
                     {
                         if mb_out.status.success() {
@@ -1486,11 +1509,7 @@ pub fn read_diff_with_extra(
         None => "HEAD".to_string(),
     };
     let spec = format!("{effective_ref}:{}", current.path);
-    let base_content = match std::process::Command::new("git")
-        .args(["show", &spec])
-        .current_dir(root)
-        .output()
-    {
+    let base_content = match safe_git_command(root).args(["show", &spec]).output() {
         Ok(out) if out.status.success() && (out.stdout.len() as u64) <= MAX_READ_BYTES => {
             String::from_utf8(out.stdout).unwrap_or_default()
         }

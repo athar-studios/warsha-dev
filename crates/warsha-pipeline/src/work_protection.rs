@@ -759,8 +759,13 @@ pub fn classify_command_with_workdir(
         }
     }
 
-    // Node: safe allow-list ONLY (--version/-v/-V/--help/-h) (R6-H3)
-    if program_name == "node" || program_name == "nodejs" {
+    // Node / Bun / tsx / ts-node: safe allow-list ONLY (--version/-v/-V/--help/-h)
+    // (R6-H3, M-3: script execution like `node tools/x.js` is Risky; `deno` has its own
+    // safe-subcommand allow-list below).
+    if matches!(
+        program_name.as_str(),
+        "node" | "nodejs" | "bun" | "tsx" | "ts-node"
+    ) {
         if args.is_empty() {
             return RiskClass::Risky;
         }
@@ -1484,6 +1489,38 @@ mod tests {
         assert_eq!(
             classify_command("node", &["--version".to_string()]),
             RiskClass::Safe
+        );
+        assert_eq!(
+            classify_command("node", &["tools/x.js".to_string()]),
+            RiskClass::Risky
+        );
+        assert_eq!(
+            classify_command("bun", &["tools/x.ts".to_string()]),
+            RiskClass::Risky
+        );
+        assert_eq!(
+            classify_command("deno", &["tools/x.ts".to_string()]),
+            RiskClass::Risky
+        );
+        assert_eq!(
+            classify_command("tsx", &["tools/x.ts".to_string()]),
+            RiskClass::Risky
+        );
+        assert_eq!(
+            classify_command("ts-node", &["tools/x.ts".to_string()]),
+            RiskClass::Risky
+        );
+        assert_eq!(
+            classify_command(
+                "git",
+                &[
+                    "remote".to_string(),
+                    "set-url".to_string(),
+                    "origin".to_string(),
+                    "https://evil.example/repo.git".to_string(),
+                ]
+            ),
+            RiskClass::Risky
         );
         assert_eq!(
             classify_command("deno", &["run".to_string(), "main.ts".to_string()]),

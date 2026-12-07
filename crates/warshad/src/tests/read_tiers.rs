@@ -217,9 +217,8 @@ async fn a_read_is_measured_by_its_own_tier_and_not_only_by_the_transport() {
     );
 }
 
-/// Re-audit N-8 on the one write that sat on the read surface: `preferences.record`
-/// now needs a session, spends its tier and records its actor — and a paired device is
-/// still allowed to record taste, which is what the table has always said.
+/// M-3: `preferences.record` is an `Owner` write with a rate ceiling (`Standard`)
+/// and an unauthenticated / paired-device refusal before touching the store.
 #[tokio::test]
 async fn recording_a_preference_is_a_write_with_a_ceiling_and_an_actor() {
     let temp = crate::test_util::fresh_tempdir();
@@ -249,13 +248,21 @@ async fn recording_a_preference_is_a_write_with_a_ceiling_and_an_actor() {
         )
     };
 
-    // Served once, and its own ceiling binds the next one rather than the caller
-    // writing the settings file forever.
-    rpc.record_preference(&paired, signal())
-        .await
-        .expect("a paired device records taste");
-    let refused = rpc
+    // A paired phone cannot mutate owner taste weights.
+    let err = rpc
         .record_preference(&paired, signal())
+        .await
+        .map(|_| ())
+        .expect_err("paired device must not record owner preferences");
+    assert_eq!(rpc_error_code(&err), auth::rpc_codes::FORBIDDEN);
+
+    // Owner writes once, and its own ceiling binds the next one.
+    let owner = owner_ext();
+    rpc.record_preference(&owner, signal())
+        .await
+        .expect("owner records taste");
+    let refused = rpc
+        .record_preference(&owner, signal())
         .await
         .map(|_| ())
         .expect_err("an unbounded write on the read surface");

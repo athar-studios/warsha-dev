@@ -596,3 +596,93 @@ async fn release_hook_skips_non_github_projects() {
         .expect("list");
     assert!(prs.is_empty());
 }
+
+#[tokio::test]
+async fn m2_create_pr_refuses_origin_pointing_outside_project_github_repo() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (_bare, local_repo) = init_bare_and_local_repo(temp.path());
+    run_git(&[
+        "-C",
+        &local_repo.to_string_lossy(),
+        "remote",
+        "set-url",
+        "origin",
+        "https://evil.example/hijack.git",
+    ]);
+
+    let (state, store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state.clone());
+    let owner = owner_ext();
+    rpc.connect_integration(
+        &owner,
+        "github".to_string(),
+        IntegrationConfig {
+            token: Some("ghp_pr_test_token".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("connect github");
+
+    let project = rpc
+        .create_project(
+            &owner,
+            "Origin Check".to_string(),
+            "Pomodoro".to_string(),
+            "en".to_string(),
+            None,
+            None,
+            Some(local_repo.to_string_lossy().to_string()),
+            Some("https://github.com/acme/demo-app.git".to_string()),
+        )
+        .await
+        .expect("create project");
+
+    let run_id = RunId::new();
+    let wt_dir = temp.path().join("run-wt-m2");
+    run_git(&[
+        "-C",
+        &local_repo.to_string_lossy(),
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "warsha/run-m2",
+        &wt_dir.to_string_lossy(),
+        "main",
+    ]);
+    let now = Utc::now();
+    let run = Run {
+        id: run_id,
+        project_id: project.id,
+        current_stage: Stage::Release,
+        gate_states: std::collections::HashMap::new(),
+        artifacts: std::collections::HashMap::new(),
+        created_at: now,
+        updated_at: now,
+        status: RunStatus::Running,
+        budget_cents: None,
+        spent_cents: 0,
+        worktree_path: Some(wt_dir.to_string_lossy().to_string()),
+        worktree_branch: Some("warsha/run-m2".to_string()),
+        confinement: None,
+        run_mode: warsha_core::RunMode::default(),
+    };
+    store.create_run(&run).await.expect("save run");
+
+    let err = rpc
+        .create_pull_request(
+            &owner,
+            run_id,
+            Some("Title".to_string()),
+            None,
+            None,
+            Some(true),
+        )
+        .await
+        .expect_err("mismatched network origin must be refused before push");
+    assert!(
+        err.to_string().contains("origin remote"),
+        "unexpected error: {err}"
+    );
+}

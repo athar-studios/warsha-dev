@@ -57,6 +57,16 @@ impl WarshaRpc {
         owner_wins: bool,
     ) -> RpcResult<String> {
         self.authorize(ext, "handoff.apply").await?;
+        let bundle_meta = std::fs::symlink_metadata(&path).map_err(|e| {
+            ErrorObject::owned(-32000, format!("could not stat `{path}`: {e}"), None::<()>)
+        })?;
+        if bundle_meta.file_type().is_symlink() || !bundle_meta.is_file() {
+            return Err(ErrorObject::owned(
+                -32000,
+                format!("`{path}` must be a regular non-symlink handoff file"),
+                None::<()>,
+            ));
+        }
         let encoded = std::fs::read_to_string(&path).map_err(|e| {
             ErrorObject::owned(-32000, format!("could not read `{path}`: {e}"), None::<()>)
         })?;

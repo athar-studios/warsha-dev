@@ -905,3 +905,27 @@ fn the_rpc_refusal_codes_are_distinct_from_the_servers_generic_error() {
         5
     );
 }
+
+#[test]
+fn l3_check_transport_url_rejects_backslashes_and_userinfo_smuggling() {
+    let dir = crate::test_util::fresh_tempdir();
+    let policy = ProcessPolicy::from_config(&[], dir.path());
+
+    assert!(policy
+        .check_transport_url("http://127.0.0.1:8080/sse")
+        .is_ok());
+    assert!(policy
+        .check_transport_url("https://mcp.example.com/sse")
+        .is_ok());
+    for bad in [
+        r"http://evil.com\@localhost/sse",
+        r"http://127.0.0.1\.evil.com/sse",
+        "http://localhost@evil.com/sse",
+        "https://mcp.example.com\\path",
+    ] {
+        assert!(
+            policy.check_transport_url(bad).is_err(),
+            "transport url `{bad}` should have been rejected"
+        );
+    }
+}

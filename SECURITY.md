@@ -51,9 +51,13 @@ reading it to decide whether to trust a build, the "not built" lines are the one
   provider's *configuration* is a SQLite settings row and its *secret* is not, because "an API key in a
   SQLite file is a key in every backup, every `SELECT *` pasted into a bug report and every crash dump"
   (`crates/warsha-providers/src/secrets.rs:7-9`).
-- A host with no keychain service — headless CI, a WSL shell without a D-Bus secret service, where
-  `keyring` answers `PlatformFailure` — uses the in-memory store, which the daemon accepts as a parameter
-  and which prints the accounts it holds and never their values. There is no on-disk fallback.
+- A host with no accessible keychain service — headless CI, a WSL shell without a D-Bus secret service,
+  or a locked/timed-out keychain — falls back to `EncryptedFileSecretStore` (`provider-secrets.enc.json`
+  encrypted with XChaCha20-Poly1305 and `provider-secrets.key` in `data_dir`, both restricted to owner-only
+  `0600` on Unix and a single-owner protected DACL on Windows; see `crates/warsha-providers/src/secrets.rs`).
+  Because both files live in `data_dir` by default, any backup or local user with read access to `data_dir`
+  holds both the ciphertext and wrapping key (equivalent to a `0600` secret file on disk), while SQLite
+  dumps and logs remain secret-free. `InMemorySecretStore` remains available for isolated tests.
 - Log and error output is scrubbed by construction: the daemon's provider refusals carry no key, no request
   headers and no base URL that could hold a token in its query string
   (`crates/warshad/src/lib.rs:139-145`), and the first-run wizard keeps the key in component state only,
@@ -199,9 +203,15 @@ caller crosses, and what enforces each one today:
 - **Skills**: skill packs are content the agent loads into its context, not code the daemon executes; they
   are scoped by role and shipped packs are pinned and seeded disabled
   (`crates/warsha-pipeline/src/skills.rs`, `crates/warsha-core/src/plugin.rs`).
-- **Remote devices**: a paired device is a session, not the owner. `pairing.list`, permission writes and
-  every mutating settings RPC are `Owner`; a revoked or expired pairing is refused on its next request,
-  and `/events` closes for it (`crates/warshad/src/auth.rs`, `lib.rs`).
+- **Remote devices**: a paired device is a session, not the owner. `pairing.list`, permission writes,
+  `preferences.record` and every mutating settings RPC are `Owner`; a revoked or expired pairing is refused
+  on its next request, and `/events` closes for it (`crates/warshad/src/auth.rs`, `lib.rs`). By default
+  (`can_steer: false`), a paired device can inspect runs and approve/reject gates (`gates.approve`,
+  `gates.reject`) or cancel (`runs.cancel`), while prompt-steering and stage-driving RPCs (`runs.followup`,
+  `gates.changes`, `runs.advance`, `runs.resume`) require `Owner` or explicit `can_steer: true` on the
+  pairing record (`crates/warshad/src/rpc_runs.rs`). Note that `gates.approve` on a permissive run mode or
+  an explicit `can_steer: true` pairing still reaches code execution in the workspace, so treat pairing
+  tokens and steering grants with care.
 - **Browser-integrated agents (WebMCP)**: an assistant built into the browser, running in the same window,
   can reach exactly four read-only navigation tools — Inbox, Settings › General, New project, Projects —
   and only while the owner's device switch is on (`Settings › General › Browser assistant tools`, off by
@@ -225,9 +235,12 @@ caller crosses, and what enforces each one today:
   sandbox**. A caller who already holds the owner credential is not confined by a list of program names, and
   arguments are not inspected (`crates/warshad/src/auth.rs:728-735`). Anything Warsha runs, runs as you.
 - **The list bounds which programs run, not what an allow-listed program does.** An allow-listed toolchain is
-  trusted *as a program*: `npm run …`, `node -e …`, `python -m …` and `cargo build` execute project code by
-  design, and inspecting their arguments would turn the allow-list into a different, larger policy rather than
-  a sandbox. One argument shape is narrowed, because it names a **second** program instead of describing what
+  trusted *as a program*: `npm run …`, `node …`, `python -m …` and `cargo build` execute project code by
+  design, and inspecting their arguments in the daemon RPC allow-list would turn it into a different, larger
+  policy rather than a sandbox (for pipeline tool execution, `work_protection::classify_command` separately
+  classifies script execution such as `node tools/x.js`, `bun`, `deno`, `tsx`, `ts-node`, `python`, `ruby`
+  and `php` as `Risky` so `AskForRisky` prompts while `FullAuto` runs without prompting). One argument shape
+  in the daemon allow-list is narrowed, because it names a **second** program instead of describing what
   the first one should do: git's config-key overrides — `git -c alias.<name>=!<cmd>`, `--config`/`--config-env`,
   and the `core.pager`/`filter.*` keys — are refused by the command policy's git grammar (R-SEC-2,
   `crates/warsha-pipeline/src/command_policy.rs`), with the empty form (`git -c core.fsmonitor=`) kept as the

@@ -492,6 +492,24 @@ impl WarshaRpc {
         Ok(actor)
     }
 
+    /// Require a verified session whose credential also carries run-steering
+    /// authority: the owner always may, while a paired phone is read + gate
+    /// approve/reject/cancel only unless explicitly granted `can_steer` (M-3).
+    pub(crate) async fn authorize_steering(
+        &self,
+        ext: &RpcExtensions,
+        method: &str,
+    ) -> RpcResult<Actor> {
+        let actor = self.authorize(ext, method).await?;
+        if !actor.can_steer() {
+            return Err(rpc_forbidden(format!(
+                "{method} requires owner or explicit steering permission for `{}`",
+                actor.label()
+            )));
+        }
+        Ok(actor)
+    }
+
     /// The device a gate decision is recorded against — the session's, always.
     ///
     /// `claimed` is the legacy `device_id` parameter the shape of this RPC still

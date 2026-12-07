@@ -605,7 +605,7 @@ impl WarshaRpc {
         notes: String,
         device_id: Option<DeviceId>,
     ) -> RpcResult<Run> {
-        let actor = self.authorize(ext, "gates.changes").await?;
+        let actor = self.authorize_steering(ext, "gates.changes").await?;
         let approver = self.gate_approver(&actor, device_id, "gates.changes")?;
         self.state
             .pipeline
@@ -681,7 +681,7 @@ impl WarshaRpc {
         ext: &RpcExtensions,
         run_id: RunId,
     ) -> RpcResult<Run> {
-        self.authorize(ext, "runs.advance").await?;
+        self.authorize_steering(ext, "runs.advance").await?;
         // No mock routing is seeded here: W5's pipeline dispatch answers an unrouted
         // role with the deterministic `FakeProvider` (or the env-configured model), so
         // a fresh daemon with no provider still advances a run offline with rich stage
@@ -786,7 +786,7 @@ impl WarshaRpc {
         ext: &RpcExtensions,
         run_id: RunId,
     ) -> RpcResult<Run> {
-        self.authorize(ext, "runs.resume").await?;
+        self.authorize_steering(ext, "runs.resume").await?;
         self.state
             .pipeline
             .resume_run(run_id)
@@ -800,7 +800,7 @@ impl WarshaRpc {
         run_id: RunId,
         prompt: String,
     ) -> RpcResult<Run> {
-        self.authorize(ext, "runs.followup").await?;
+        self.authorize_steering(ext, "runs.followup").await?;
         let trimmed = prompt.trim();
         if trimmed.is_empty() {
             return Err(ErrorObject::owned(

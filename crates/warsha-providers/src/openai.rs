@@ -684,19 +684,22 @@ pub async fn delete_key_with_fallback(
         } => {
             let svc = svc.clone();
             let acc_str = acc.clone();
-            let _ = run_detached_keyring(
+            let primary_res = run_detached_keyring(
                 move || {
                     let entry = keyring::Entry::new(&svc, &acc_str);
-                    entry.delete_password()
+                    match entry.delete_password() {
+                        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+                        Err(e) => Err(e),
+                    }
                 },
                 crate::secrets::KEYCHAIN_TIMEOUT,
                 "delete",
             )
             .await;
             if let Some(fb) = fallback {
-                let _ = fb.delete(acc).await;
+                fb.delete(acc).await?;
             }
-            Ok(())
+            primary_res
         }
         _ => Ok(()),
     }

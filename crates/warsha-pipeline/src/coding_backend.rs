@@ -254,6 +254,8 @@ pub struct Sandbox {
     pub event_sender: Option<EventSender>,
     pub session_id: Option<SessionId>,
     pub live_sessions: Option<Arc<LiveSessionManager>>,
+    /// Trusted absolute MCP bridge configuration path owned by Warsha (outside `work_dir`).
+    pub trusted_mcp_config: Option<PathBuf>,
 }
 
 impl Sandbox {
@@ -265,7 +267,13 @@ impl Sandbox {
             event_sender: None,
             session_id: None,
             live_sessions: None,
+            trusted_mcp_config: None,
         }
+    }
+
+    pub fn with_trusted_mcp_config(mut self, path: PathBuf) -> Self {
+        self.trusted_mcp_config = Some(path);
+        self
     }
 
     pub fn with_network(mut self, allow: bool) -> Self {

@@ -360,6 +360,12 @@ pub struct PhonePairing {
     /// record the legacy path created without an expiry.
     #[serde(default)]
     pub expires_at: Option<u64>,
+    /// Whether this paired device is explicitly authorized to steer runs
+    /// (`runs.followup`, `gates.changes`, `runs.advance`, `runs.resume`).
+    /// Defaults to `false` so a pairing link alone only grants read and
+    /// gate-approval/rejection/cancel access (audit M-3).
+    #[serde(default)]
+    pub can_steer: bool,
 }
 
 impl PhonePairing {
@@ -384,7 +390,14 @@ impl PhonePairing {
             created_at,
             revoked: false,
             expires_at,
+            can_steer: false,
         }
+    }
+
+    /// Return a copy of this pairing with explicit run-steering authorization.
+    pub fn with_steering(mut self, can_steer: bool) -> Self {
+        self.can_steer = can_steer;
+        self
     }
 
     /// Whether the offer's expiry has passed at `now` (Unix seconds).
@@ -410,6 +423,7 @@ impl fmt::Debug for PhonePairing {
             .field("created_at", &self.created_at)
             .field("revoked", &self.revoked)
             .field("expires_at", &self.expires_at)
+            .field("can_steer", &self.can_steer)
             .finish()
     }
 }
@@ -455,6 +469,13 @@ pub trait PairingStore {
 
     /// Mark a device revoked. Idempotent: a second revoke is not an error.
     fn revoke(&mut self, device_id: &str) -> Result<PhonePairing, RunModeError>;
+
+    /// Grant or revoke explicit run-steering capability for an existing pairing.
+    fn set_can_steer(
+        &mut self,
+        device_id: &str,
+        can_steer: bool,
+    ) -> Result<PhonePairing, RunModeError>;
 
     /// Whether a paired device is revoked. An unknown device is an error, not
     /// `false`, so "no record" can never read as "active".
@@ -541,6 +562,7 @@ impl InMemoryPairingStore {
                 created_at: row.created_at,
                 revoked: row.revoked,
                 expires_at: row.expires_at,
+                can_steer: false,
             })
             .collect();
         Ok(Self { pairings })
@@ -587,6 +609,23 @@ impl PairingStore for InMemoryPairingStore {
                 device_id: device_id.to_string(),
             })?;
         pairing.revoked = true;
+        Ok(pairing.clone())
+    }
+
+    fn set_can_steer(
+        &mut self,
+        device_id: &str,
+        can_steer: bool,
+    ) -> Result<PhonePairing, RunModeError> {
+        let device_id = device_id.trim();
+        let pairing = self
+            .pairings
+            .iter_mut()
+            .find(|pairing| pairing.device_id == device_id)
+            .ok_or_else(|| RunModeError::PairingNotFound {
+                device_id: device_id.to_string(),
+            })?;
+        pairing.can_steer = can_steer;
         Ok(pairing.clone())
     }
 

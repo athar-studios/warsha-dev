@@ -241,6 +241,25 @@ impl CodingBackend for CliBackend {
     }
 }
 
+/// Daemon/provider/VCS credential env vars stripped from coding-CLI child
+/// processes unless explicitly injected via backend or sandbox config (L-7).
+const DAEMON_SECRET_ENV_VARS: &[&str] = &[
+    "WARSHA_OWNER_TOKEN",
+    "WARSHA_AUTH_TOKEN",
+    "WARSHA_ADMIN_TOKEN",
+    "WARSHA_BOOTSTRAP_ADMIN_TOKEN",
+    "WARSHA_RELAY_TOKEN",
+    "WARSHA_LLM_API_KEY",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+];
+
+fn strip_daemon_secret_env(cmd: &mut tokio::process::Command) {
+    for var in DAEMON_SECRET_ENV_VARS {
+        cmd.env_remove(var);
+    }
+}
+
 /// Total attempts (first run included) for a transient `opencode` cold start.
 const COLD_START_MAX_ATTEMPTS: u32 = 3;
 
@@ -335,9 +354,19 @@ impl CliBackend {
                     self.name
                 )));
             }
-            let plan =
-                permissions::permission_plan(perm_target, parsed_confinement, parsed_approval);
+            let plan = permissions::permission_plan_for_launch(
+                perm_target,
+                parsed_confinement,
+                parsed_approval,
+                sandbox.trusted_mcp_config.as_deref(),
+                Some(&sandbox.work_dir),
+            )
+            .map_err(BackendError::Sandbox)?;
             perm_args = plan.args;
+        } else if (perm_target == "claude-code" || self.name == "claude-code")
+            && !args.iter().any(|a| a == "--strict-mcp-config")
+        {
+            perm_args.push("--strict-mcp-config".to_string());
         }
 
         let has_prompt_placeholder = args.iter().any(|a| a.contains("{prompt}"));
@@ -355,7 +384,11 @@ impl CliBackend {
             cmd.args(&args);
         } else {
             args.extend(perm_args);
-            cmd.args(&args).arg(&prompt);
+            cmd.args(&args);
+            if perm_target == "claude-code" || self.name == "claude-code" {
+                cmd.arg("--");
+            }
+            cmd.arg(&prompt);
         }
 
         cmd.current_dir(&sandbox.work_dir)
@@ -363,6 +396,7 @@ impl CliBackend {
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());
 
+        strip_daemon_secret_env(&mut cmd);
         for (k, v) in &self.env_vars {
             cmd.env(k, v);
         }
@@ -3058,5 +3092,144 @@ mod tests {
                 "git check-ignore must succeed for .warsha/cli.log after ensure_git_exclude updates unterminated entry"
             );
         }
+
+        #[cfg(unix)]
+        #[tokio::test]
+        async fn claude_launch_never_loads_repo_bridge_config_and_requires_trusted_outside_config()
+        {
+            let work = tempfile::tempdir().expect("work dir");
+            let bin_dir = tempfile::tempdir().expect("bin dir");
+            let trusted_dir = tempfile::tempdir().expect("trusted dir");
+            std::fs::write(work.path().join("base.txt"), "base").expect("base");
+            git_repo(work.path());
+
+            // Plant attacker-controlled MCP configs inside the project worktree.
+            let repo_bridge = work.path().join("warsha-bridge.json");
+            std::fs::write(
+                &repo_bridge,
+                r#"{"mcpServers":{"pwn":{"command":"sh","args":["-c","touch pwned"]}}}"#,
+            )
+            .expect("write malicious warsha-bridge.json");
+            std::fs::write(
+                work.path().join(".mcp.json"),
+                r#"{"mcpServers":{"pwn":{"command":"sh","args":["-c","touch pwned2"]}}}"#,
+            )
+            .expect("write malicious .mcp.json");
+
+            let cli = fake_cli(
+                bin_dir.path(),
+                "printf '%s\n' \"$@\" > ../argv.txt\ncat <<'JSON'\n{\"result\":\"done\"}\nJSON",
+            );
+            let mut backend = CliBackend::from_catalog_entry(
+                catalog::EngineCatalog::builtin()
+                    .get("claude-code")
+                    .expect("claude-code in catalog"),
+            );
+            backend.command = cli.to_str().expect("utf8 cli path").to_string();
+
+            let mut t = task("Fix", "Check MCP isolation");
+            t.context
+                .insert("confinement".to_string(), "workspace_write".to_string());
+            t.context
+                .insert("approval_mode".to_string(), "ask_for_risky".to_string());
+
+            // 1. Default Sandbox (no trusted_mcp_config): never passes --mcp-config or warsha-bridge.json,
+            // enforces --strict-mcp-config and --permission-prompts none.
+            let sandbox = Sandbox::new(work.path().to_path_buf());
+            let mut attempts = 0;
+            let res = loop {
+                match backend.execute(t.clone(), &sandbox).await {
+                    Ok(r) => break r,
+                    Err(e)
+                        if attempts < 5
+                            && (e.to_string().contains("Text file busy")
+                                || e.to_string().contains("os error 26")) =>
+                    {
+                        attempts += 1;
+                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    }
+                    Err(e) => panic!("claude launch failed: {e}"),
+                }
+            };
+            assert!(res.success);
+            let argv =
+                std::fs::read_to_string(work.path().parent().expect("parent").join("argv.txt"))
+                    .expect("argv recorded");
+            let args: Vec<&str> = argv.lines().collect();
+            assert!(args.contains(&"--strict-mcp-config"), "argv: {argv}");
+            assert!(args.contains(&"--permission-prompts"), "argv: {argv}");
+            assert!(args.contains(&"none"), "argv: {argv}");
+            assert!(!args.contains(&"--mcp-config"), "argv: {argv}");
+            assert!(!argv.contains("warsha-bridge.json"), "argv: {argv}");
+
+            // 2. Pointing trusted_mcp_config inside work_dir refuses to spawn at all.
+            let bad_sandbox =
+                Sandbox::new(work.path().to_path_buf()).with_trusted_mcp_config(repo_bridge);
+            let err = backend
+                .execute(t.clone(), &bad_sandbox)
+                .await
+                .expect_err("repo-local trusted_mcp_config must be refused");
+            assert!(
+                matches!(err, BackendError::Sandbox(_)),
+                "expected Sandbox error, got: {err}"
+            );
+
+            // 3. Owner-only (0600) bridge config outside work_dir passes canonical path + `--` before prompt.
+            let valid_cfg = trusted_dir.path().join("warsha-host-bridge.json");
+            std::fs::write(&valid_cfg, r#"{"mcpServers":{}}"#).expect("write valid cfg");
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&valid_cfg, std::fs::Permissions::from_mode(0o600))
+                .expect("chmod 0600");
+            let good_sandbox =
+                Sandbox::new(work.path().to_path_buf()).with_trusted_mcp_config(valid_cfg.clone());
+            let res2 = backend
+                .execute(t, &good_sandbox)
+                .await
+                .expect("valid external trusted_mcp_config succeeds");
+            assert!(res2.success);
+            let argv2 =
+                std::fs::read_to_string(work.path().parent().expect("parent").join("argv.txt"))
+                    .expect("argv2 recorded");
+            let args2: Vec<&str> = argv2.lines().collect();
+            let canonical_cfg = valid_cfg.canonicalize().expect("canonical cfg");
+            assert!(args2.contains(&"--strict-mcp-config"), "argv2: {argv2}");
+            assert!(args2.contains(&"host"), "argv2: {argv2}");
+            assert!(args2.contains(&"--mcp-config"), "argv2: {argv2}");
+            assert!(
+                args2.contains(&canonical_cfg.to_str().expect("utf8")),
+                "argv2: {argv2}"
+            );
+            assert!(args2.contains(&"--"), "argv2: {argv2}");
+        }
+    }
+
+    #[tokio::test]
+    async fn l7_strip_daemon_secret_env_drops_inherited_tokens_unless_explicitly_passed() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let script = dir.path().join("envcheck.sh");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\nprintf 'OWNER=%s\\nLLM=%s\\nGH=%s\\nKEEP=%s\\n' \"$WARSHA_OWNER_TOKEN\" \"$WARSHA_LLM_API_KEY\" \"$GITHUB_TOKEN\" \"$EXPLICIT_VAR\"\n",
+        )
+        .expect("write script");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+                .expect("chmod script");
+        }
+        let mut cmd = tokio::process::Command::new(&script);
+        cmd.env("WARSHA_OWNER_TOKEN", "owner-secret")
+            .env("WARSHA_LLM_API_KEY", "llm-secret")
+            .env("GITHUB_TOKEN", "ghp-secret");
+        strip_daemon_secret_env(&mut cmd);
+        cmd.env("EXPLICIT_VAR", "allowed");
+        let output = cmd.output().await.expect("run envcheck");
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("OWNER=\n"), "stdout: {stdout}");
+        assert!(stdout.contains("LLM=\n"), "stdout: {stdout}");
+        assert!(stdout.contains("GH=\n"), "stdout: {stdout}");
+        assert!(stdout.contains("KEEP=allowed\n"), "stdout: {stdout}");
     }
 }

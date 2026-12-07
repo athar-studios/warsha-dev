@@ -142,6 +142,45 @@ describe('parseSpecKit with multi-line answers (V1)', () => {
     expect(parsed?.keyFeatures).toEqual(['Timer\nTechnical Constraints: none']);
     expect(parsed?.technicalConstraints).toBe('Single static page');
   });
+
+  it('disambiguates embedded Target Users in Problem even when audience is a system default (HAA R-1)', () => {
+    const sysDefaultAudience = [
+      'Problem: Line 1',
+      'Target Users: everyone in the room',
+      'Target Users: General users (system default)',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: Static page (system default)',
+      'Success Criteria:',
+      '- Works offline',
+      'Language: en',
+      'Direction Card:',
+      '- audience [system_chosen]: General users (system default)',
+      '- constraints [system_chosen]: Static page (system default)',
+    ].join('\n');
+    const parsed = parseSpecKit(sysDefaultAudience);
+    expect(parsed?.problem).toBe('Line 1\nTarget Users: everyone in the room');
+    expect(parsed?.targetUsers).toBe('General users (system default)');
+  });
+
+  it('documents the no-topic tie-break on legacy text by anchoring on the first candidate heading', () => {
+    const noTopicMatch = [
+      'Problem: Line 1',
+      'Target Users: everyone',
+      'Target Users: Students',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: Static',
+      'Success Criteria:',
+      '- Works',
+      'Language: en',
+      'Direction Card:',
+      '- non_goals [covered]: None',
+    ].join('\n');
+    const parsed = parseSpecKit(noTopicMatch);
+    expect(parsed?.problem).toBe('Line 1');
+    expect(parsed?.targetUsers).toBe('everyone\nTarget Users: Students');
+  });
 });
 
 describe('fromStructuredSpecKit', () => {

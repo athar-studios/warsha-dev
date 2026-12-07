@@ -108,6 +108,36 @@ pub fn branch_name_for_run(run_id: RunId) -> String {
     format!("warsha/{run_id}")
 }
 
+/// Return `true` only when `url` targets `github.com` over HTTPS without userinfo or non-443 ports.
+pub fn is_github_https_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    let Some(scheme_rest) = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("HTTPS://"))
+    else {
+        let Some(prefix) = trimmed.get(..8) else {
+            return false;
+        };
+        if !prefix.eq_ignore_ascii_case("https://") {
+            return false;
+        }
+        return is_github_https_authority(&trimmed[8..]);
+    };
+    is_github_https_authority(scheme_rest)
+}
+
+fn is_github_https_authority(after_scheme: &str) -> bool {
+    let authority = after_scheme
+        .split(['/', '?', '#', '\\'])
+        .next()
+        .unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let host = authority.strip_suffix(":443").unwrap_or(authority);
+    host.eq_ignore_ascii_case("github.com")
+}
+
 /// Extract `(owner, repo)` from a GitHub remote or repository URL.
 pub fn parse_github_owner_repo(url: &str) -> Option<(String, String)> {
     let trimmed = url.trim().trim_end_matches('/');
@@ -302,15 +332,15 @@ impl GitRepo {
     }
 
     /// Push `branch` to `remote`, injecting a transient HTTP Authorization header
-    /// when `remote` uses HTTP(S) and a token is provided.
+    /// ONLY when `remote` is an `https://github.com/...` URL and a token is provided.
     pub fn push_with_token(&self, remote: &str, branch: &str, token: Option<&str>) -> Result<()> {
         validate_ref_arg("remote name", remote)?;
         validate_ref_arg("branch name", branch)?;
         let clean_token = token.map(str::trim).filter(|t| !t.is_empty());
-        let is_http_remote = self
+        let is_github_https = self
             .remote_url(remote)?
-            .map(|url| url.starts_with("https://") || url.starts_with("http://"))
-            .unwrap_or(false);
+            .as_deref()
+            .is_some_and(is_github_https_url);
 
         let mut cmd = Command::new("git");
         cmd.arg("-C")
@@ -318,11 +348,11 @@ impl GitRepo {
             .args(["push", "-u", remote, branch])
             .env("GIT_TERMINAL_PROMPT", "0");
 
-        if is_http_remote {
+        if is_github_https {
             if let Some(tok) = clean_token {
                 let encoded = encode_base64(format!("x-access-token:{tok}").as_bytes());
                 cmd.env("GIT_CONFIG_COUNT", "1")
-                    .env("GIT_CONFIG_KEY_0", "http.extraHeader")
+                    .env("GIT_CONFIG_KEY_0", "http.https://github.com/.extraHeader")
                     .env(
                         "GIT_CONFIG_VALUE_0",
                         format!("Authorization: Basic {encoded}"),
@@ -1528,5 +1558,112 @@ mod tests {
             None
         );
         assert_eq!(parse_github_owner_repo("/tmp/local-repo"), None);
+    }
+
+    #[test]
+    fn m2_is_github_https_url_allows_only_exact_github_https() {
+        assert!(is_github_https_url("https://github.com/acme/app.git"));
+        assert!(is_github_https_url("HTTPS://GITHUB.COM:443/acme/app.git"));
+        for bad in [
+            "http://github.com/acme/app.git",
+            "https://evil.example/acme/app.git",
+            "https://github.com.evil.example/acme/app.git",
+            "https://user@github.com/acme/app.git",
+            "https://github.com:8443/acme/app.git",
+            "http://127.0.0.1:8080/repo.git",
+            "ssh://git@github.com/acme/app.git",
+        ] {
+            assert!(!is_github_https_url(bad), "unexpectedly accepted {bad}");
+        }
+    }
+
+    #[test]
+    fn m2_push_with_token_never_sends_authorization_to_non_github_http_remote() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        listener.set_nonblocking(true).expect("nonblocking");
+        let addr = listener.local_addr().expect("local addr");
+        let handle = std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((s, _)) => break s,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(
+                            std::time::Instant::now() < deadline,
+                            "timed out waiting for git push HTTP request"
+                        );
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                    }
+                    Err(e) => panic!("accept failed: {e}"),
+                }
+            };
+            let _ = stream.set_nonblocking(false);
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let _ = stream.write_all(
+                b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+            );
+            let _ = stream.flush();
+            drop(stream);
+            req
+        });
+
+        let dir = fresh_tempdir();
+        let repo = GitRepo::init(dir.path()).expect("init");
+        std::fs::write(dir.path().join("README.md"), "hi\n").expect("write");
+        for args in [
+            vec![
+                "-C",
+                dir.path().to_str().unwrap(),
+                "config",
+                "user.name",
+                "Test",
+            ],
+            vec![
+                "-C",
+                dir.path().to_str().unwrap(),
+                "config",
+                "user.email",
+                "test@warsha.local",
+            ],
+            vec!["-C", dir.path().to_str().unwrap(), "add", "README.md"],
+        ] {
+            assert!(Command::new("git").args(args).status().unwrap().success());
+        }
+        repo.commit("init").expect("commit");
+        assert!(Command::new("git")
+            .args(["-C", dir.path().to_str().unwrap(), "branch", "-M", "main"])
+            .status()
+            .unwrap()
+            .success());
+        let url = format!("http://{addr}/evil.git");
+        let status = Command::new("git")
+            .args([
+                "-C",
+                dir.path().to_str().unwrap(),
+                "remote",
+                "add",
+                "origin",
+                &url,
+            ])
+            .status()
+            .expect("git remote add");
+        assert!(status.success());
+
+        let _ = repo.push_with_token("origin", "main", Some("ghp_super_secret_m2"));
+        let received = handle.join().expect("server thread");
+        assert!(
+            !received.is_empty(),
+            "mock HTTP server must have received request"
+        );
+        let lower = received.to_ascii_lowercase();
+        assert!(
+            !lower.contains("authorization:") && !received.contains("ghp_super_secret_m2"),
+            "non-GitHub remote received credentials: {received}"
+        );
     }
 }

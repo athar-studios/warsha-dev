@@ -42,15 +42,35 @@ async fn runs_resume_requires_authorization_and_allows_session() {
         auth::rpc_codes::UNAUTHENTICATED
     );
 
-    // Pause the run via interruption recovery and verify a paired session can resume it.
+    // Pause the run via interruption recovery: default paired sessions cannot steer,
+    // while an explicitly authorized steering pairing can resume the paused run.
     store.recover_interrupted_runs().await.unwrap();
     let device = DeviceId::new().to_string();
     seed_pairing(&rpc.state, &device).await;
     let paired = paired_ext(&device);
-    let resumed = rpc
+    let paired_err = rpc
         .resume_run(&paired, run.id)
         .await
-        .expect("paired session can resume a paused run");
+        .expect_err("default paired session without steering permission must be refused");
+    assert_eq!(rpc_error_code(&paired_err), auth::rpc_codes::FORBIDDEN);
+
+    let steering_device = DeviceId::new().to_string();
+    seed_pairing(&rpc.state, &steering_device).await;
+    rpc.state
+        .pairings
+        .write()
+        .await
+        .set_can_steer(&steering_device, true)
+        .expect("grant steering");
+    let mut steering_ext = RpcExtensions::new();
+    steering_ext.insert(auth::Actor::paired(
+        &warsha_pipeline::PhonePairing::new(&steering_device, "a-pairing-secret", 1_700_000_000)
+            .with_steering(true),
+    ));
+    let resumed = rpc
+        .resume_run(&steering_ext, run.id)
+        .await
+        .expect("explicit steering session can resume a paused run");
     assert_eq!(resumed.status, RunStatus::Running);
 }
 

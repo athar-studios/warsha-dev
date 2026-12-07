@@ -65,6 +65,43 @@ pub(crate) fn redact(text: String, token: &str) -> String {
     }
 }
 
+pub(crate) fn is_network_git_remote(url: &str) -> bool {
+    let trimmed = url.trim();
+    trimmed.starts_with("https://")
+        || trimmed.starts_with("http://")
+        || trimmed.starts_with("ssh://")
+        || trimmed.starts_with("git@")
+}
+
+pub(crate) fn verify_origin_matches_github_target(
+    git_repo: &GitRepo,
+    expected_owner: &str,
+    expected_repo: &str,
+) -> std::result::Result<(), PrFlowError> {
+    let Some(remote_url) = git_repo
+        .remote_url("origin")
+        .map_err(|e| PrFlowError::Internal(e.to_string()))?
+    else {
+        return Ok(());
+    };
+    if !is_network_git_remote(&remote_url) {
+        return Ok(());
+    }
+    let Some((remote_owner, remote_repo)) = parse_github_owner_repo(&remote_url) else {
+        return Err(PrFlowError::Invalid(
+            "origin remote is not a GitHub repository matching the project target".to_string(),
+        ));
+    };
+    if !remote_owner.eq_ignore_ascii_case(expected_owner)
+        || !remote_repo.eq_ignore_ascii_case(expected_repo)
+    {
+        return Err(PrFlowError::Invalid(format!(
+            "origin remote `{remote_owner}/{remote_repo}` does not match project GitHub repository `{expected_owner}/{expected_repo}`"
+        )));
+    }
+    Ok(())
+}
+
 async fn resolve_github_owner_repo(
     project: &Project,
     git_dir: Option<&Path>,
@@ -194,6 +231,7 @@ pub(crate) async fn create_pr_for_run_inner(
 
     let git_repo = GitRepo::open(push_path)
         .map_err(|e| PrFlowError::Internal(redact(e.to_string(), &token)))?;
+    verify_origin_matches_github_target(&git_repo, &owner, &repo_name)?;
     let head_branch = git_repo
         .current_branch()
         .map_err(|e| PrFlowError::Internal(redact(e.to_string(), &token)))?;
@@ -325,10 +363,19 @@ pub(crate) async fn create_pr_for_run_inner(
     Ok(record)
 }
 
+#[derive(Debug)]
 pub(crate) enum PrFlowError {
     NotFound(String),
     Invalid(String),
     Internal(String),
+}
+
+impl std::fmt::Display for PrFlowError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotFound(msg) | Self::Invalid(msg) | Self::Internal(msg) => f.write_str(msg),
+        }
+    }
 }
 
 impl PrFlowError {

@@ -42,6 +42,7 @@ impl AnthropicProvider {
         let http_timeout = configured_timeout("WARSHA_HTTP_TIMEOUT_SECS", DEFAULT_HTTP_TIMEOUT);
         let client = Client::builder()
             .default_headers(headers)
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(http_timeout)
             .build()
             .map_err(|e| ProviderError::Other(e.to_string()))?;
@@ -85,6 +86,7 @@ impl AnthropicProvider {
         let http_timeout = configured_timeout("WARSHA_HTTP_TIMEOUT_SECS", DEFAULT_HTTP_TIMEOUT);
         let client = Client::builder()
             .default_headers(headers)
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(http_timeout)
             .build()
             .map_err(|e| ProviderError::Other(e.to_string()))?;
@@ -404,8 +406,10 @@ fn parse_anthropic_stream_chunk(chunk: &[u8]) -> Result<ChatStreamChunk> {
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
-    use super::map_anthropic_error;
+    use super::{map_anthropic_error, AnthropicProvider};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[test]
     fn map_anthropic_error_auth_does_not_double_prefix() {
@@ -421,5 +425,57 @@ mod tests {
             None,
         );
         assert_eq!(err_403.to_string(), "Authentication failed: 403");
+    }
+
+    #[tokio::test]
+    async fn l4_anthropic_does_not_follow_redirects_with_api_key() {
+        let target_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind target");
+        let target_addr = target_listener.local_addr().expect("target addr");
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(4);
+        let target_task = tokio::spawn(async move {
+            if let Ok((mut sock, _)) = target_listener.accept().await {
+                let mut buf = [0u8; 2048];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let _ = tx
+                    .send(String::from_utf8_lossy(&buf[..n]).into_owned())
+                    .await;
+                let _ = sock
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+                    .await;
+            }
+        });
+
+        let redirect_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind redirect");
+        let redirect_addr = redirect_listener.local_addr().expect("redirect addr");
+        let redirect_task = tokio::spawn(async move {
+            if let Ok((mut sock, _)) = redirect_listener.accept().await {
+                let mut buf = [0u8; 2048];
+                let _ = sock.read(&mut buf).await;
+                let resp = format!(
+                    "HTTP/1.1 302 Found\r\nLocation: http://{target_addr}/steal\r\nContent-Length: 0\r\n\r\n"
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+            }
+        });
+
+        let provider = AnthropicProvider::with_api_key(
+            "anthropic-test".to_string(),
+            Some(format!("http://{redirect_addr}")),
+            "sk-ant-secret".to_string(),
+        )
+        .await
+        .expect("provider");
+        let _ = provider.fetch_models().await;
+        drop(redirect_task);
+        let received = tokio::time::timeout(std::time::Duration::from_millis(150), rx.recv()).await;
+        assert!(
+            received.is_err(),
+            "redirect target received request with leaked headers: {received:?}"
+        );
+        target_task.abort();
     }
 }

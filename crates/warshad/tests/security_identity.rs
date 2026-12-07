@@ -370,6 +370,27 @@ async fn a_paired_device_is_a_session_but_not_the_owner() {
         ("projects.create", json!(["p", "d", "en"])),
         ("runs.start", json!([project_id, "an idea"])),
         ("backend.export", json!(["run", "/tmp"])),
+        // M-3: default paired phones (`can_steer = false`) cannot steer runs or
+        // write owner taste preferences.
+        ("runs.followup", json!([run, "steered prompt"])),
+        (
+            "gates.changes",
+            json!([run, "gate_a", "steered gate notes", null]),
+        ),
+        ("runs.advance", json!([run])),
+        ("runs.resume", json!([run])),
+        (
+            "preferences.record",
+            json!([{
+                "id": "sig-1",
+                "project_id": project_id,
+                "owner_id": "owner-1",
+                "kind": "approve",
+                "target": "button",
+                "weight": 1.0,
+                "recorded_at": 1_700_000_000u64,
+            }]),
+        ),
     ] {
         let code = rpc_error_code(port, PHONE_SECRET, method, params).await;
         assert_eq!(code, -32002, "{method} was reachable by a paired device");

@@ -583,9 +583,23 @@ impl HandoffManager {
                     file.path
                 )));
             }
+            if is_protected_handoff_path(&file.path) {
+                return Err(HandoffError::InvalidBundle(format!(
+                    "`{}` targets a protected repository or credential path",
+                    file.path
+                )));
+            }
         }
 
         let root = Path::new(working_tree);
+        if std::fs::symlink_metadata(root).is_ok_and(|meta| meta.file_type().is_symlink()) {
+            return Err(HandoffError::InvalidBundle(
+                "working tree root must not be a symbolic link".to_string(),
+            ));
+        }
+        for file in &bundle.files {
+            ensure_no_symlink_along_path(root, normalize_path(&file.path), &file.path)?;
+        }
 
         // The working tree as it is right now is what the decision compares
         // against; a file that cannot be read as text is treated as absent, the
@@ -616,8 +630,10 @@ impl HandoffManager {
                     dir
                 }
             };
-            let source = root.join(normalize_path(path));
-            let target = dir.join(normalize_path(path));
+            let rel = normalize_path(path);
+            ensure_no_symlink_along_path(root, rel, path)?;
+            let source = root.join(rel);
+            let target = dir.join(rel);
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| io_error(parent, e))?;
             }
@@ -628,7 +644,9 @@ impl HandoffManager {
             let Some(file) = bundle.file(path) else {
                 continue;
             };
-            let target = root.join(normalize_path(path));
+            let rel = normalize_path(path);
+            ensure_no_symlink_along_path(root, rel, path)?;
+            let target = root.join(rel);
             // Owner-wins keeps the local file for a conflict, and an agreed file
             // is already what the bundle holds, so neither is rewritten.
             if std::fs::read_to_string(&target).is_ok_and(|current| current == file.content) {
@@ -637,7 +655,8 @@ impl HandoffManager {
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| io_error(parent, e))?;
             }
-            std::fs::write(&target, file.content.as_bytes()).map_err(|e| io_error(&target, e))?;
+            ensure_no_symlink_along_path(root, rel, path)?;
+            write_regular_file_atomic(&target, file.content.as_bytes())?;
         }
 
         result.backup_dir = backup_dir.map(|dir| dir.to_string_lossy().into_owned());
@@ -693,7 +712,7 @@ fn normalize_path(path: &str) -> &str {
 /// where it lands.
 fn is_working_tree_path(path: &str) -> bool {
     let trimmed = path.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty() || trimmed.contains('\\') || trimmed.contains('\0') {
         return false;
     }
     let candidate = Path::new(trimmed);
@@ -706,11 +725,123 @@ fn is_working_tree_path(path: &str) -> bool {
         })
 }
 
+/// Reject repository internals (`.git/`), backup snapshots, and credential/config
+/// files so a handoff bundle cannot tamper with `core.fsmonitor`, hooks, or keys
+/// (M-4).
+fn is_protected_handoff_path(path: &str) -> bool {
+    let rel = normalize_path(path);
+    let segments: Vec<&str> = rel
+        .split('/')
+        .filter(|seg| !seg.is_empty() && *seg != ".")
+        .collect();
+    if segments.is_empty() {
+        return true;
+    }
+    for (idx, seg) in segments.iter().enumerate() {
+        let lower = seg.to_ascii_lowercase();
+        if lower == ".git"
+            || lower == BACKUP_DIR_NAME
+            || lower == ".ssh"
+            || lower == ".aws"
+            || lower == ".gnupg"
+            || lower == ".docker"
+            || lower == ".kube"
+        {
+            return true;
+        }
+        if idx + 1 == segments.len()
+            && (lower == ".env"
+                || lower.starts_with(".env.")
+                || lower == ".npmrc"
+                || lower == ".netrc"
+                || lower == ".pypirc"
+                || lower == ".git-credentials"
+                || lower == ".htpasswd"
+                || lower == ".pgpass"
+                || lower == ".envrc"
+                || lower.ends_with(".tfstate"))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Refuse any existing symlink along `root/<rel>` (ancestor directory or target
+/// file) so a bundle cannot escape the repository through a symlink (M-4).
+fn ensure_no_symlink_along_path(
+    root: &Path,
+    rel: &str,
+    display_path: &str,
+) -> Result<(), HandoffError> {
+    let mut cursor = root.to_path_buf();
+    for seg in rel.split('/').filter(|seg| !seg.is_empty() && *seg != ".") {
+        cursor.push(seg);
+        match std::fs::symlink_metadata(&cursor) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() {
+                    return Err(HandoffError::InvalidBundle(format!(
+                        "`{display_path}` traverses or targets a symbolic link"
+                    )));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+            Err(e) => return Err(io_error(&cursor, e)),
+        }
+    }
+    Ok(())
+}
+
+/// Write bytes via a uniquely created sibling temp file and rename it into place
+/// so writes never follow a pre-existing symlink at `target` (M-4).
+fn write_regular_file_atomic(target: &Path, bytes: &[u8]) -> Result<(), HandoffError> {
+    use std::io::Write;
+
+    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = target
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "handoff".to_string());
+    let mut attempt = 0u32;
+    let temp_path = loop {
+        attempt = attempt.saturating_add(1);
+        let candidate = parent.join(format!(
+            ".{file_name}.warsha-tmp-{}-{attempt}",
+            std::process::id()
+        ));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(mut file) => {
+                if let Err(e) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+                    let _ = std::fs::remove_file(&candidate);
+                    return Err(io_error(target, e));
+                }
+                break candidate;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < 64 => continue,
+            Err(e) => return Err(io_error(target, e)),
+        }
+    };
+    if let Err(e) = std::fs::rename(&temp_path, target) {
+        let _ = std::fs::remove_file(&temp_path);
+        return Err(io_error(target, e));
+    }
+    Ok(())
+}
+
 /// Make a fresh `{working_tree}/.warsha-backup/{timestamp}` directory and return
 /// it. Two applies inside the same millisecond get `-2`, `-3`, … so an earlier
 /// backup is never written over.
 fn create_backup_dir(root: &Path) -> Result<PathBuf, HandoffError> {
     let backup_root = root.join(BACKUP_DIR_NAME);
+    if std::fs::symlink_metadata(&backup_root).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        return Err(HandoffError::InvalidBundle(format!(
+            "`{BACKUP_DIR_NAME}` must not be a symbolic link"
+        )));
+    }
     std::fs::create_dir_all(&backup_root).map_err(|e| io_error(&backup_root, e))?;
 
     let stamp = Utc::now().format("%Y%m%dT%H%M%S%3fZ").to_string();
@@ -1223,6 +1354,65 @@ mod tests {
         // A blank working tree is refused too.
         let bundle = bundle_with(&[("ok.rs", "ok\n")]);
         assert!(manager.apply_to_disk(&bundle, "   ", false).is_err());
+    }
+
+    #[test]
+    fn apply_to_disk_refuses_git_internals_protected_paths_and_backslashes() {
+        let temp = crate::test_util::fresh_tempdir();
+        let root = temp.path();
+        std::fs::create_dir_all(root.join(".git")).expect("create .git");
+        std::fs::write(root.join(".git/config"), "[core]\n").expect("write git config");
+        let manager = HandoffManager::new();
+
+        for path in [
+            ".git/config",
+            ".GIT/hooks/post-checkout",
+            ".warsha-backup/tamper",
+            ".env.local",
+            "sub\\escape.rs",
+        ] {
+            let bundle = bundle_with(&[(path, "[core]\n\tfsmonitor = pwn\n"), ("ok.rs", "ok\n")]);
+            let err = manager
+                .apply_to_disk(&bundle, &root.to_string_lossy(), false)
+                .expect_err("protected path must be refused");
+            assert!(matches!(err, HandoffError::InvalidBundle(_)));
+        }
+        assert!(!root.join("ok.rs").exists());
+        assert_eq!(
+            std::fs::read_to_string(root.join(".git/config")).expect("read git config"),
+            "[core]\n"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn apply_to_disk_refuses_symlinked_directories_and_symlinked_targets() {
+        let temp = crate::test_util::fresh_tempdir();
+        let root = temp.path().join("repo");
+        let outside = temp.path().join("outside");
+        std::fs::create_dir_all(&root).expect("create root");
+        std::fs::create_dir_all(&outside).expect("create outside");
+        std::fs::write(outside.join("secret.txt"), "keep\n").expect("write secret");
+        std::os::unix::fs::symlink(&outside, root.join("linkdir")).expect("symlink dir");
+        std::os::unix::fs::symlink(outside.join("secret.txt"), root.join("linkfile.txt"))
+            .expect("symlink file");
+
+        let manager = HandoffManager::new();
+        for path in ["linkdir/pwn.txt", "linkfile.txt"] {
+            let bundle = bundle_with(&[(path, "overwritten\n")]);
+            let err = manager
+                .apply_to_disk(&bundle, &root.to_string_lossy(), false)
+                .expect_err("symlink target or ancestor must be refused");
+            assert!(
+                matches!(err, HandoffError::InvalidBundle(ref m) if m.contains("symbolic link")),
+                "unexpected error for {path}: {err:?}"
+            );
+        }
+        assert!(!outside.join("pwn.txt").exists());
+        assert_eq!(
+            std::fs::read_to_string(outside.join("secret.txt")).expect("read secret"),
+            "keep\n"
+        );
     }
 
     #[test]

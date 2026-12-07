@@ -80,6 +80,7 @@ pub struct Actor {
     /// that is valid for reads is not refused just because its id is not a uuid.
     pairing_device_id: Option<String>,
     role: ActorRole,
+    can_steer: bool,
 }
 
 impl Actor {
@@ -90,6 +91,7 @@ impl Actor {
             label: "owner".to_string(),
             pairing_device_id: None,
             role: ActorRole::Owner,
+            can_steer: true,
         }
     }
 
@@ -102,6 +104,7 @@ impl Actor {
             label: format!("device:{}", pairing.device_id.trim()),
             pairing_device_id: Some(pairing.device_id.trim().to_string()),
             role: ActorRole::Paired,
+            can_steer: pairing.can_steer,
         }
     }
 
@@ -113,6 +116,13 @@ impl Actor {
     /// True for the daemon's own token.
     pub fn is_owner(&self) -> bool {
         self.role == ActorRole::Owner
+    }
+
+    /// True if this caller is authorized to steer runs (`runs.followup`,
+    /// `gates.changes`, `runs.advance`, `runs.resume`). Owners always may;
+    /// paired devices only when explicitly granted `can_steer`.
+    pub fn can_steer(&self) -> bool {
+        self.is_owner() || self.can_steer
     }
 
     /// The rate-limit key for this caller: an authenticated identity, never a peer
@@ -689,7 +699,7 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
     },
     M {
         method: "preferences.record",
-        policy: Session,
+        policy: Owner,
         tier: Standard,
     },
     // Handoff writes files into a working tree.
@@ -1571,6 +1581,11 @@ impl ProcessPolicy {
     /// path, a host an attacker chose — is refused.
     pub fn check_transport_url(&self, url: &str) -> Result<(), String> {
         let url = url.trim();
+        if url.contains('\\') || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+            return Err(format!(
+                "`{url}` contains invalid backslash or whitespace characters"
+            ));
+        }
         let lowered = url.to_ascii_lowercase();
         if lowered.starts_with("https://") || lowered.starts_with("wss://") {
             return Ok(());
@@ -1580,7 +1595,7 @@ impl ProcessPolicy {
             .or_else(|| lowered.strip_prefix("ws://"))
             .ok_or_else(|| format!("`{url}` is not an http, https, ws or wss endpoint"))?;
         let host = rest
-            .split(['/', '?', '#'])
+            .split(['/', '?', '#', '\\'])
             .next()
             .unwrap_or_default()
             .split('@')

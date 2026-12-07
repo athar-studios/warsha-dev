@@ -520,6 +520,75 @@ async fn the_pipeline_refuses_a_gate_decision_for_no_device() {
     );
 }
 
+#[tokio::test]
+async fn m3_explicit_steering_pairing_may_steer_but_never_writes_owner_preferences() {
+    use warsha_pipeline::{PairingStore, PreferenceSignal, SignalKind};
+
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state.clone());
+    let run = stored_run(&store, "Shop", None).await;
+    let gate_run = stored_run_with_gate(&store, "ShopGate").await;
+    let plain_id = uuid::Uuid::new_v4().to_string();
+    let steer_id = uuid::Uuid::new_v4().to_string();
+    let (plain_pairing, steer_pairing) = {
+        let mut pairings = state.pairings.write().await;
+        let plain = pairings
+            .create(&plain_id, "plain-secret", 1_700_000_000)
+            .expect("create plain");
+        pairings
+            .create(&steer_id, "steer-secret", 1_700_000_000)
+            .expect("create steer");
+        let steer = pairings
+            .set_can_steer(&steer_id, true)
+            .expect("grant steer");
+        (plain, steer)
+    };
+
+    let mut plain_ext = RpcExtensions::default();
+    plain_ext.insert(Actor::paired(&plain_pairing));
+    let err = rpc
+        .advance_run(&plain_ext, run.id)
+        .await
+        .expect_err("default pairing must not steer");
+    assert_eq!(rpc_error_code(&err), auth::rpc_codes::FORBIDDEN);
+
+    let mut steer_ext = RpcExtensions::default();
+    steer_ext.insert(Actor::paired(&steer_pairing));
+    rpc.advance_run(&steer_ext, run.id)
+        .await
+        .expect("explicit can_steer pairing may advance");
+    rpc.followup_run(&steer_ext, run.id, "keep buttons clear".into())
+        .await
+        .expect("explicit can_steer pairing may send followup");
+    rpc.request_changes(
+        &steer_ext,
+        gate_run.id,
+        Stage::GateA,
+        "tighten spacing".into(),
+        None,
+    )
+    .await
+    .expect("explicit can_steer pairing may request gate changes");
+
+    let pref_err = rpc
+        .record_preference(
+            &steer_ext,
+            PreferenceSignal {
+                id: "sig-steer".into(),
+                project_id: run.project_id.0.to_string(),
+                owner_id: "owner-1".into(),
+                kind: SignalKind::Approve,
+                target: "button".into(),
+                weight: 1.0,
+                recorded_at: 1_700_000_000,
+            },
+        )
+        .await
+        .expect_err("even steering pairings must not write owner preferences");
+    assert_eq!(rpc_error_code(&pref_err), auth::rpc_codes::FORBIDDEN);
+}
+
 /// A role-routing config with no targets, for a test that only needs it to parse.
 fn role_config() -> RoleRoutingConfig {
     RoleRoutingConfig {

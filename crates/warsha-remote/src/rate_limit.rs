@@ -157,7 +157,7 @@ pub const DEFAULT_MAX_KEYS: usize = 4096;
 pub fn rate_key(authenticated: Option<&str>, peer: Option<std::net::SocketAddr>) -> String {
     match (authenticated, peer) {
         (Some(identity), _) => format!("identity:{identity}"),
-        (None, Some(address)) => format!("peer:{address}"),
+        (None, Some(address)) => format!("peer:{}", address.ip()),
         (None, None) => "anonymous".to_string(),
     }
 }
@@ -877,14 +877,21 @@ mod tests {
             "identity:device-1",
             "a peer address was preferred over an authenticated device"
         );
-        // Where it did not, the address stands in — and two peers do not share one
-        // bucket, or one caller's traffic would refuse another's.
-        let other_peer = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 4322));
-        assert_eq!(rate_key(None, Some(peer)), format!("peer:{peer}"));
+        // Where it did not, the peer IP stands in — two ports from the same IP
+        // share one bucket (L-1: ephemeral port rotation must not multiply quota),
+        // while two distinct IPs stay isolated.
+        let same_ip_other_port = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 4322));
+        let other_ip = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(198, 51, 100, 2), 4322));
+        assert_eq!(rate_key(None, Some(peer)), "peer:127.0.0.1");
+        assert_eq!(
+            rate_key(None, Some(peer)),
+            rate_key(None, Some(same_ip_other_port)),
+            "same peer IP on a new source port must share one bucket"
+        );
         assert_ne!(
             rate_key(None, Some(peer)),
-            rate_key(None, Some(other_peer)),
-            "two peers were measured against one bucket"
+            rate_key(None, Some(other_ip)),
+            "two distinct peer IPs were measured against one bucket"
         );
         // And a request with neither is still bounded, not unmeasured.
         assert_eq!(rate_key(None, None), "anonymous");
@@ -958,7 +965,10 @@ mod tests {
         for index in 0..1_000u32 {
             let key = rate_key(
                 None,
-                Some(std::net::SocketAddr::from(([10, 0, 0, 1], index as u16))),
+                Some(std::net::SocketAddr::from((
+                    [10, 0, (index >> 8) as u8, (index & 0xff) as u8],
+                    4321,
+                ))),
             );
             if meter.note("transport", &key, start).is_some() {
                 lines += 1;

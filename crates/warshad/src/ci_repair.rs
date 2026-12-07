@@ -255,6 +255,8 @@ async fn execute(
         repo.commit("fix: repair failing CI checks")
             .map_err(|e| e.to_string())?;
     }
+    rpc_prs::verify_origin_matches_github_target(&repo, &record.owner, &record.repo)
+        .map_err(|e| e.to_string())?;
     repo.push_with_token("origin", &record.head_branch, Some(token))
         .map_err(|e| rpc_prs::redact(e.to_string(), token))?;
     Ok(())

@@ -543,3 +543,27 @@ async fn resolve_inside_follows_the_filesystem_and_refuses_a_link_that_escapes()
             .expect_err("a path that resolves outside the project is refused");
     }
 }
+
+#[test]
+fn l6_newly_added_secret_files_and_dirs_are_protected() {
+    for path in [
+        ".git-credentials",
+        "id_ecdsa",
+        "id_ecdsa.pub",
+        "id_dsa",
+        ".pypirc",
+        ".pgpass",
+        ".htpasswd",
+        "terraform.tfstate",
+        "terraform.tfstate.backup",
+        ".envrc",
+        ".docker/config.json",
+        ".kube/config",
+    ] {
+        assert!(
+            is_path_protected(path, &[]),
+            "expected {path} to be protected"
+        );
+    }
+    assert!(!is_path_protected("src/main.rs", &[]));
+}

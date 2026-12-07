@@ -192,9 +192,10 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
     body.slice(from + labelLen, next - 1).replace(/^[ ]/, '').replace(/\n$/, '').trim();
 
   // For legacy text-only proposals: prefer the heading whose text matches the Direction Card topic
-  // (resolving both "Problem contains Target Users:" and "Target Users contains Target Users:");
+  // (comparing with system-default suffixes stripped so `[system_chosen]` topics match too, which
+  // resolves both "Problem contains Target Users:" and "Target Users contains Target Users:");
   // when no topic disambiguates, anchor on the FIRST heading (`candidates[0]`) so a repeated label
-  // inside an answer never moves the section boundary.
+  // inside Target Users or Technical Constraints stays in its section.
   let s2 = -1;
   let s1 = -1;
   let s3 = -1;
@@ -209,8 +210,18 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
     let bestTargetScore = 0;
     for (const cand of targetCandidates) {
       let score = 0;
-      if (topicProblem !== undefined && sliceField(s0, LABELS[0].length, cand) === topicProblem) score += 1;
-      if (topicAudience !== undefined && sliceField(cand, LABELS[1].length, candidateS2) === topicAudience) score += 1;
+      if (
+        topicProblem !== undefined &&
+        splitSystemDefault(sliceField(s0, LABELS[0].length, cand)).text === topicProblem
+      ) {
+        score += 1;
+      }
+      if (
+        topicAudience !== undefined &&
+        splitSystemDefault(sliceField(cand, LABELS[1].length, candidateS2)).text === topicAudience
+      ) {
+        score += 1;
+      }
       if (score > bestTargetScore) {
         bestTargetScore = score;
         chosenS1 = cand;
@@ -220,7 +231,9 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
 
     let chosenS3 = constraintsCandidates[0];
     if (topicConstraints !== undefined) {
-      const exactC = constraintsCandidates.find((cand) => sliceField(cand, LABELS[3].length, s4) === topicConstraints);
+      const exactC = constraintsCandidates.find(
+        (cand) => splitSystemDefault(sliceField(cand, LABELS[3].length, s4)).text === topicConstraints
+      );
       if (exactC !== undefined) {
         chosenS3 = exactC;
         matchedCount += 1;

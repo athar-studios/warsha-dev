@@ -113,6 +113,76 @@ async fn apply_handoff_refuses_a_run_with_no_project_repo() {
     assert!(!handoff_dir.join("a.rs").exists());
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn apply_handoff_refuses_symlink_bundle_and_git_internal_targets() {
+    let temp = crate::test_util::fresh_tempdir();
+    let working_tree = temp.path().join("repo");
+    std::fs::create_dir_all(working_tree.join(".git")).expect("create .git");
+    std::fs::write(working_tree.join(".git/config"), "[core]\n").expect("write git config");
+
+    let (state, store) = test_state(&temp.path().join("data")).await;
+    let run = stored_run(&store, "Shop", Some(&working_tree)).await;
+    let rpc = WarshaRpc::new(state);
+
+    let bundle = HandoffManager::new().create_bundle(
+        &run.id.0.to_string(),
+        &[(".git/config", "[core]\n\tfsmonitor = pwn\n")],
+    );
+    let handoff_dir = temp.path().join("handoff");
+    let path = HandoffManager::new()
+        .write_bundle(&bundle, &handoff_dir.to_string_lossy())
+        .expect("write bundle");
+    let err = rpc
+        .apply_handoff(&owner_ext(), path.clone(), false)
+        .await
+        .expect_err("handoff.apply must refuse .git targets");
+    assert!(format!("{err:?}").contains("protected"));
+
+    let symlink_path = temp.path().join("symlink-bundle.json");
+    std::os::unix::fs::symlink(&path, &symlink_path).expect("symlink bundle");
+    let err = rpc
+        .apply_handoff(
+            &owner_ext(),
+            symlink_path.to_string_lossy().into_owned(),
+            false,
+        )
+        .await
+        .expect_err("handoff.apply must refuse symlink bundle path");
+    assert!(format!("{err:?}").contains("non-symlink"));
+}
+
+#[test]
+fn m4_git_porcelain_status_neutralizes_repo_fsmonitor_hook() {
+    let temp = crate::test_util::fresh_tempdir();
+    let repo = temp.path().join("repo");
+    let marker = temp.path().join("fsmonitor-ran");
+    std::fs::create_dir_all(&repo).expect("create repo");
+    assert!(std::process::Command::new("git")
+        .args(["init"])
+        .current_dir(&repo)
+        .output()
+        .expect("git init")
+        .status
+        .success());
+    let hook_cmd = format!("touch {}", marker.display());
+    assert!(std::process::Command::new("git")
+        .args(["config", "core.fsmonitor", &hook_cmd])
+        .current_dir(&repo)
+        .output()
+        .expect("git config")
+        .status
+        .success());
+    std::fs::write(repo.join("untracked.txt"), "hi\n").expect("write file");
+
+    let status = crate::wave2::git_porcelain_status(&repo);
+    assert_eq!(status.get("untracked.txt").map(String::as_str), Some("??"));
+    assert!(
+        !marker.exists(),
+        "git_porcelain_status executed repository core.fsmonitor hook"
+    );
+}
+
 #[tokio::test]
 async fn export_backend_names_the_dump_after_the_run_project() {
     let temp = crate::test_util::fresh_tempdir();

@@ -242,20 +242,189 @@ pub const SECRETS_KEY_FILE: &str = "provider-secrets.key";
 /// Encrypted secrets map file name in data_dir
 pub const SECRETS_MAP_FILE: &str = "provider-secrets.enc.json";
 
+fn reject_symlink(path: &Path) -> Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => Err(ProviderError::Auth(format!(
+            "refusing symlinked secret path: {}",
+            path.display()
+        ))),
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(ProviderError::Auth(format!(
+            "failed to inspect secret path {}: {err}",
+            path.display()
+        ))),
+    }
+}
+
 #[cfg(unix)]
 fn set_restricted_permissions(path: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
+    reject_symlink(path)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
 }
 
+#[cfg(unix)]
+fn set_restricted_dir_permissions(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    reject_symlink(path)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+}
+
+#[cfg(windows)]
+fn restrict_file_to_owner(path: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_SUCCESS, HANDLE, HLOCAL};
+    use windows::Win32::Security::Authorization::{
+        SetEntriesInAclW, SetNamedSecurityInfoW, EXPLICIT_ACCESS_W, SET_ACCESS, SE_FILE_OBJECT,
+        TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
+    };
+    use windows::Win32::Security::{
+        GetTokenInformation, TokenUser, ACL, DACL_SECURITY_INFORMATION, NO_INHERITANCE,
+        PROTECTED_DACL_SECURITY_INFORMATION, PSID, TOKEN_QUERY, TOKEN_USER,
+    };
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    const FILE_ALL_ACCESS_MASK: u32 = 0x001F_01FF;
+
+    struct OwnedHandle(HANDLE);
+    impl Drop for OwnedHandle {
+        fn drop(&mut self) {
+            // SAFETY: `self.0` was populated by OpenProcessToken on the current process.
+            unsafe {
+                let _ = CloseHandle(self.0);
+            }
+        }
+    }
+
+    struct OwnedLocal(*mut std::ffi::c_void);
+    impl Drop for OwnedLocal {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                // SAFETY: `self.0` came from SetEntriesInAclW (`LocalAlloc`-backed ACL).
+                unsafe {
+                    let _ = LocalFree(Some(HLOCAL(self.0)));
+                }
+            }
+        }
+    }
+
+    let mut token = HANDLE::default();
+    // SAFETY: GetCurrentProcess returns a pseudo-handle; `token` receives an owned handle.
+    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.map_err(|e| {
+        std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("OpenProcessToken failed: {e}"),
+        )
+    })?;
+    let token = OwnedHandle(token);
+
+    let mut needed = 0u32;
+    // SAFETY: probing the required buffer length for TokenUser.
+    let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut needed) };
+    if needed == 0 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "GetTokenInformation returned empty TokenUser buffer size",
+        ));
+    }
+    let mut buf = vec![0u8; needed as usize];
+    // SAFETY: `buf` is at least `needed` bytes and read via `read_unaligned`.
+    unsafe {
+        GetTokenInformation(
+            token.0,
+            TokenUser,
+            Some(buf.as_mut_ptr().cast()),
+            needed,
+            &mut needed,
+        )
+    }
+    .map_err(|e| {
+        std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("GetTokenInformation failed: {e}"),
+        )
+    })?;
+    // SAFETY: `GetTokenInformation` wrote a `TOKEN_USER` followed by its SID inside `buf`.
+    let token_user: TOKEN_USER = unsafe { std::ptr::read_unaligned(buf.as_ptr().cast()) };
+    let owner_sid: PSID = token_user.User.Sid;
+
+    let access = [EXPLICIT_ACCESS_W {
+        grfAccessPermissions: FILE_ALL_ACCESS_MASK,
+        grfAccessMode: SET_ACCESS,
+        grfInheritance: NO_INHERITANCE,
+        Trustee: TRUSTEE_W {
+            pMultipleTrustee: std::ptr::null_mut(),
+            MultipleTrusteeOperation: Default::default(),
+            TrusteeForm: TRUSTEE_IS_SID,
+            TrusteeType: TRUSTEE_IS_USER,
+            ptstrName: PWSTR(owner_sid.0.cast()),
+        },
+    }];
+
+    let mut acl: *mut ACL = std::ptr::null_mut();
+    // SAFETY: `access` points to a single valid EXPLICIT_ACCESS_W backed by `buf`.
+    let err = unsafe { SetEntriesInAclW(Some(&access), None, &mut acl) };
+    if err != ERROR_SUCCESS {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("SetEntriesInAclW failed with {err:?}"),
+        ));
+    }
+    let _acl_guard = OwnedLocal(acl.cast());
+
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: `wide` is NUL-terminated UTF-16 and `acl` stays alive for the call.
+    let err = unsafe {
+        SetNamedSecurityInfoW(
+            PCWSTR(wide.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            Some(acl),
+            None,
+        )
+    };
+    if err != ERROR_SUCCESS {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("SetNamedSecurityInfoW failed with {err:?}"),
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(not(unix))]
-fn set_restricted_permissions(_path: &Path) -> std::io::Result<()> {
+fn set_restricted_permissions(path: &Path) -> std::io::Result<()> {
+    reject_symlink(path)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+    #[cfg(windows)]
+    restrict_file_to_owner(path)?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn set_restricted_dir_permissions(path: &Path) -> std::io::Result<()> {
+    reject_symlink(path)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+    #[cfg(windows)]
+    restrict_file_to_owner(path)?;
     Ok(())
 }
 
 #[cfg(unix)]
 fn create_restricted_file(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
+    reject_symlink(path)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true).mode(0o600);
     options.open(path)
@@ -263,17 +432,34 @@ fn create_restricted_file(path: &Path) -> std::io::Result<std::fs::File> {
 
 #[cfg(not(unix))]
 fn create_restricted_file(path: &Path) -> std::io::Result<std::fs::File> {
-    std::fs::OpenOptions::new()
+    reject_symlink(path)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+    let file = std::fs::OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
-        .open(path)
+        .open(path)?;
+    set_restricted_permissions(path)?;
+    Ok(file)
+}
+
+fn ensure_restricted_dir(dir: &Path) -> Result<()> {
+    reject_symlink(dir)?;
+    if !dir.exists() {
+        std::fs::create_dir_all(dir)
+            .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
+    }
+    let _ = set_restricted_dir_permissions(dir);
+    Ok(())
 }
 
 /// Read the wrapping key without ever creating one: a missing or malformed key file
 /// next to existing ciphertext means that ciphertext is unreadable, and a freshly
 /// generated key would only make that permanent while looking like success.
 fn read_master_key(key_path: &Path) -> Result<[u8; 32]> {
+    if reject_symlink(key_path).is_err() {
+        return Err(ProviderError::stored_key_unreadable());
+    }
     let bytes = std::fs::read(key_path).map_err(|_| ProviderError::stored_key_unreadable())?;
     if bytes.len() != 32 {
         return Err(ProviderError::stored_key_unreadable());
@@ -284,14 +470,23 @@ fn read_master_key(key_path: &Path) -> Result<[u8; 32]> {
 }
 
 fn get_or_create_master_key(key_path: &Path) -> Result<[u8; 32]> {
+    reject_symlink(key_path)?;
     if key_path.exists() {
         return read_master_key(key_path);
     }
     let mut key = [0u8; 32];
     rand::rng().fill_bytes(&mut key);
-    let mut file = create_restricted_file(key_path)
+    let tmp_path = key_path.with_extension("key.tmp");
+    let mut file = create_restricted_file(&tmp_path)
         .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
     std::io::Write::write_all(&mut file, &key)
+        .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
+    drop(file);
+    set_restricted_permissions(&tmp_path)
+        .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
+    std::fs::rename(&tmp_path, key_path)
+        .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
+    set_restricted_permissions(key_path)
         .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
     Ok(key)
 }
@@ -310,17 +505,19 @@ struct EncryptedSecretsFile {
 }
 
 /// An encrypted file-backed secret store that keeps provider keys in an AEAD-encrypted
-/// JSON file (`provider-secrets.enc.json`) with restricted permissions (0600 on Unix)
-/// under the daemon's data directory.
+/// JSON file (`provider-secrets.enc.json`) with owner-only permissions (`0600` on Unix,
+/// single-owner protected DACL on Windows) under the daemon's data directory.
 ///
 /// Encryption uses XChaCha20-Poly1305 with a cryptographically random 24-byte nonce
-/// per entry. The 32-byte wrapping key is generated once at data_dir (`provider-secrets.key`)
-/// with restricted permissions (0600 on Unix).
+/// per entry. The 32-byte wrapping key (`provider-secrets.key`) is generated once with
+/// owner-only permissions.
 ///
 /// Security tradeoff:
-/// This protects against offline disk reads and backup exposures, but does NOT protect
-/// against a local attacker with full access to `data_dir` (the same threat model as `warsha.db`).
-/// Plaintext secrets never touch disk and are never written to log files.
+/// By default both `provider-secrets.enc.json` and `provider-secrets.key` live in `data_dir`
+/// (unless [`Self::with_key_dir`] places the key outside `data_dir`). That protects against
+/// SQLite dumps, casual plaintext greps, and other local users on the host, **but** any
+/// backup or attacker with read access to `data_dir` has both key and ciphertext — equivalent
+/// to a `0600` secret file on disk. Plaintext secrets never touch logs.
 #[derive(Clone)]
 pub struct EncryptedFileSecretStore {
     data_dir: PathBuf,
@@ -341,9 +538,17 @@ impl fmt::Debug for EncryptedFileSecretStore {
 impl EncryptedFileSecretStore {
     /// Create a new encrypted file secret store in `data_dir`.
     pub fn new(data_dir: impl AsRef<Path>) -> Result<Self> {
+        let dir = data_dir.as_ref();
+        Self::with_key_dir(dir, dir)
+    }
+
+    /// Create a new encrypted file secret store keeping the encrypted JSON file in
+    /// `data_dir` and the wrapping key in `key_dir`.
+    pub fn with_key_dir(data_dir: impl AsRef<Path>, key_dir: impl AsRef<Path>) -> Result<Self> {
         let dir = data_dir.as_ref().to_path_buf();
+        let kdir = key_dir.as_ref().to_path_buf();
         Ok(Self {
-            key_path: dir.join(SECRETS_KEY_FILE),
+            key_path: kdir.join(SECRETS_KEY_FILE),
             file_path: dir.join(SECRETS_MAP_FILE),
             data_dir: dir,
             lock: Arc::new(TokioMutex::new(())),
@@ -369,10 +574,12 @@ impl SecretStore for EncryptedFileSecretStore {
         }
         let _guard = self.lock.lock().await;
 
-        if !self.data_dir.exists() {
-            std::fs::create_dir_all(&self.data_dir)
-                .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
+        ensure_restricted_dir(&self.data_dir)?;
+        if let Some(key_parent) = self.key_path.parent() {
+            ensure_restricted_dir(key_parent)?;
         }
+        reject_symlink(&self.file_path)?;
+        reject_symlink(&self.key_path)?;
 
         // Never replace the wrapping key while existing ciphertext needs it.
         let mut master_key = if self.file_path.exists() {
@@ -430,6 +637,9 @@ impl SecretStore for EncryptedFileSecretStore {
         let _guard = self.lock.lock().await;
 
         let no_key = || ProviderError::Auth(format!("no API key is stored for provider {account}"));
+        if reject_symlink(&self.file_path).is_err() {
+            return Err(ProviderError::stored_key_unreadable());
+        }
         if !self.file_path.exists() {
             return Err(no_key());
         }
@@ -473,18 +683,15 @@ impl SecretStore for EncryptedFileSecretStore {
     async fn delete(&self, account: &str) -> Result<()> {
         let _guard = self.lock.lock().await;
 
+        reject_symlink(&self.file_path)?;
         if !self.file_path.exists() {
             return Ok(());
         }
 
-        let data = match std::fs::read_to_string(&self.file_path) {
-            Ok(d) => d,
-            Err(_) => return Ok(()),
-        };
-        let mut file_content: EncryptedSecretsFile = match serde_json::from_str(&data) {
-            Ok(c) => c,
-            Err(_) => return Ok(()),
-        };
+        let data = std::fs::read_to_string(&self.file_path)
+            .map_err(|_| ProviderError::stored_key_unreadable())?;
+        let mut file_content: EncryptedSecretsFile =
+            serde_json::from_str(&data).map_err(|_| ProviderError::stored_key_unreadable())?;
 
         if file_content.accounts.remove(account).is_some() {
             let json_bytes = serde_json::to_vec_pretty(&file_content)
@@ -494,14 +701,27 @@ impl SecretStore for EncryptedFileSecretStore {
                 .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
             std::io::Write::write_all(&mut tmp_file, &json_bytes)
                 .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
-            let _ = set_restricted_permissions(&tmp_path);
+            drop(tmp_file);
+            set_restricted_permissions(&tmp_path)
+                .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
             std::fs::rename(&tmp_path, &self.file_path)
                 .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
-            let _ = set_restricted_permissions(&self.file_path);
+            set_restricted_permissions(&self.file_path)
+                .map_err(|_| ProviderError::Auth("fallback store failed".to_string()))?;
         }
 
         Ok(())
     }
+}
+
+fn is_unavailable_keychain_error(err: &ProviderError) -> bool {
+    let lower = err.to_string().to_ascii_lowercase();
+    lower.contains("no entry")
+        || lower.contains("no matching entry")
+        || lower.contains("no d-bus")
+        || lower.contains("no storage access")
+        || lower.contains("secret service")
+        || lower.contains("couldn't access")
 }
 
 /// A secret store that tries the primary store first (typically the OS keychain),
@@ -554,7 +774,11 @@ impl fmt::Debug for FallbackSecretStore {
 impl SecretStore for FallbackSecretStore {
     async fn store(&self, account: &str, key: &str) -> Result<()> {
         match tokio::time::timeout(self.primary_timeout, self.primary.store(account, key)).await {
-            Ok(Ok(())) => Ok(()),
+            Ok(Ok(())) => {
+                // Evict any older fallback copy once the OS keychain succeeds.
+                self.fallback.delete(account).await?;
+                Ok(())
+            }
             Ok(Err(primary_err)) => {
                 tracing::warn!(
                     account,
@@ -596,9 +820,18 @@ impl SecretStore for FallbackSecretStore {
     }
 
     async fn delete(&self, account: &str) -> Result<()> {
-        let _ = tokio::time::timeout(self.primary_timeout, self.primary.delete(account)).await;
-        let _ = self.fallback.delete(account).await;
-        Ok(())
+        let primary_res =
+            tokio::time::timeout(self.primary_timeout, self.primary.delete(account)).await;
+        self.fallback.delete(account).await?;
+        match primary_res {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(primary_err)) if is_unavailable_keychain_error(&primary_err) => Ok(()),
+            Ok(Err(primary_err)) => Err(primary_err),
+            Err(_) => Err(ProviderError::Auth(format!(
+                "keychain delete timed out after {}s",
+                self.primary_timeout.as_secs()
+            ))),
+        }
     }
 }
 
@@ -1010,5 +1243,92 @@ mod tests {
             .with_primary_timeout(Duration::from_millis(30));
         let err = hung.load("x").await.expect_err("unreadable");
         assert!(err.is_stored_key_unreadable(), "got {err}");
+    }
+
+    #[tokio::test]
+    async fn m1_stale_fallback_is_evicted_when_primary_succeeds_and_delete_surfaces_errors() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let fallback = Arc::new(EncryptedFileSecretStore::new(tmp.path()).expect("store"));
+        fallback
+            .store("openai", "sk-stale-fallback-123")
+            .await
+            .expect("seed stale fallback");
+
+        let healthy_primary = Arc::new(InMemorySecretStore::new());
+        let recovered = FallbackSecretStore::new(healthy_primary.clone(), fallback.clone());
+        recovered
+            .store("openai", "sk-fresh-primary-456")
+            .await
+            .expect("store into recovered primary");
+        assert_eq!(
+            healthy_primary.load("openai").await.expect("primary"),
+            "sk-fresh-primary-456"
+        );
+        assert!(
+            fallback.load("openai").await.is_err(),
+            "stale fallback entry must be deleted once primary store succeeds"
+        );
+
+        let locked = FallbackSecretStore::new(Arc::new(FailingSecretStore), fallback.clone());
+        let err = locked
+            .delete("openai")
+            .await
+            .expect_err("locked primary delete must fail rather than return Ok");
+        assert!(err.to_string().contains("keychain is locked"));
+
+        let timed_out = FallbackSecretStore::new(Arc::new(HangingSecretStore), fallback.clone())
+            .with_primary_timeout(Duration::from_millis(30));
+        let err = timed_out
+            .delete("openai")
+            .await
+            .expect_err("timed-out primary delete must fail rather than return Ok");
+        assert!(err.to_string().contains("timed out"));
+
+        std::fs::write(fallback.file_path(), b"not-valid-json").expect("corrupt fallback");
+        let corrupt = FallbackSecretStore::new(healthy_primary, fallback);
+        assert!(
+            corrupt.delete("openai").await.is_err(),
+            "corrupt fallback file on delete must surface error"
+        );
+    }
+
+    #[tokio::test]
+    async fn m1_encrypted_store_supports_separate_key_dir_and_rejects_symlinks() {
+        let data_tmp = tempfile::tempdir().expect("data dir");
+        let key_tmp = tempfile::tempdir().expect("key dir");
+        let store = EncryptedFileSecretStore::with_key_dir(data_tmp.path(), key_tmp.path())
+            .expect("separate key dir store");
+
+        store
+            .store("anthropic", "sk-ant-123456")
+            .await
+            .expect("store with separate key dir");
+        assert!(!data_tmp.path().join(SECRETS_KEY_FILE).exists());
+        assert!(key_tmp.path().join(SECRETS_KEY_FILE).exists());
+        assert_eq!(
+            store.load("anthropic").await.expect("load"),
+            "sk-ant-123456"
+        );
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let key_mode = std::fs::metadata(store.key_path())
+                .expect("key meta")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(key_mode, 0o600);
+
+            let sym_tmp = tempfile::tempdir().expect("sym dir");
+            let decoy = sym_tmp.path().join("decoy.json");
+            std::fs::write(&decoy, "{}").expect("decoy");
+            let link_path = sym_tmp.path().join(SECRETS_MAP_FILE);
+            std::os::unix::fs::symlink(&decoy, &link_path).expect("symlink");
+            let sym_store = EncryptedFileSecretStore::new(sym_tmp.path()).expect("sym store");
+            assert!(sym_store.store("x", "sk-123").await.is_err());
+            assert!(sym_store.load("x").await.is_err());
+            assert!(sym_store.delete("x").await.is_err());
+        }
     }
 }

@@ -36,6 +36,10 @@ pub const RISKY_COMMANDS: &[RiskyCommandDefinition] = &[
         reason: "X",
         check_arguments_only: true,
     },
+    // NOTE: `work_protection::classify_command` also enforces a strict
+    // safe-flag allowlist (`--version`, `-v`, `-V`, `--help`, `-h`) for `node`
+    // and `nodejs`, so running script files (`node tools/x.js`) is always
+    // classified `Risky` (M-3).
     RiskyCommandDefinition {
         program: "node",
         argument_pattern:
@@ -49,6 +53,18 @@ pub const RISKY_COMMANDS: &[RiskyCommandDefinition] = &[
             "-e|--eval|-pe|-p|--print|--eval=|--evaluate|--evaluate=|-e=|-p=|-pe=|--print=|--test",
         reason: "Node inline code / test execution",
         check_arguments_only: true,
+    },
+    RiskyCommandDefinition {
+        program: "tsx",
+        argument_pattern: "*",
+        reason: "TypeScript runtime execution",
+        check_arguments_only: false,
+    },
+    RiskyCommandDefinition {
+        program: "ts-node",
+        argument_pattern: "*",
+        reason: "TypeScript runtime execution",
+        check_arguments_only: false,
     },
     RiskyCommandDefinition {
         program: "cmake",

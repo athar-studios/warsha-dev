@@ -6732,6 +6732,7 @@ dependencies = [
  "tokio",
  "tracing",
  "warsha-core",
+ "windows 0.59.0",
  "zeroize",
 ]
 
