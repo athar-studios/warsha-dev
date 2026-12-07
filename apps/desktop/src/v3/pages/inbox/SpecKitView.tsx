@@ -25,7 +25,7 @@ export function SpecKitView({
   const badge = (value: string): React.ReactNode =>
     splitSystemDefault(value).system ? <> <small>({t('inbox.spec.status_system')})</small></> : null;
   const parsed = structured ? fromStructuredSpecKit(structured) : parseSpecKit(text);
-  if (!parsed) return <pre>{human(text)}</pre>;
+  if (!parsed) return <pre className="v3-spec-kit-plain">{human(text)}</pre>;
   const none = t('inbox.spec.none');
   const language = parsed.language === 'ar' || parsed.language === 'en' ? t(`inbox.spec.language_${parsed.language}`) : parsed.language;
   const list = (items: string[]): React.ReactNode =>

@@ -21,7 +21,9 @@
   overflow-wrap: anywhere;
 }
 
-.v3-staffing-decisions pre {
+.v3-staffing-decisions pre,
+.v3-spec-kit-plain {
+  font-family: var(--w-font-sans);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

@@ -101,6 +101,47 @@ describe('parseSpecKit with multi-line answers (V1)', () => {
     expect(parsed?.successCriteria).toEqual(['Works offline']);
     expect(parsed?.language).toBe('en');
   });
+
+  it('keeps Target Users and Technical Constraints answers that repeat their own heading on line 2 (R-1)', () => {
+    const repeatedSameHeading = [
+      'Problem: Need focus',
+      'Target Users: Students',
+      'Target Users: teachers too',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: Single static page',
+      'Technical Constraints: no external fonts',
+      'Success Criteria:',
+      '- Works offline',
+      'Language: en',
+      'Direction Card:',
+      '- non_goals [covered]: None',
+    ].join('\n');
+    const parsed = parseSpecKit(repeatedSameHeading);
+    expect(parsed?.problem).toBe('Need focus');
+    expect(parsed?.targetUsers).toBe('Students\nTarget Users: teachers too');
+    expect(parsed?.keyFeatures).toEqual(['Timer']);
+    expect(parsed?.technicalConstraints).toBe('Single static page\nTechnical Constraints: no external fonts');
+  });
+
+  it('keeps an embedded Technical Constraints line inside Key Features when Direction Card matches the real constraints (R-1)', () => {
+    const featureEmbedded = [
+      'Problem: Need focus',
+      'Target Users: Students',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: none',
+      'Technical Constraints: Single static page',
+      'Success Criteria:',
+      '- Works offline',
+      'Language: en',
+      'Direction Card:',
+      '- constraints [covered]: Single static page',
+    ].join('\n');
+    const parsed = parseSpecKit(featureEmbedded);
+    expect(parsed?.keyFeatures).toEqual(['Timer\nTechnical Constraints: none']);
+    expect(parsed?.technicalConstraints).toBe('Single static page');
+  });
 });
 
 describe('fromStructuredSpecKit', () => {

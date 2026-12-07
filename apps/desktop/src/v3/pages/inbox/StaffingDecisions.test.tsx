@@ -394,8 +394,8 @@ it('never prints "<server error>: <raw detail>" for a non-provider failure on th
 it('renders structured Spec Kit fields without mis-attributing an embedded section label', async () => {
   const ambiguousText = [
     'Problem: Need focus',
+    'Target Users: everyone',
     'Target Users: Students',
-    'Target Users: teachers too',
     'Key Features:',
     '- Timer',
     'Technical Constraints: Static',
@@ -403,7 +403,7 @@ it('renders structured Spec Kit fields without mis-attributing an embedded secti
     '- Works',
     'Language: en',
     'Direction Card:',
-    '- audience [covered]: Students',
+    '- non_goals [covered]: None',
   ].join('\n');
   const client = {
     getStaffing: vi.fn().mockResolvedValue({
@@ -413,13 +413,13 @@ it('renders structured Spec Kit fields without mis-attributing an embedded secti
       proposal: {
         spec_kit: ambiguousText,
         spec_kit_structured: {
-          problem: 'Need focus',
-          target_users: 'Students\nTarget Users: teachers too',
+          problem: 'Need focus\nTarget Users: everyone',
+          target_users: 'Students',
           key_features: ['Timer'],
           technical_constraints: 'Static',
           success_criteria: ['Works'],
           language: 'en',
-          topics: [{ topic: 'audience', status: 'covered', value: 'Students' }],
+          topics: [{ topic: 'non_goals', status: 'covered', value: 'None' }],
           restaff_requests: [],
         },
         hr_consultant: 'hr/hr-recruiter',
@@ -439,7 +439,50 @@ it('renders structured Spec Kit fields without mis-attributing an embedded secti
   const dts = [...kit.querySelectorAll('dl:first-of-type dt')].map((n) => n.textContent);
   const dds = [...kit.querySelectorAll('dl:first-of-type dd')].map((n) => n.textContent);
   expect(dts[0]).toBe(translate('en', 'inbox.spec.problem'));
-  expect(dds[0]).toBe('Need focus');
+  expect(dds[0]).toBe('Need focus\nTarget Users: everyone');
   expect(dts[1]).toBe(translate('en', 'inbox.spec.target_users'));
+  expect(dds[1]).toBe('Students');
+});
+
+it('renders legacy text-only Spec Kit proposals via parseSpecKit without losing repeated labels (I-1, R-1)', async () => {
+  const legacyText = [
+    'Problem: Need focus',
+    'Target Users: Students',
+    'Target Users: teachers too',
+    'Key Features:',
+    '- Timer',
+    'Technical Constraints: Static',
+    'Technical Constraints: offline only',
+    'Success Criteria:',
+    '- Works',
+    'Language: en',
+    'Direction Card:',
+    '- non_goals [covered]: None',
+  ].join('\n');
+  const client = {
+    getStaffing: vi.fn().mockResolvedValue({
+      project_id: 'p-legacy',
+      revision: 1,
+      status: 'proposed',
+      proposal: {
+        spec_kit: legacyText,
+        hr_consultant: 'hr/hr-recruiter',
+        roster: { members: [] },
+        provisioning: [],
+      },
+    }),
+  } as unknown as WarshaClient;
+  render(
+    <I18nProvider initialLocale="en">
+      <ClientProvider client={client}>
+        <StaffingDecisions projects={[{ id: 'p-legacy', name: 'Focus' }]} />
+      </ClientProvider>
+    </I18nProvider>
+  );
+  const kit = await screen.findByTestId('spec-kit');
+  const dds = [...kit.querySelectorAll('dl:first-of-type dd')].map((n) => n.textContent);
+  expect(dds[0]).toBe('Need focus');
   expect(dds[1]).toBe('Students\nTarget Users: teachers too');
+  expect([...kit.querySelectorAll('dl:first-of-type dd:nth-of-type(3) li')].map((n) => n.textContent)).toEqual(['Timer']);
+  expect(dds[3]).toBe('Static\nTechnical Constraints: offline only');
 });

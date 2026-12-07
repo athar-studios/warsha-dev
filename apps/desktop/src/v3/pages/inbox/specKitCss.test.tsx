@@ -119,6 +119,16 @@ describe('Spec Kit line breaks (SH, SH-2)', () => {
     expect(effectiveWhiteSpace(holder, container)).not.toBe('pre-line');
   });
 
+  it('renders plain-text Spec Kit fallback with sans font so Arabic text never uses monospace (I-3)', () => {
+    expect(ruleFor('.v3-spec-kit-plain')).toMatch(/font-family:\s*var\(--w-font-sans\)/);
+    const container = drawWithStylesheet('ar', 'مؤقت بومودورو بسيط');
+    const pre = container.querySelector('pre');
+    expect(pre).not.toBeNull();
+    const fontFamily = getComputedStyle(pre as Element).fontFamily;
+    expect(fontFamily).toContain('--w-font-sans');
+    expect(fontFamily).not.toMatch(/monospace/i);
+  });
+
   it('does not false-alarm on nested inline elements that inherit white-space, while still catching an explicit normal override', () => {
     const style = document.createElement('style');
     style.setAttribute('data-test-inbox-css', 'true');

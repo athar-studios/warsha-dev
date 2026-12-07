@@ -151,6 +151,27 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
   const s6 = dirCandidates.at(-1) ?? -1;
   if (s6 < 0) return null;
 
+  // Parse the Direction Card topics first so they can disambiguate any embedded section labels
+  // in legacy text-only proposals, while keeping multi-line topic continuations intact.
+  const topics: SpecTopic[] = [];
+  const rawDirection = body.slice(s6 + LABELS[6].length).replace(/^[ ]/, '').replace(/\n$/, '');
+  for (const line of rawDirection.split('\n')) {
+    const match = TOPIC_LINE.exec(line.trim());
+    if (match) {
+      topics.push({ topic: match[1], status: match[2] as SpecTopicStatus, value: match[3].trimEnd() });
+    } else if (topics.length > 0) {
+      topics[topics.length - 1].value += `\n${line.trimEnd()}`;
+    }
+  }
+  for (const entry of topics) {
+    const value = entry.value.trim();
+    entry.value = entry.status === 'system_chosen' ? value.replace(SYSTEM_DEFAULT_SUFFIX, '') : value;
+  }
+  const topicText = (name: string): string | undefined => topics.find((t) => t.topic === name)?.value;
+  const topicProblem = topicText('problem');
+  const topicAudience = topicText('audience');
+  const topicConstraints = topicText('constraints');
+
   const langCandidates = findLineLabelPositions(body, LABELS[5], LABELS[0].length, s6).filter((at) => {
     const nl = body.indexOf('\n', at);
     return nl + 1 === s6;
@@ -167,19 +188,51 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
   const featuresCandidates = findLineLabelPositions(body, LABELS[2], LABELS[0].length, s4).filter((at) =>
     isBulletSectionHeading(body, LABELS[2], at, s4)
   );
-  // Pick the earliest valid `Key Features:` that still leaves room for `Target Users:` before it
-  // and `Technical Constraints:` after it.
+  const sliceField = (from: number, labelLen: number, next: number): string =>
+    body.slice(from + labelLen, next - 1).replace(/^[ ]/, '').replace(/\n$/, '').trim();
+
+  // For legacy text-only proposals: prefer the heading whose text matches the Direction Card topic
+  // (resolving both "Problem contains Target Users:" and "Target Users contains Target Users:");
+  // when no topic disambiguates, anchor on the FIRST heading (`candidates[0]`) so a repeated label
+  // inside an answer never moves the section boundary.
   let s2 = -1;
   let s1 = -1;
   let s3 = -1;
+  let bestMatched = -1;
   for (const candidateS2 of featuresCandidates) {
     const targetCandidates = findLineLabelPositions(body, LABELS[1], LABELS[0].length, candidateS2);
     const constraintsCandidates = findLineLabelPositions(body, LABELS[3], candidateS2 + LABELS[2].length, s4);
-    if (targetCandidates.length > 0 && constraintsCandidates.length > 0) {
+    if (targetCandidates.length === 0 || constraintsCandidates.length === 0) continue;
+
+    let chosenS1 = targetCandidates[0];
+    let matchedCount = 0;
+    let bestTargetScore = 0;
+    for (const cand of targetCandidates) {
+      let score = 0;
+      if (topicProblem !== undefined && sliceField(s0, LABELS[0].length, cand) === topicProblem) score += 1;
+      if (topicAudience !== undefined && sliceField(cand, LABELS[1].length, candidateS2) === topicAudience) score += 1;
+      if (score > bestTargetScore) {
+        bestTargetScore = score;
+        chosenS1 = cand;
+      }
+    }
+    if (bestTargetScore > 0) matchedCount += 1;
+
+    let chosenS3 = constraintsCandidates[0];
+    if (topicConstraints !== undefined) {
+      const exactC = constraintsCandidates.find((cand) => sliceField(cand, LABELS[3].length, s4) === topicConstraints);
+      if (exactC !== undefined) {
+        chosenS3 = exactC;
+        matchedCount += 1;
+      }
+    }
+
+    if (matchedCount > bestMatched) {
+      bestMatched = matchedCount;
       s2 = candidateS2;
-      s1 = targetCandidates[targetCandidates.length - 1];
-      s3 = constraintsCandidates[constraintsCandidates.length - 1];
-      break;
+      s1 = chosenS1;
+      s3 = chosenS3;
+      if (matchedCount === 2) break;
     }
   }
   if (s1 < 0 || s2 < 0 || s3 < 0) return null;
@@ -189,21 +242,6 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
     const end = i + 1 < starts.length ? starts[i + 1] - 1 : body.length;
     return body.slice(starts[i] + LABELS[i].length, end).replace(/^[ ]/, '').replace(/\n$/, '');
   };
-  // A topic answer can span several lines; lines that do not open a new `- topic [status]:` entry
-  // continue the entry above them, so the owner sees the whole answer in its original order.
-  const topics: SpecTopic[] = [];
-  for (const line of section(6).split('\n')) {
-    const match = TOPIC_LINE.exec(line.trim());
-    if (match) {
-      topics.push({ topic: match[1], status: match[2] as SpecTopicStatus, value: match[3].trimEnd() });
-    } else if (topics.length > 0) {
-      topics[topics.length - 1].value += `\n${line.trimEnd()}`;
-    }
-  }
-  for (const entry of topics) {
-    const value = entry.value.trim();
-    entry.value = entry.status === 'system_chosen' ? value.replace(SYSTEM_DEFAULT_SUFFIX, '') : value;
-  }
   return {
     problem: section(0).trim(),
     targetUsers: section(1).trim(),

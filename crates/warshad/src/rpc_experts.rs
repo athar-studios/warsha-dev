@@ -1,12 +1,28 @@
 //! Owner-managed expert data. Persona text is never executed as code.
 use super::*;
 
+fn is_derived_prefix(raw_name: &str, name: &str, desc: &str) -> bool {
+    desc == name
+        || desc
+            .lines()
+            .next()
+            .is_some_and(|first| first.trim() == name)
+        || (desc.starts_with(name)
+            && (raw_name.chars().count() == 60
+                || raw_name.encode_utf16().count() == 60
+                || (name.chars().count() >= 55
+                    && desc
+                        .strip_prefix(name)
+                        .is_some_and(|rest| rest.starts_with(char::is_whitespace)))))
+}
+
 fn default_spec_kit(name: &str, description: &str) -> String {
+    let raw_name = name;
     let name = name.trim();
     let desc = description.trim();
     if desc.is_empty() {
         name.to_string()
-    } else if name.is_empty() || desc == name || desc.starts_with(name) {
+    } else if name.is_empty() || is_derived_prefix(raw_name, name, desc) {
         desc.to_string()
     } else {
         format!("{name}\n{desc}")

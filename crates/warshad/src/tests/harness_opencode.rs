@@ -224,6 +224,42 @@ async fn home_restaff_spec_kit_does_not_repeat_the_idea_line() {
         res3["proposal"]["spec_kit"].as_str().unwrap(),
         "Pomodoro\nBuild a calm focus timer"
     );
+
+    // Case 4 (I-2): A distinct project name that happens to be a literal char prefix of description is kept.
+    let literal_prefix = warsha_core::Project {
+        id: ProjectId::new(),
+        name: "Focus".into(),
+        description: "Focused study helper".into(),
+        language: "en".into(),
+        ..Default::default()
+    };
+    store.create_project(&literal_prefix).await.unwrap();
+    let res4 = rpc
+        .restaff_staffing(&owner, literal_prefix.id, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        res4["proposal"]["spec_kit"].as_str().unwrap(),
+        "Focus\nFocused study helper"
+    );
+
+    // Case 5: Home multi-line idea whose first line matches name exactly is not duplicated.
+    let multiline_same_first = warsha_core::Project {
+        id: ProjectId::new(),
+        name: "Build a timer".into(),
+        description: "Build a timer\nWith calm colors".into(),
+        language: "en".into(),
+        ..Default::default()
+    };
+    store.create_project(&multiline_same_first).await.unwrap();
+    let res5 = rpc
+        .restaff_staffing(&owner, multiline_same_first.id, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        res5["proposal"]["spec_kit"].as_str().unwrap(),
+        "Build a timer\nWith calm colors"
+    );
 }
 
 #[tokio::test]
