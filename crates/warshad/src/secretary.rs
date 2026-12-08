@@ -597,10 +597,10 @@ impl SecretaryEngine {
         let mut state = InterviewState::new(project_id, clean_seed.clone());
 
         if let Some(seed) = clean_seed {
-            // Check daily spend cap BEFORE any model call.
+            // Check global Secretary daily spend cap BEFORE any model call (L-10).
             let spent_today = self
                 .store
-                .today_role_cost_cents(project_id, Role::Secretary)
+                .today_role_total_cost_cents(Role::Secretary)
                 .await?;
             if spent_today >= daily_cap_cents {
                 self.persist(&state).await?;
@@ -714,10 +714,10 @@ impl SecretaryEngine {
             return self.finalize_and_persist(state, daily_cap_cents).await;
         }
 
-        // Check daily spend cap BEFORE calling the model.
+        // Check global Secretary daily spend cap BEFORE calling the model (L-10).
         let spent_today = self
             .store
-            .today_role_cost_cents(project_id, Role::Secretary)
+            .today_role_total_cost_cents(Role::Secretary)
             .await?;
         if spent_today >= daily_cap_cents {
             // Do not advance the topic or invoke the model; return cap outcome.
@@ -872,7 +872,7 @@ impl SecretaryEngine {
     ) -> Result<TurnOutcome, SecretaryError> {
         let spent_today = self
             .store
-            .today_role_cost_cents(state.project_id, Role::Secretary)
+            .today_role_total_cost_cents(Role::Secretary)
             .await?;
         if spent_today >= daily_cap_cents {
             self.persist(&state).await?;
@@ -1816,5 +1816,71 @@ mod tests {
         assert_eq!(structured.problem, "Line 1\nTarget Users: everyone");
         assert_eq!(structured.target_users, "Students");
         assert_eq!(structured.topics.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn l10_interview_daily_cap_applies_across_projects() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (_dir, store, router, project_a) = test_env(Box::new(CountingProvider {
+            id: "mock".into(),
+            calls: calls.clone(),
+            canned_reply: None,
+            cost_cents_per_call: 1,
+            seen_system: None,
+        }))
+        .await;
+        let project_b = ProjectId::new();
+        store
+            .create_project(&Project {
+                id: project_b,
+                name: "test-proj-b".to_string(),
+                description: "desc".to_string(),
+                language: "en".to_string(),
+                repo_path: None,
+                created_at: Utc::now(),
+                updated_at: Utc::now(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        store
+            .record_role_cost(
+                project_a,
+                Role::Secretary,
+                "mock",
+                "m",
+                10,
+                10,
+                DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+                Utc::now(),
+            )
+            .await
+            .unwrap();
+
+        let engine = SecretaryEngine::new(store, router, None);
+        let outcome = engine
+            .start(
+                project_b,
+                Some("New project idea".to_string()),
+                DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+            )
+            .await
+            .unwrap();
+        assert!(
+            matches!(
+                outcome,
+                TurnOutcome::DailyLimitReached {
+                    spent_cents: DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+                    cap_cents: DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+                    ..
+                }
+            ),
+            "unexpected outcome: {outcome:?}"
+        );
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "cap must prevent model call on second project"
+        );
     }
 }

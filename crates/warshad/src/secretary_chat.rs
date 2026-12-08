@@ -435,11 +435,11 @@ impl SecretaryChat {
         project_id: Option<Uuid>,
         daily_cap_cents: u64,
     ) -> Result<serde_json::Value, SecretaryChatError> {
-        let cost_pid = project_id.map(ProjectId).unwrap_or(ProjectId(Uuid::nil()));
+        let _ = project_id;
         let facts = self.scope_facts(project_id).await?;
         let today_spend = self
             .store
-            .today_role_cost_cents(cost_pid, Role::Secretary)
+            .today_role_total_cost_cents(Role::Secretary)
             .await?;
         let mut snapshot = facts.to_json();
         snapshot["today_spend_cents"] = serde_json::json!(today_spend);
@@ -513,12 +513,12 @@ impl SecretaryChat {
 
     async fn check_cap(
         &self,
-        cost_pid: ProjectId,
+        _cost_pid: ProjectId,
         daily_cap_cents: u64,
     ) -> Result<u64, SecretaryChatError> {
         let spent = self
             .store
-            .today_role_cost_cents(cost_pid, Role::Secretary)
+            .today_role_total_cost_cents(Role::Secretary)
             .await?;
         if spent >= daily_cap_cents {
             return Err(SecretaryChatError::DailyLimitReached {

@@ -26,8 +26,16 @@ use crate::{
 };
 
 /// HTTP server for REST API and WebSocket
-async fn health_handler(State(state): State<Arc<DaemonState>>) -> impl IntoResponse {
-    let capabilities = state.probe_capabilities().await;
+async fn health_handler(
+    State(state): State<Arc<DaemonState>>,
+    actor: Option<axum::extract::Extension<crate::auth::Actor>>,
+) -> impl IntoResponse {
+    let authenticated = actor.is_some();
+    let capabilities = if authenticated {
+        state.probe_capabilities().await
+    } else {
+        state.probe_capabilities_cached().await
+    };
     let status = if capabilities.daemon {
         "healthy".to_string()
     } else {
@@ -35,10 +43,60 @@ async fn health_handler(State(state): State<Arc<DaemonState>>) -> impl IntoRespo
     };
     Json(HealthResponse {
         status,
-        version: env!("CARGO_PKG_VERSION").to_string(),
+        version: if authenticated {
+            env!("CARGO_PKG_VERSION").to_string()
+        } else {
+            String::new()
+        },
         uptime_seconds: state.start_time.elapsed().as_secs(),
         capabilities,
     })
+}
+
+fn is_loopback_health_request(headers: &axum::http::HeaderMap, peer: SocketAddr) -> bool {
+    if !peer.ip().is_loopback() {
+        return false;
+    }
+    for header_name in ["forwarded", "x-forwarded-for", "x-real-ip"] {
+        if headers.contains_key(header_name) {
+            return false;
+        }
+    }
+    if let Some(raw_host) = headers.get(axum::http::header::HOST) {
+        let Ok(host_str) = raw_host.to_str() else {
+            return false;
+        };
+        let trimmed = host_str.trim();
+        let host_only = if let Some(rest) = trimmed.strip_prefix('[') {
+            let Some((addr, after)) = rest.split_once(']') else {
+                return false;
+            };
+            if !after.is_empty() {
+                let Some(port) = after.strip_prefix(':') else {
+                    return false;
+                };
+                if port.parse::<u16>().is_err() {
+                    return false;
+                }
+            }
+            addr
+        } else {
+            match trimmed.split_once(':') {
+                Some((host, port)) => {
+                    if port.parse::<u16>().is_err() {
+                        return false;
+                    }
+                    host
+                }
+                None => trimmed,
+            }
+        };
+        let lower = host_only.to_ascii_lowercase();
+        if lower != "127.0.0.1" && lower != "localhost" && lower != "::1" {
+            return false;
+        }
+    }
+    true
 }
 
 /// The address both listeners bind, as resolved from the configuration.
@@ -415,20 +473,6 @@ async fn auth_handler_inner(
         token
     };
 
-    if path == "/health" {
-        // The one route that answers without a credential is still bounded, per peer:
-        // an unauthenticated free path is a limiter an attacker routes around.
-        let ceiling = state.rates.transport().check(&rate_key(None, Some(peer)));
-        if !ceiling.is_allowed() {
-            return http_refusal(
-                axum::http::StatusCode::TOO_MANY_REQUESTS,
-                serde_json::json!({ "error": "rate limited" }),
-                Some(ceiling.retry_after_secs()),
-            );
-        }
-        return next.run(request).await;
-    }
-
     let actor = state
         .sessions
         .resolve(&token, &state.active_pairings().await);
@@ -441,6 +485,22 @@ async fn auth_handler_inner(
             axum::http::StatusCode::TOO_MANY_REQUESTS,
             serde_json::json!({ "error": "rate limited" }),
             Some(ceiling.retry_after_secs()),
+        );
+    }
+
+    if path == "/health" {
+        if let Some(actor) = actor {
+            request.extensions_mut().insert(actor);
+            return next.run(request).await;
+        }
+        if is_loopback_health_request(&headers, peer) {
+            return next.run(request).await;
+        }
+        warn!("Unauthorized /health request rejected");
+        return http_refusal(
+            axum::http::StatusCode::UNAUTHORIZED,
+            serde_json::json!({ "error": "unauthorized" }),
+            None,
         );
     }
 

@@ -57,7 +57,10 @@ reading it to decide whether to trust a build, the "not built" lines are the one
   `0600` on Unix and a single-owner protected DACL on Windows; see `crates/warsha-providers/src/secrets.rs`).
   Because both files live in `data_dir` by default, any backup or local user with read access to `data_dir`
   holds both the ciphertext and wrapping key (equivalent to a `0600` secret file on disk), while SQLite
-  dumps and logs remain secret-free. `InMemorySecretStore` remains available for isolated tests.
+  dumps and logs remain secret-free. `FallbackSecretStore` switches to `EncryptedFileSecretStore` silently
+  when the primary keychain fails or exceeds `primary_timeout` (`1500 ms`, `crates/warsha-providers/src/secrets.rs:743`);
+  surfacing a desktop UI warning banner for that silent fallback is deferred to an owner-facing settings UX pass.
+  `InMemorySecretStore` remains available for isolated tests.
 - Log and error output is scrubbed by construction: the daemon's provider refusals carry no key, no request
   headers and no base URL that could hold a token in its query string
   (`crates/warshad/src/lib.rs:139-145`), and the first-run wizard keeps the key in component state only,
@@ -86,7 +89,11 @@ Subscriptions are supported **only** by:
 - Every HTTP route except `/health` requires the bearer token (`crates/warshad/src/lib.rs:5644`,
   `:6088`), and every RPC method reads its caller from the authenticated transport rather than from
   the params the caller sends (`crates/warshad/src/lib.rs:2176`, `authorize(&RpcExtensions, …)`; the
-  RPC auth layer is `:914-960`).
+  RPC auth layer is `:914-960`). Unauthenticated `/health` accepts direct loopback connections only
+  (rejecting non-loopback peers, `Forwarded`/`X-Forwarded-For`/`X-Real-IP` proxy headers, and non-loopback
+  `Host` headers with `401`), omits `version`, and serves a 5 s cached capability snapshot (`crates/warshad/src/http.rs`,
+  `state.rs`), while `deploy/Caddyfile` blocks `/health` and `/health/*` (`respond 404`) behind the reverse proxy.
+  Authenticated requests receive a live capability probe and `version`.
 - On first run the daemon generates a 32-byte token from the OS RNG and writes it into `config.toml` through
   `write_private_file` (`crates/warshad/src/lib.rs`), which restricts a temporary file **before** any content
   is written and then renames it into place. On Unix the restriction is `0600` (`set_permissions`, inside
@@ -174,9 +181,10 @@ Subscriptions are supported **only** by:
   deleted (OD-R6, KEEL K7): there is no handshake channel or relay client in the tree today. No
   session keys are derived, so nothing is encrypted end-to-end, and "the relay sees only ciphertext" is a
   frame-layout goal, not a proof about the traffic.
-- **Relay**: **built as a forwarder** — `warsha-relay` checks the frame size and routes on the `to` device id,
-  and has no key to decrypt with (`crates/warsha-relay/src/lib.rs:747`). Because no handshake exists, "the
-  relay sees only ciphertext" is a property of the frame layout, not a proof about the traffic.
+- **Relay**: **built as a forwarder** — `warsha-relay` checks the frame size, authenticates WebSocket upgrades
+  solely via `Sec-WebSocket-Protocol: warsha.token.<token>` (rejecting `?token=` query strings), and routes
+  on the `to` device id, and has no key to decrypt with (`crates/warsha-relay/src/lib.rs:747`). Because no
+  handshake exists, "the relay sees only ciphertext" is a property of the frame layout, not a proof about the traffic.
 - **What the phone does today instead**: it opens the daemon's address with the bearer token, reads the token
   out of the URL immediately, and keeps it for the tab only, never in a file
   (`apps/remote/src/App.tsx:70-73`, `:108-109`). So on any network that is not your own machine, run it behind
@@ -252,6 +260,10 @@ caller crosses, and what enforces each one today:
   (`crates/warsha-pipeline/src/agent_tools.rs:292`) and separate git branches per run are how work is laid out
   for review (`crates/warsha-git/src/lib.rs:104`). Both are review boundaries, not security boundaries.
 - **Network egress is not restricted.** There is no per-run firewall, proxy or registry allow-list in the code.
+- **Claude Code CLI fail-closed permission mode (`H-1`).** `claude-code` launches always pass
+  `--strict-mcp-config --permission-prompts none` (`crates/warsha-backends/src/permissions.rs`) unless a caller
+  supplies a validated outside-workdir `Sandbox::trusted_mcp_config`. Because no production caller configures
+  `trusted_mcp_config` today, `Ask*` prompts inside `claude-code` fail closed rather than prompting interactively.
 
 ### Approval Gates
 
@@ -313,7 +325,7 @@ allowing `libsqlite3-sys 0.39+`, packet E7 landing, or the 1.0.0-rc milestone.
 |--------|------------------------------|
 | Secret leakage | OS keychain only, configuration and secret deliberately split (`secrets.rs`), daemon errors that name no secret, gitleaks declared in CI |
 | Supply chain attack | `cargo deny` and CodeQL declared in CI, `Cargo.lock`/`pnpm-lock.yaml` pinned. An SBOM is attempted only by `release.yml` (which needs a tag, and tolerates the step failing) |
-| Local port hijack | Loopback bind by default (a wider `bind_host` is an owner opt-in), bearer token on every route but `/health`, `config.toml` at 0600 on Unix, single-instance lock on the data directory |
+| Local port hijack | Loopback bind by default (a wider `bind_host` is an owner opt-in), bearer token on every route except direct loopback-only `/health` (cached without `version` when unauthenticated; blocked at Caddy), `config.toml` at 0600 on Unix, single-instance lock on the data directory |
 | Network interception | **Not mitigated by Warsha today.** No TLS listener, and the E2E channel is unimplemented — stay on loopback, or add HTTPS/VPN yourself |
 | Malicious code execution | Owner-role check first, then the program allow-list. No container, no sandbox, no egress control |
 | Unauthorized gate approval | Session identity taken from the transport, per-method policy tiers and rate ceilings, revoked or expired pairings resolve nothing, and only the owner can enrol a device. No second factor on the device |

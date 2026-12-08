@@ -6,7 +6,8 @@
 # plain HTTP and never sees a certificate, a key, or the Internet.
 #
 # Routing (docs/DEPLOY.md section 2):
-#   /events* and /health  -> warshad:8765  (the axum HTTP surface)
+#   /health*              -> blocked at Caddy (404; internal Docker HEALTHCHECK hits 127.0.0.1:8765/health directly)
+#   /events*              -> warshad:8765  (the axum HTTP surface)
 #   /rpc*                 -> warshad:8766  (the JSON-RPC surface: WebSocket
 #                           upgrade plus JSON POST)
 #   / and everything else -> warshad:8765  (the remote UI bundle warshad serves
@@ -36,9 +37,17 @@
 		-Server
 	}
 
-	# --- daemon HTTP surface: health probe and the live event stream -----
+	# --- internal health probe: never exposed on the public TLS edge -----
+	@public_health {
+		path /health /health/*
+	}
+	handle @public_health {
+		respond 404
+	}
+
+	# --- daemon HTTP surface: the live event stream ----------------------
 	@daemon_http {
-		path /health /health/* /events /events*
+		path /events /events*
 	}
 	handle @daemon_http {
 		reverse_proxy warshad:8765 {

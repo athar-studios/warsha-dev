@@ -14,6 +14,9 @@
 use std::path::PathBuf;
 use tempfile::TempDir;
 
+/// Process-wide mutex for unit tests that mutate `WARSHA_*` environment variables.
+pub(crate) static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// A fresh temp directory for one test's data.
 ///
 /// Prefers cargo's `CARGO_TARGET_TMPDIR`, then a `tmp` sibling of the test

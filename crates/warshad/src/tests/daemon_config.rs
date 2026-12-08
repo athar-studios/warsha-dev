@@ -23,6 +23,9 @@ async fn test_config_generation() {
 /// default bind, and each recognised spelling lands on its variant.
 #[test]
 fn an_invalid_remote_bind_env_value_fails_closed() {
+    let _env_lock = crate::test_util::ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     struct EnvGuard;
     impl Drop for EnvGuard {
         fn drop(&mut self) {
@@ -125,6 +128,20 @@ async fn tailscale_bind_without_an_interface_refuses_to_start() {
 
 #[tokio::test]
 async fn auth_token_must_be_long_enough_for_non_loopback() {
+    let _env_lock = crate::test_util::ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    struct EnvRestore(Option<std::ffi::OsString>);
+    impl Drop for EnvRestore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(prev) => std::env::set_var("WARSHA_AUTH_TOKEN", prev),
+                None => std::env::remove_var("WARSHA_AUTH_TOKEN"),
+            }
+        }
+    }
+    let _restore = EnvRestore(std::env::var_os("WARSHA_AUTH_TOKEN"));
+
     let config = DaemonConfig {
         bind_host: "192.168.1.5".to_string(),
         ..Default::default()

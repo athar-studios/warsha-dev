@@ -681,6 +681,51 @@ async fn owner_can_grant_and_revoke_device_steering_persisted_across_restart() {
     assert!(!after_revoke_actor.can_steer());
 }
 
+#[tokio::test]
+async fn paired_device_cannot_submit_or_poll_permission_asks() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = test_state(temp.path()).await;
+    let rpc = WarshaRpc::new(state.clone());
+
+    let device_id = uuid::Uuid::new_v4();
+    let secret = "paired-perm-bridge-secret".to_string();
+    {
+        let mut pairings = state.pairings.write().await;
+        pairings
+            .create(&device_id.to_string(), &secret, now_epoch_secs())
+            .expect("create pairing");
+        pairings
+            .set_can_steer(&device_id.to_string(), true)
+            .expect("grant steering");
+    }
+
+    let actor = state
+        .sessions
+        .resolve_at(&secret, &state.active_pairings().await, now_epoch_secs())
+        .expect("paired actor resolves");
+    let mut paired_ext = RpcExtensions::default();
+    paired_ext.insert(actor);
+
+    let ask_err = rpc
+        .submit_permission_ask_impl(
+            &paired_ext,
+            ulid::Ulid::new().to_string(),
+            "fs".to_string(),
+            "write_file".to_string(),
+            serde_json::json!({ "path": "index.html" }),
+            "write index.html".to_string(),
+        )
+        .await
+        .expect_err("paired device must not enqueue permissions.ask (L-5)");
+    assert_eq!(ask_err.code(), auth::rpc_codes::FORBIDDEN);
+
+    let poll_err = rpc
+        .poll_permission_decision_impl(&paired_ext, ulid::Ulid::new().to_string())
+        .await
+        .expect_err("paired device must not poll permissions.decision (L-5)");
+    assert_eq!(poll_err.code(), auth::rpc_codes::FORBIDDEN);
+}
+
 /// A role-routing config with no targets, for a test that only needs it to parse.
 fn role_config() -> RoleRoutingConfig {
     RoleRoutingConfig {

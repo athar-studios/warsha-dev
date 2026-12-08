@@ -215,7 +215,10 @@ async fn preview_policy_refuses_quoted_path_with_spaces_not_allowed() {
 }
 
 #[test]
-fn bootstrap_admin_token_is_never_sent_to_tracing_subscriber() {
+fn bootstrap_admin_token_is_never_sent_to_tracing_or_stderr_and_writes_private_file() {
+    let _env_lock = crate::test_util::ENV_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let capture = LogCapture::default();
     let subscriber = capture_subscriber(&capture);
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -224,15 +227,24 @@ fn bootstrap_admin_token_is_never_sent_to_tracing_subscriber() {
         .expect("a current-thread runtime");
     let temp = crate::test_util::fresh_tempdir();
     let config_file = temp.path().join("config.toml");
+    let token_file = temp.path().join("bootstrap.token");
 
+    let prev_auth_token = std::env::var_os("WARSHA_AUTH_TOKEN");
+    std::env::remove_var("WARSHA_AUTH_TOKEN");
     std::env::set_var("WARSHA_PRINT_BOOTSTRAP_TOKEN", "1");
-    struct EnvGuard;
+    std::env::set_var("WARSHA_BOOTSTRAP_TOKEN_FILE", &token_file);
+    struct EnvGuard(Option<std::ffi::OsString>);
     impl Drop for EnvGuard {
         fn drop(&mut self) {
             std::env::remove_var("WARSHA_PRINT_BOOTSTRAP_TOKEN");
+            std::env::remove_var("WARSHA_BOOTSTRAP_TOKEN_FILE");
+            match &self.0 {
+                Some(prev) => std::env::set_var("WARSHA_AUTH_TOKEN", prev),
+                None => std::env::remove_var("WARSHA_AUTH_TOKEN"),
+            }
         }
     }
-    let _guard = EnvGuard;
+    let _guard = EnvGuard(prev_auth_token);
 
     let token = tracing::subscriber::with_default(subscriber, || {
         runtime.block_on(async {
@@ -256,6 +268,18 @@ fn bootstrap_admin_token_is_never_sent_to_tracing_subscriber() {
         "tracing subscriber saw the auth token: {:?}",
         capture.lines()
     );
+    let handoff = std::fs::read_to_string(&token_file).expect("private handoff file written");
+    assert_eq!(handoff, token, "handoff file must contain generated token");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&token_file)
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600, "handoff file must be 0600");
+    }
 }
 
 /// The owner-only write is the only thing that keeps the daemon token's file out of

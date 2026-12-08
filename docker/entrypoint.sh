@@ -130,13 +130,12 @@ EOF
     if [ ! -f "$MARKER_FILE" ]; then
         touch "$MARKER_FILE"
         echo "================================================================"
-        echo " Warsha bootstrap admin token — shown ONCE, now, ever:"
+        echo " Warsha bootstrap admin token initialized (0600, NOT logged):"
         echo "   source:  $token_source"
-        echo "   token:   $admin_token"
         echo "   holder:  $CONFIG_FILE (0600) on the warsha-data volume"
-        echo " Save it now (OS keychain / password manager). Restarts and"
-        echo " re-creations of the container never print it again:"
-        echo " $MARKER_FILE suppresses this block."
+        echo " Retrieve auth_token from $CONFIG_FILE via the volume or"
+        echo " \`docker compose exec warshad grep '^auth_token' $CONFIG_FILE\`."
+        echo " $MARKER_FILE suppresses this one-time notice."
         echo "================================================================"
     else
         # Operator deleted config.toml but the marker survived: mint a fresh

@@ -117,6 +117,15 @@ mod raw_ws {
     /// The connection comes back only when the relay answered at all; a 401 or a 403
     /// is the refusal, and there is nothing to speak frames on.
     pub async fn open(addr: SocketAddr, query: &str, token: Option<&str>) -> (u16, Option<Socket>) {
+        open_with_subprotocol(addr, query, token, None).await
+    }
+
+    pub async fn open_with_subprotocol(
+        addr: SocketAddr,
+        query: &str,
+        token: Option<&str>,
+        subprotocol: Option<&str>,
+    ) -> (u16, Option<Socket>) {
         let mut stream = TcpStream::connect(addr)
             .await
             .expect("the relay accepts a connection");
@@ -131,6 +140,9 @@ mod raw_ws {
         );
         if let Some(token) = token {
             request.push_str(&format!("Authorization: Bearer {token}\r\n"));
+        }
+        if let Some(proto) = subprotocol {
+            request.push_str(&format!("Sec-WebSocket-Protocol: {proto}\r\n"));
         }
         request.push_str("\r\n");
         stream
@@ -461,10 +473,11 @@ async fn a_channel_without_a_credential_or_with_a_claimed_identity_is_refused() 
     );
 }
 
-/// The query-parameter credential a client that cannot set headers has to use
-/// authenticates the same device as the header form.
+/// A query-string `?token=` is refused (L-9), while the `warsha.token.<token>`
+/// subprotocol authenticates the same device as a bearer header without placing
+/// credentials in the URL.
 #[tokio::test]
-async fn a_query_credential_authenticates_the_same_device_as_a_header() {
+async fn a_query_token_is_rejected_and_subprotocol_authenticates_device() {
     let alice = Device::new("Alice");
     let bob = Device::new("Bob");
     let (addr, _state) = serve(
@@ -473,8 +486,26 @@ async fn a_query_credential_authenticates_the_same_device_as_a_header() {
     )
     .await;
 
-    let (status, maybe_socket) = raw_ws::open(addr, &format!("token={}", alice.token), None).await;
-    assert_eq!(status, 101, "a query credential did not open a channel");
+    // 1. Legacy `?token=` query credential must fail closed with 401.
+    let (rejected_status, _rejected_socket) =
+        raw_ws::open(addr, &format!("token={}", alice.token), None).await;
+    assert_eq!(
+        rejected_status, 401,
+        "query-string ?token= must be refused (L-9)"
+    );
+
+    // 2. Subprotocol credential `warsha.relay.v1, warsha.token.<token>` authenticates Alice.
+    let (status, maybe_socket) = raw_ws::open_with_subprotocol(
+        addr,
+        "",
+        None,
+        Some(&format!("warsha.relay.v1, warsha.token.{}", alice.token)),
+    )
+    .await;
+    assert_eq!(
+        status, 101,
+        "a subprotocol credential did not open a channel"
+    );
     let mut alice_socket = maybe_socket.expect("a 101 comes with a connection");
     let mut bob_socket = connect(addr, &bob.token).await;
 

@@ -1502,6 +1502,27 @@ impl Store {
         self.daily_role_cost_cents(project_id, role, &today).await
     }
 
+    /// Sum recorded costs for `role` across ALL projects on a UTC calendar day (`YYYY-MM-DD`).
+    pub async fn daily_role_total_cost_cents(&self, role: Role, date_utc: &str) -> Result<u64> {
+        let agent_role = serde_json::to_string(&role)?;
+        let row = sqlx::query(
+            "SELECT COALESCE(SUM(cost_cents), 0) AS total \
+             FROM costs \
+             WHERE agent_role = ? AND DATE(created_at) = ?",
+        )
+        .bind(agent_role)
+        .bind(date_utc)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(column_int(&row, "total")?.unsigned_abs())
+    }
+
+    /// Sum recorded costs for `role` across ALL projects during the current UTC day (L-10).
+    pub async fn today_role_total_cost_cents(&self, role: Role) -> Result<u64> {
+        let today = Utc::now().format("%Y-%m-%d").to_string();
+        self.daily_role_total_cost_cents(role, &today).await
+    }
+
     /// Record one model call's token usage and cost.
     pub async fn record_cost(&self, cost: &CostRecord) -> Result<()> {
         let agent_role = match cost.agent_role {

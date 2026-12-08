@@ -847,18 +847,18 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
         policy: Owner,
         tier: Spend,
     },
-    // B2: the approval bridge's two calls. The run-scoped token that carries
-    // them authorises exactly these two — an ask is a question, not a write,
-    // and the decision poll reads one answer — so they run at Session tier,
-    // not Owner: the CLI's bridge never approves its own ask.
+    // B2 / L-5: the approval bridge's two calls. The CLI bridge authenticates as
+    // the local owner (`warsha mcp permission-bridge`); restricting both methods
+    // to Owner prevents any paired remote device from injecting permission asks
+    // into a running agent's approval queue.
     M {
         method: "permissions.ask",
-        policy: Session,
+        policy: Owner,
         tier: Standard,
     },
     M {
         method: "permissions.decision",
-        policy: Session,
+        policy: Owner,
         tier: Standard,
     },
     // A preview is a dev server the daemon starts.

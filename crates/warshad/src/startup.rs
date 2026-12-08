@@ -574,6 +574,7 @@ pub(crate) async fn start_daemon_with_interfaces(
         events,
         start_time: std::time::Instant::now(),
         intake_tasks: Arc::new(std::sync::Mutex::new(Vec::new())),
+        health_cache: Arc::new(tokio::sync::Mutex::new(None)),
     });
 
     // The single writer of the event stream: drain the store's event bus, scrub each
@@ -1172,16 +1173,15 @@ pub async fn load_or_create_config(config_path: Option<&Path>) -> Result<DaemonC
         let content = toml::to_string_pretty(&config)?;
         write_private_file(path, &content)?;
 
-        // A brand-new daemon has just minted the one owner token it will never show
-        // again, because after this the file already holds it. Printing it directly to stderr
-        // is the way a headless operator captures that first token, and it is deliberately gated
-        // behind `WARSHA_PRINT_BOOTSTRAP_TOKEN=1`: a normal run, and every test, must
-        // not leak a freshly minted secret into a log file or collector (AGENTS.md).
-        if std::env::var("WARSHA_PRINT_BOOTSTRAP_TOKEN")
-            .ok()
-            .is_some_and(|value| value == "1")
-        {
-            eprintln!("BOOTSTRAP_ADMIN_TOKEN={}", config.auth_token);
+        // A brand-new daemon has just minted the owner token in `config.toml` (0600).
+        // Never print raw bearer secrets to stdout, stderr, or tracing logs (L-8):
+        // headless operators may optionally request a private 0600 bootstrap token
+        // handoff file via `WARSHA_BOOTSTRAP_TOKEN_FILE`.
+        if let Ok(token_file) = std::env::var("WARSHA_BOOTSTRAP_TOKEN_FILE") {
+            let trimmed = token_file.trim();
+            if !trimmed.is_empty() {
+                write_private_file(Path::new(trimmed), &config.auth_token)?;
+            }
         }
         config
     };

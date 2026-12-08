@@ -797,6 +797,8 @@ pub struct SpendLedger {
     budgets: HashMap<String, u64>,
     /// `project_id` -> cents spent.
     spent: HashMap<String, u64>,
+    /// `project_id` -> cents conservatively reserved by in-flight paid calls (L-10).
+    reserved: HashMap<String, u64>,
 }
 
 impl SpendLedger {
@@ -805,11 +807,71 @@ impl SpendLedger {
         *self.spent.get(project_id).unwrap_or(&0)
     }
 
+    /// Cents reserved by in-flight calls against `project_id`.
+    fn reserved(&self, project_id: &str) -> u64 {
+        *self.reserved.get(project_id).unwrap_or(&0)
+    }
+
+    /// Total committed + in-flight reserved spend for `project_id`.
+    fn effective_spent(&self, project_id: &str) -> u64 {
+        self.spent(project_id)
+            .saturating_add(self.reserved(project_id))
+    }
+
+    /// Resolve a project/meter key's budget, inheriting the shared `agent-loop`
+    /// role ceiling for isolated per-run `agent-loop:<run_id>` meters when no
+    /// per-run override was installed.
+    fn budget_for(&self, project_id: &str) -> Option<u64> {
+        self.budgets.get(project_id).copied().or_else(|| {
+            project_id
+                .strip_prefix("agent-loop:")
+                .and_then(|_| self.budgets.get("agent-loop").copied())
+        })
+    }
+
     /// Add `cost` to `project_id`'s spend, saturating rather than wrapping: a meter that
     /// rolls over would report a project that has spent its budget as one that has not.
     fn record(&mut self, project_id: &str, cost: u64) {
         let entry = self.spent.entry(project_id.to_string()).or_insert(0);
         *entry = entry.saturating_add(cost);
+    }
+
+    fn release_reservation(&mut self, project_id: &str, cents: u64) {
+        if cents == 0 {
+            return;
+        }
+        if let Some(entry) = self.reserved.get_mut(project_id) {
+            *entry = entry.saturating_sub(cents);
+            if *entry == 0 {
+                self.reserved.remove(project_id);
+            }
+        }
+    }
+}
+
+/// RAII reservation holding in-flight budget cents until a paid call settles or drops.
+struct SpendReservation {
+    ledger: Arc<std::sync::Mutex<SpendLedger>>,
+    project_id: String,
+    reserved_cents: u64,
+}
+
+impl SpendReservation {
+    fn settle(mut self, actual_cost: u64) {
+        let mut ledger = self.ledger.lock().unwrap_or_else(PoisonError::into_inner);
+        ledger.release_reservation(&self.project_id, self.reserved_cents);
+        ledger.record(&self.project_id, actual_cost);
+        self.reserved_cents = 0;
+    }
+}
+
+impl Drop for SpendReservation {
+    fn drop(&mut self) {
+        if self.reserved_cents > 0 {
+            let mut ledger = self.ledger.lock().unwrap_or_else(PoisonError::into_inner);
+            ledger.release_reservation(&self.project_id, self.reserved_cents);
+            self.reserved_cents = 0;
+        }
     }
 }
 
@@ -1075,11 +1137,11 @@ impl ProviderRouter {
         self.lock_ledger().spent(project_id)
     }
 
-    /// True when `project_id` has a budget and has already spent it (or more).
+    /// True when `project_id` has a budget and has already spent or reserved it (or more).
     fn budget_exhausted(&self, project_id: &str) -> bool {
         let ledger = self.lock_ledger();
-        match ledger.budgets.get(project_id) {
-            Some(&budget) => ledger.spent(project_id) >= budget,
+        match ledger.budget_for(project_id) {
+            Some(budget) => ledger.effective_spent(project_id) >= budget,
             None => false,
         }
     }
@@ -1088,18 +1150,17 @@ impl ProviderRouter {
     pub fn remaining_budget(&self, project_id: &str) -> Option<u64> {
         let ledger = self.lock_ledger();
         ledger
-            .budgets
-            .get(project_id)
-            .map(|budget| budget.saturating_sub(ledger.spent(project_id)))
+            .budget_for(project_id)
+            .map(|budget| budget.saturating_sub(ledger.effective_spent(project_id)))
     }
 
-    /// Fail fast before a paid call if the project budget is already spent,
+    /// Fail fast before a paid call if the project budget is already spent/reserved,
     /// warning (once per call, not gating) as it nears the cap.
     fn require_budget_available(&self, project_id: &str) -> Result<()> {
         let (budget, spent) = {
             let ledger = self.lock_ledger();
-            match ledger.budgets.get(project_id) {
-                Some(&budget) => (Some(budget), ledger.spent(project_id)),
+            match ledger.budget_for(project_id) {
+                Some(budget) => (Some(budget), ledger.effective_spent(project_id)),
                 None => (None, 0),
             }
         };
@@ -1118,6 +1179,31 @@ impl ProviderRouter {
             );
         }
         Ok(())
+    }
+
+    /// Atomically check available budget and reserve an in-flight slice so concurrent
+    /// callers cannot all read `spent < budget` before the first call settles (L-10).
+    fn reserve_for_call(&self, project_id: &str, estimated_cost: u64) -> Result<SpendReservation> {
+        let mut ledger = self.lock_ledger();
+        let reserved_cents = match ledger.budget_for(project_id) {
+            None => 0,
+            Some(budget) => {
+                let effective = ledger.effective_spent(project_id);
+                if effective >= budget {
+                    return Err(ProviderError::BudgetExceeded);
+                }
+                let remaining = budget.saturating_sub(effective);
+                let reserve = estimated_cost.max(1).min(remaining);
+                let entry = ledger.reserved.entry(project_id.to_string()).or_insert(0);
+                *entry = entry.saturating_add(reserve);
+                reserve
+            }
+        };
+        Ok(SpendReservation {
+            ledger: Arc::clone(&self.ledger),
+            project_id: project_id.to_string(),
+            reserved_cents,
+        })
     }
 
     /// Add `cost` to what a project has spent. The one write a paid call makes on the
@@ -1320,7 +1406,7 @@ impl ProviderRouter {
                 self.require_budget_available(project_id)?;
 
                 total_attempts = total_attempts.saturating_add(1);
-                let outcome = async {
+                let outcome: Result<(ChatResponse, SpendReservation)> = async {
                     request.model = if target.model_id == "auto" {
                         let provider = self
                             .get_provider(&target.provider_id)
@@ -1335,12 +1421,37 @@ impl ProviderRouter {
                     } else {
                         target.model_id.clone()
                     };
-                    self.paid_call(&target.provider_id, request.clone()).await
+                    let est_input = request
+                        .messages
+                        .iter()
+                        .map(|m| (m.content.len() / 4).max(1) as u64)
+                        .sum::<u64>()
+                        .max(1);
+                    let est_output = request.max_tokens.unwrap_or(512).min(4096) as u64;
+                    let est_cost = self
+                        .get_provider(&target.provider_id)
+                        .and_then(|p| {
+                            p.cost_of(
+                                &request.model,
+                                &TokenUsage {
+                                    input: est_input,
+                                    output: est_output,
+                                    total: est_input.saturating_add(est_output),
+                                    cost_cents: None,
+                                },
+                            )
+                            .ok()
+                        })
+                        .unwrap_or(1)
+                        .max(1);
+                    let reservation = self.reserve_for_call(project_id, est_cost)?;
+                    let response = self.paid_call(&target.provider_id, request.clone()).await?;
+                    Ok((response, reservation))
                 }
                 .await;
 
                 match outcome {
-                    Ok(response) => {
+                    Ok((response, reservation)) => {
                         let provider = self
                             .get_provider(&target.provider_id)
                             .ok_or_else(|| ProviderError::NotFound(target.provider_id.clone()))?;
@@ -1353,7 +1464,7 @@ impl ProviderRouter {
                         }
 
                         let cost = provider.cost_of(&request.model, &response.usage)?;
-                        self.record_spend(project_id, cost);
+                        reservation.settle(cost);
                         return Ok(FallbackChatResponse {
                             response,
                             provider_id: target.provider_id.clone(),
@@ -2443,5 +2554,108 @@ mod tests {
             .status()
             .unwrap();
         assert!(status.success());
+    }
+
+    #[tokio::test]
+    async fn l10_concurrent_calls_cannot_bypass_budget_via_toctou() {
+        use tokio::sync::Notify;
+
+        struct GateProvider {
+            entered: Arc<Notify>,
+            release: Arc<Notify>,
+            calls: Arc<AtomicUsize>,
+        }
+
+        #[async_trait::async_trait]
+        impl ChatProvider for GateProvider {
+            fn id(&self) -> &str {
+                "gate"
+            }
+            fn kind(&self) -> ProviderKind {
+                ProviderKind::CustomOpenAICompatible
+            }
+            async fn list_models(&self) -> Result<Vec<ModelInfo>> {
+                Ok(vec![])
+            }
+            async fn chat(&self, _request: ChatRequest) -> Result<ChatResponse> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                self.entered.notify_one();
+                self.release.notified().await;
+                Ok(ChatResponse {
+                    id: "1".into(),
+                    model: "m".into(),
+                    choices: vec![ChatChoice {
+                        index: 0,
+                        message: ChatMessage {
+                            role: MessageRole::Assistant,
+                            content: "ok".into(),
+                        },
+                        finish_reason: Some("stop".into()),
+                    }],
+                    usage: TokenUsage {
+                        input: 10,
+                        output: 10,
+                        total: 20,
+                        cost_cents: Some(2),
+                    },
+                })
+            }
+            async fn chat_stream(
+                &self,
+                _request: ChatRequest,
+            ) -> Result<Box<dyn futures::Stream<Item = Result<ChatStreamChunk>> + Send + Unpin>>
+            {
+                Err(ProviderError::Other("unused".into()))
+            }
+            async fn health(&self) -> Result<HealthCheck> {
+                Ok(HealthCheck {
+                    healthy: true,
+                    latency_ms: Some(1),
+                    error: None,
+                })
+            }
+            fn cost_of(&self, _model: &str, _usage: &TokenUsage) -> Result<u64> {
+                Ok(2)
+            }
+            async fn get_quota(&self) -> Result<ProviderQuota> {
+                Ok(ProviderQuota::Unknown)
+            }
+        }
+
+        let entered = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut router = ProviderRouter::with_capacity_and_policy(4, RetryPolicy::no_backoff());
+        router.register_provider(Box::new(GateProvider {
+            entered: Arc::clone(&entered),
+            release: Arc::clone(&release),
+            calls: Arc::clone(&calls),
+        }));
+        router.set_role_routing(coder_routing(vec![target("gate")], false));
+        router.set_budget("proj-toctou", 2);
+
+        let r1 = router.clone();
+        let req1 = request();
+        let first = tokio::spawn(async move {
+            r1.chat_with_fallback(Role::Coder, "proj-toctou", req1)
+                .await
+        });
+
+        entered.notified().await;
+        // While call 1 is in flight (spent=0, reserved=2), a concurrent call 2 must fail
+        // immediately with BudgetExceeded without ever invoking the provider.
+        let second = router
+            .chat_with_fallback(Role::Coder, "proj-toctou", request())
+            .await;
+        assert!(
+            matches!(second, Err(ProviderError::BudgetExceeded)),
+            "concurrent second call bypassed budget reservation: {second:?}"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        release.notify_waiters();
+        first.await.unwrap().expect("first call settles cleanly");
+        assert_eq!(router.get_spent("proj-toctou"), 2);
+        assert_eq!(router.remaining_budget("proj-toctou"), Some(0));
     }
 }

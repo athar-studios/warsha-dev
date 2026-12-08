@@ -771,24 +771,44 @@ impl RelayState {
 /// The channel each registered device reads from.
 const BROADCAST_CAPACITY: usize = 100;
 
-/// The credential in a request: `Authorization: Bearer …`, or the `token` query
-/// parameter a WebSocket client that cannot set headers has to use.
+const TOKEN_SUBPROTOCOL_PREFIX: &str = "warsha.token.";
+const RELAY_SUBPROTOCOL: &str = "warsha.relay.v1";
+
+fn subprotocol_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get_all(header::SEC_WEBSOCKET_PROTOCOL)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|list| list.split(','))
+        .map(str::trim)
+        .find_map(|entry| entry.strip_prefix(TOKEN_SUBPROTOCOL_PREFIX))
+        .filter(|tok| !tok.is_empty())
+}
+
+fn offers_relay_subprotocol(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::SEC_WEBSOCKET_PROTOCOL)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|list| list.split(','))
+        .map(str::trim)
+        .any(|entry| entry == RELAY_SUBPROTOCOL)
+}
+
+/// The credential in a request: `Authorization: Bearer …`, or the `warsha.token.<token>`
+/// WebSocket subprotocol for browser clients that cannot set headers (L-9).
 ///
-/// Either is a *secret*, never an identity claim: the device id comes from whichever
-/// pairing the secret authenticates.
-fn credential<'a>(
-    headers: &'a HeaderMap,
-    query: Option<&'a HashMap<String, String>>,
-) -> Option<&'a str> {
+/// URL query parameters (`?token=...`) are never accepted so bearer tokens never land
+/// in proxy logs, referers, or shell histories.
+fn credential(headers: &HeaderMap, allow_subprotocol: bool) -> Option<&str> {
     let from_header = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
     match from_header {
         Some(token) => Some(token),
-        None => query
-            .and_then(|params| params.get("token"))
-            .map(String::as_str),
+        None if allow_subprotocol => subprotocol_token(headers),
+        None => None,
     }
 }
 
@@ -799,7 +819,7 @@ async fn submit_frame(
     headers: HeaderMap,
     Json(frame): Json<EncryptedFrame>,
 ) -> Result<StatusCode> {
-    let from = state.authenticate(credential(&headers, None), peer)?;
+    let from = state.authenticate(credential(&headers, false), peer)?;
 
     // The frame tier is keyed on the device the credential named: one device's
     // flood is not another device's 429.
@@ -822,7 +842,7 @@ async fn websocket_handler(
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Response> {
-    let from = state.authenticate(credential(&headers, Some(&params)), peer)?;
+    let from = state.authenticate(credential(&headers, true), peer)?;
     state.enforce(
         "channel",
         &state.channel_attempts,
@@ -854,6 +874,11 @@ async fn websocket_handler(
         }
     }
 
+    let ws = if offers_relay_subprotocol(&headers) {
+        ws.protocols([RELAY_SUBPROTOCOL])
+    } else {
+        ws
+    };
     Ok(ws
         .on_upgrade(move |socket| handle_websocket(socket, from, state, peer))
         .into_response())
@@ -1413,24 +1438,27 @@ mod tests {
     }
 
     #[test]
-    fn a_credential_comes_from_the_header_or_the_query_and_never_from_an_identity_field() {
+    fn a_credential_comes_from_the_header_or_subprotocol_and_never_from_query() {
         let mut headers = HeaderMap::new();
-        let mut query = HashMap::new();
 
-        assert_eq!(credential(&headers, Some(&query)), None);
-        query.insert("device_id".to_string(), "someone".to_string());
-        // An identity claim on the query string is not a credential.
-        assert_eq!(credential(&headers, Some(&query)), None);
+        assert_eq!(credential(&headers, true), None);
 
         headers.insert(
             header::AUTHORIZATION,
             "Bearer secret-token".parse().expect("a header value"),
         );
-        assert_eq!(credential(&headers, Some(&query)), Some("secret-token"));
+        assert_eq!(credential(&headers, false), Some("secret-token"));
+        assert_eq!(credential(&headers, true), Some("secret-token"));
 
         headers.remove(header::AUTHORIZATION);
-        query.insert("token".to_string(), "query-secret".to_string());
-        assert_eq!(credential(&headers, Some(&query)), Some("query-secret"));
+        headers.insert(
+            header::SEC_WEBSOCKET_PROTOCOL,
+            "warsha.relay.v1, warsha.token.ws-secret"
+                .parse()
+                .expect("a header value"),
+        );
+        assert_eq!(credential(&headers, false), None);
+        assert_eq!(credential(&headers, true), Some("ws-secret"));
     }
 
     /// The operator's arguments naming no credentials at all.

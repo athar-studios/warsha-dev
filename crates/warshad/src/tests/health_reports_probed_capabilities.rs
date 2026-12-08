@@ -97,6 +97,7 @@ async fn health_reports_probed_capabilities() {
         events: state.events.clone(),
         start_time: state.start_time,
         intake_tasks: state.intake_tasks.clone(),
+        health_cache: Arc::new(tokio::sync::Mutex::new(None)),
     };
     let degraded_rpc = WarshaRpc::new(Arc::new(degraded_state));
     let degraded_health = degraded_rpc
@@ -339,6 +340,7 @@ fn state_with_secret_store(state: &Arc<DaemonState>, secrets: Arc<dyn SecretStor
         events: state.events.clone(),
         start_time: state.start_time,
         intake_tasks: state.intake_tasks.clone(),
+        health_cache: Arc::new(tokio::sync::Mutex::new(None)),
     }
 }
 
@@ -526,4 +528,118 @@ async fn provider_add_and_read_fallback_on_locked_keychain() {
     assert!(del_loaded.is_err(), "key must be gone after delete");
 
     warsha_providers::clear_fallback_store();
+}
+
+#[tokio::test]
+async fn http_health_requires_loopback_and_caches_unauthenticated_probes() {
+    use axum::extract::ConnectInfo;
+    use tower::ServiceExt;
+
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = tests::test_state(temp.path()).await;
+    let app = http_app(state.clone());
+
+    let send_health = |peer: std::net::SocketAddr, extra_headers: &[(&str, &str)]| {
+        let app = app.clone();
+        let headers: Vec<(String, String)> = extra_headers
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect();
+        async move {
+            let mut builder = axum::http::Request::builder().uri("/health");
+            for (k, v) in &headers {
+                builder = builder.header(k.as_str(), v.as_str());
+            }
+            let mut req = builder
+                .body(axum::body::Body::empty())
+                .expect("valid request");
+            req.extensions_mut().insert(ConnectInfo(peer));
+            app.oneshot(req).await.expect("app responds")
+        }
+    };
+
+    let loopback: std::net::SocketAddr = ([127, 0, 0, 1], 40_001).into();
+    let remote_peer: std::net::SocketAddr = ([203, 0, 113, 10], 40_002).into();
+
+    // 1. Non-loopback peer without auth is refused.
+    let res_remote = send_health(remote_peer, &[]).await;
+    assert_eq!(res_remote.status(), axum::http::StatusCode::UNAUTHORIZED);
+
+    // 2. Proxy-forwarded request on loopback without auth is refused.
+    for hdr in [
+        ("X-Forwarded-For", "198.51.100.7"),
+        ("Forwarded", "for=198.51.100.7"),
+        ("X-Real-IP", "198.51.100.7"),
+        ("Host", "warsha.example.com"),
+    ] {
+        let res = send_health(loopback, &[hdr]).await;
+        assert_eq!(
+            res.status(),
+            axum::http::StatusCode::UNAUTHORIZED,
+            "unauthenticated /health with {}={} must fail closed",
+            hdr.0,
+            hdr.1
+        );
+    }
+
+    // 3. Direct loopback request succeeds, omits daemon version, and populates the short cache.
+    let res_ok = send_health(loopback, &[("Host", "127.0.0.1:8765")]).await;
+    assert_eq!(res_ok.status(), axum::http::StatusCode::OK);
+    let body1 = axum::body::to_bytes(res_ok.into_body(), usize::MAX)
+        .await
+        .expect("collect body");
+    let health1: HealthResponse = serde_json::from_slice(&body1).expect("decode health");
+    assert!(
+        health1.version.is_empty(),
+        "unauthenticated /health must not disclose daemon version: {:?}",
+        health1.version
+    );
+    assert!(!health1.capabilities.providers);
+
+    // 4. Enable a provider in settings: unauthenticated loopback within TTL still reads cached
+    // capabilities (does not re-probe on every unauthenticated poll), whereas authenticated /health
+    // probes fresh and returns the version string.
+    state
+        .settings
+        .save_provider(&StoredProvider {
+            name: "l2-cache-check".to_string(),
+            kind: "open_router".to_string(),
+            api_base: None,
+            enabled: true,
+            created_at: 0,
+            last_test_ok: None,
+            last_test_at: None,
+            last_test_error: None,
+        })
+        .await
+        .expect("save provider");
+
+    let res_cached = send_health(loopback, &[("Host", "localhost:8765")]).await;
+    assert_eq!(res_cached.status(), axum::http::StatusCode::OK);
+    let body_cached = axum::body::to_bytes(res_cached.into_body(), usize::MAX)
+        .await
+        .expect("collect cached body");
+    let health_cached: HealthResponse =
+        serde_json::from_slice(&body_cached).expect("decode cached health");
+    assert!(
+        !health_cached.capabilities.providers,
+        "repeated unauthenticated /health inside TTL should serve cached capabilities"
+    );
+
+    let auth_header = format!("Bearer {}", state.config.auth_token);
+    let res_auth = send_health(
+        remote_peer,
+        &[
+            ("Authorization", auth_header.as_str()),
+            ("Host", "warsha.example.com"),
+        ],
+    )
+    .await;
+    assert_eq!(res_auth.status(), axum::http::StatusCode::OK);
+    let body_auth = axum::body::to_bytes(res_auth.into_body(), usize::MAX)
+        .await
+        .expect("collect auth body");
+    let health_auth: HealthResponse = serde_json::from_slice(&body_auth).expect("decode auth");
+    assert_eq!(health_auth.version, env!("CARGO_PKG_VERSION"));
+    assert!(health_auth.capabilities.providers);
 }

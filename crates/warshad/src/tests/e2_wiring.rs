@@ -407,3 +407,77 @@ async fn an_unknown_run_is_refused_by_the_run_scoped_mode_rpcs() {
         );
     }
 }
+
+#[tokio::test]
+async fn l10_per_run_agent_meter_keys_isolate_budgets_across_runs() {
+    let temp = crate::test_util::fresh_tempdir();
+    let (state, _store) = crate::tests::test_state(temp.path()).await;
+    let run1 = RunId::new();
+    let run2 = RunId::new();
+    let key1 = crate::runtime::agent_meter_key_for_run(Some(&run1.0.to_string()));
+    let key2 = crate::runtime::agent_meter_key_for_run(Some(&run2.0.to_string()));
+    assert_ne!(key1, key2);
+    assert_ne!(key1, crate::runtime::AGENT_METER_KEY);
+
+    {
+        let mut router = state.providers.write().await;
+        router.set_role_routing(warsha_core::RoleRouting {
+            role: Role::Coder,
+            targets: vec![warsha_core::RoutingTarget {
+                provider_id: crate::runtime::MOCK_PROVIDER_ID.to_string(),
+                model_id: "mock-model".to_string(),
+                weight: 100,
+            }],
+            fallback_enabled: false,
+            budget_cents_per_run: Some(2),
+        });
+        router.set_budget(crate::runtime::AGENT_METER_KEY, 2);
+        router.record_spend_for_test(&key1, 2);
+    }
+
+    let router = state.providers.read().await;
+    assert_eq!(router.remaining_budget(&key1), Some(0));
+    assert_eq!(router.remaining_budget(&key2), Some(2));
+    let err = router
+        .chat_with_fallback(
+            Role::Coder,
+            &key1,
+            warsha_providers::ChatRequest {
+                model: "mock-model".to_string(),
+                messages: vec![warsha_providers::ChatMessage {
+                    role: warsha_providers::MessageRole::User,
+                    content: "hi".to_string(),
+                }],
+                temperature: None,
+                max_tokens: None,
+                stream: false,
+                cache_system_messages: 0,
+            },
+        )
+        .await
+        .expect_err("spent run1 meter must fail");
+    assert!(matches!(
+        err,
+        warsha_providers::ProviderError::BudgetExceeded
+    ));
+
+    // Run 2 inherits the per-run cap on its own isolated meter and succeeds.
+    router
+        .chat_with_fallback(
+            Role::Coder,
+            &key2,
+            warsha_providers::ChatRequest {
+                model: "mock-model".to_string(),
+                messages: vec![warsha_providers::ChatMessage {
+                    role: warsha_providers::MessageRole::User,
+                    content: "hi".to_string(),
+                }],
+                temperature: None,
+                max_tokens: None,
+                stream: false,
+                cache_system_messages: 0,
+            },
+        )
+        .await
+        .expect("run2 must not be exhausted by run1");
+}

@@ -48,6 +48,15 @@ pub(crate) const AGENT_WORKSPACE_DIR: &str = "workspace";
 /// `ProviderRouterAdapter` takes as its `project_id`.
 pub(crate) const AGENT_METER_KEY: &str = "agent-loop";
 
+/// Per-run meter key so concurrent or sequential runs each have their own
+/// agent-loop spend meter instead of exhausting every future run (L-10).
+pub(crate) fn agent_meter_key_for_run(run_id: Option<&str>) -> String {
+    match run_id {
+        Some(id) if !id.is_empty() => format!("{AGENT_METER_KEY}:{id}"),
+        _ => AGENT_METER_KEY.to_string(),
+    }
+}
+
 /// The daemon-wide agent loop (`agent.state` / `agent.approve_mode` / `agent.plan_mode`
 /// — its turn RPC `agent.turn` is retired): the real filesystem tool layer under the
 /// daemon's data directory, and the real provider router behind the model call,
@@ -129,7 +138,8 @@ pub(crate) fn build_agent_loop_in(
         // asks use. The daemon-wide loop (run id `None`) can never register
         // one — `register_pending` is only reached with a run id present.
         .with_mcp_approvals(mcp_approvals.clone(), run_id.clone());
-    let router = ProviderRouterAdapter::new(providers, AGENT_ROLE, AGENT_METER_KEY);
+    let meter_key = agent_meter_key_for_run(run_id.as_deref());
+    let router = ProviderRouterAdapter::new(providers, AGENT_ROLE, &meter_key);
     let agent_loop = AgentLoop::with_tool_executor(Box::new(tools))
         .with_router(Arc::new(router))
         .with_mcp(mcp)

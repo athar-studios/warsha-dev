@@ -289,6 +289,7 @@ pub(super) async fn test_state_with_all_seams(
         events: Arc::new(EventSequencer::new()),
         start_time: std::time::Instant::now(),
         intake_tasks: Arc::new(std::sync::Mutex::new(Vec::new())),
+        health_cache: Arc::new(tokio::sync::Mutex::new(None)),
     });
     (state, store)
 }

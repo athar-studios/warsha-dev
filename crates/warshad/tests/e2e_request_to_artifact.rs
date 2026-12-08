@@ -680,6 +680,7 @@ async fn daemon_state(data_dir: &Path) -> Arc<DaemonState> {
         events: std::sync::Arc::new(warshad::EventSequencer::new()),
         start_time: std::time::Instant::now(),
         intake_tasks: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
+        health_cache: std::sync::Arc::new(tokio::sync::Mutex::new(None)),
     })
 }
 

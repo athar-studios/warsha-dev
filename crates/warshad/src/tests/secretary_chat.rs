@@ -1424,3 +1424,46 @@ async fn test_a_proposal_for_another_projects_run_is_refused() {
         .unwrap();
     assert!(reply.proposal.is_some());
 }
+
+#[tokio::test]
+async fn l10_secretary_daily_cap_is_global_across_projects() {
+    let (store, chat, _temp) = setup_test_chat(vec![make_chat_response("never called", 2)]).await;
+    let project_a = ProjectId::new();
+    let project_b = ProjectId::new();
+
+    store
+        .record_role_cost(
+            project_a,
+            Role::Secretary,
+            "mock",
+            "m",
+            100,
+            50,
+            100,
+            chrono::Utc::now(),
+        )
+        .await
+        .unwrap();
+
+    // Another project's Secretary chat turn sees the global daily spend and is refused.
+    let err = chat
+        .turn(Some(project_b.0), None, "Hello from project B", 100)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            SecretaryChatError::DailyLimitReached {
+                spent_cents: 100,
+                cap_cents: 100
+            }
+        ),
+        "unexpected error: {err:?}"
+    );
+
+    let snap = chat
+        .read_only_snapshot(Some(project_b.0), 100)
+        .await
+        .unwrap();
+    assert_eq!(snap["today_spend_cents"], 100);
+}

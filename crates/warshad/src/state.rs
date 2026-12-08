@@ -659,6 +659,10 @@ pub struct DaemonState {
     /// Handles of spawned async intake tasks, so shutdown can abort them before
     /// a restart over the same data dir races `recover_interrupted_runs`.
     pub intake_tasks: Arc<std::sync::Mutex<Vec<tokio::task::JoinHandle<()>>>>,
+    /// Short-lived cache of `probe_capabilities` used by unauthenticated loopback
+    /// HTTP `/health` liveness probes (L-2) so repeated polls cannot trigger
+    /// repeated SQLite/keychain probes.
+    pub health_cache: Arc<tokio::sync::Mutex<Option<(std::time::Instant, HealthCapabilities)>>>,
 }
 
 /// Whether a paired actor's device is still in the active pairing set.
@@ -763,6 +767,24 @@ impl DaemonState {
             keychain,
             run_controls,
         }
+    }
+
+    /// Cached version of [`Self::probe_capabilities`] for unauthenticated loopback
+    /// `/health` probes (5 s TTL, L-2).
+    pub async fn probe_capabilities_cached(&self) -> HealthCapabilities {
+        const HEALTH_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+        {
+            let guard = self.health_cache.lock().await;
+            if let Some((captured_at, caps)) = guard.as_ref() {
+                if captured_at.elapsed() < HEALTH_CACHE_TTL {
+                    return caps.clone();
+                }
+            }
+        }
+        let fresh = self.probe_capabilities().await;
+        let mut guard = self.health_cache.lock().await;
+        *guard = Some((std::time::Instant::now(), fresh.clone()));
+        fresh
     }
 }
 

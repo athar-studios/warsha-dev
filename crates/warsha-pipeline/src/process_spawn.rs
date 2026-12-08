@@ -3112,6 +3112,7 @@ mod k5_repair {
         let subscriber = CaptureSubscriber(logs.clone());
         let dispatch = tracing::Dispatch::new(subscriber);
         let _guard = tracing::dispatcher::set_default(&dispatch);
+        tracing::callsite::rebuild_interest_cache();
 
         let transcript = format!("plugin stderr line with {secret} emitted\n");
         let sink = Arc::new(Mutex::new(VecDeque::new()));
