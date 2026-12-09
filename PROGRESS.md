@@ -1,6 +1,6 @@
 ## Chain Z2 — R1 final release report corrections (DONE, verified 2026-12-09)
 
-- Direct-only in branch `chain-z2` from tip `4643437` (Chain Z1 initial, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z2-1`.
+- Direct-only in branch `chain-z2` from tip `4643437` (Chain Z1 completion, 88 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z2-1`.
 - **6 corrections applied to bilingual `R1-FINAL-REPORT{.ar}.md` and `D-RN-KHA-1`** (sourced from external verify reports & `DECISIONS.md`):
   1. **Chain HA verdict**: corrected from `CLEAR` → `NOT CLEAR (Low)` with exact external quote ("Verdict: NOT CLEAR, on the brief's own criteria. Severity is Low: no gate fails, no content is lost...") and note issues addressed in KHA/DAL.
   2. **OD-R1-LEGACY-NOTOPIC quote**: corrected to verbatim from `D-RN-DHAL-1` (`DECISIONS.md:59`): *"accept this legacy no-topic limitation as final, or invest in a stronger disambiguation/migration rule in a later chain?"* — status remains `OPEN`.

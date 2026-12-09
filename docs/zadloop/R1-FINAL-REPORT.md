@@ -56,7 +56,8 @@ Per `docs/zadloop/R-NEXT-MASTER-PLAN.md` (§13, §1664–1754) and `PLAN.md`:
 | **Chain DAL** | `e8f3516` | 2026-12-08 | Added M-3 `can_steer` SQLite/UI/remote gating, hardened L-4/M-1/M-2 tests, fixed `apps/remote` defects (`D-RN-DAL-1`) | **CLEAR** |
 | **Chain DHAL** | `466711f` | 2026-12-08 | Closed L-2 (unauthenticated loopback `/health` privacy), L-5 (`permissions.ask` tier `Session → Owner` in `crates/warshad/src/auth.rs`), L-8 (bootstrap admin token isolation), L-9 (`warsha-relay` WS subprotocol auth), L-10 (`SpendLedger` per-project budget); built Windows x64 MSI/NSIS; Linux interview passed (`D-RN-DHAL-1`) | **CLEAR** |
 | **Chain RAA** | `chain-raa` (`5c959df`, `2055fa2`) | 2026-12-09 | Closed all 6 DHAL hands-on findings: specific provider error classification (`model_not_found` 404, auth, rate limit, quota, timeout, budget), safe Markdown `hr_assessment`, multiline transcript (`white-space: pre-line`), HR advisory consistency + localized `+ Add` (`D-RN-RAA-HR-1`), migration `022_pending_interview_projects.sql` preventing orphan projects on failed interview start, `53px` `Send answer` hit target (`D-RN-RAA-1`) | **CLEAR** (`2055fa2`) |
-| **Chain Z1** | `chain-z1` (this commit) | 2026-12-09 | Corrected `SECURITY.md` H-1 claim, documented all 8 Low/Info residuals (`R-RES-1`..`R-RES-8`), authored native EN + AR R1 final reports (`docs/zadloop/R1-FINAL-REPORT{,.ar}.md`), filled RAA Linux hands-on and Windows (`48221087468`) re-test results, ran automated gates + EN/AR Playwright + `.deb` | Current |
+| **Chain Z1** | `chain-z1` (`4643437`, Chain Z1 completion, 88 commits ahead of `main` `cbf5104`) | 2026-12-09 | Corrected `SECURITY.md` H-1 claim, documented all 8 Low/Info residuals (`R-RES-1`..`R-RES-8`), authored native EN + AR R1 final reports (`docs/zadloop/R1-FINAL-REPORT{,.ar}.md`), filled RAA Linux hands-on and Windows (`48221087468`) re-test results, ran automated gates + EN/AR Playwright + `.deb` | **NOT CLEAR** (Medium) — external verdict: "VERDICT: NOT CLEAR" — medium severity (M-3 phone steering regression, empty L-4 test, R-1 not closed both ways). HAA R-1 `[system_chosen]` partially addressed (topic-match disambiguation closed; legacy text-only without matching topics remains ambiguous). **Corrected in Chain Z2**. |
+| **Chain Z2** | `chain-z2` (`4602a8c`) | 2026-12-09 | Applied 6 corrections to bilingual R1 reports (`R1-FINAL-REPORT{.ar}.md`) and `DECISIONS.md` (`D-RN-Z2-1`): HA verdict, OD-R1 quote, DHAL L-5 label, Waw/W1/KHA verdicts, D-RN-KHA-1 H-1 sentence, R-RES-1/.deb source | **CLEAR** (all corrections verified against external sources & `DECISIONS.md`) |
 
 ---
 
@@ -88,7 +89,7 @@ An earlier statement in `SECURITY.md` claimed that `claude-code` launches *alway
 
 ## 4. Open Owner Decision (Carried Unresolved)
 
-- **`OD-R1-LEGACY-NOTOPIC`** (recorded in `D-RN-DHAL-1` at `DECISIONS.md:59`):
+- **`OD-R1-LEGACY-NOTOPIC`** (recorded in `D-RN-DHAL-1` at `DECISIONS.md:75`):
   > *"accept this legacy no-topic limitation as final, or invest in a stronger disambiguation/migration rule in a later chain?"*
   - **Status:** **OPEN** — intentionally left undecided by engineering chains; requires an explicit owner product decision.
 
