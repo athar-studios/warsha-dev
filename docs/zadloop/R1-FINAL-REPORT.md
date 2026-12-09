@@ -11,7 +11,7 @@
 | Open owner decision | `OD-R1-LEGACY-NOTOPIC` — **OPEN** (awaiting owner decision; see §4) |
 | Release publishing state | Local merges into `r-next/integration` only; **nothing pushed, tagged, or published** |
 
-> **Honesty rule:** Every automated gate count, artifact hash, and commit reference in this report reflects direct measurements on this checkout. Two cells in §5 (`RAA/Z1 hands-on practical re-test` and `RAA/Z1 Windows x64 build & smoke re-test`) remain **`TBD`** and are intentionally left unpopulated until executed.
+> **Honesty rule:** Every automated gate count, artifact hash, hands-on observation, and commit reference in this report reflects direct measurements on this checkout or recorded owner/CI verification. Unexercised live-failure paths (no fault occurred during the Linux hands-on re-test) are explicitly noted as code- and unit-test-backed rather than live-triggered.
 
 ---
 
@@ -56,7 +56,7 @@ Per `docs/zadloop/R-NEXT-MASTER-PLAN.md` (§13, §1664–1754) and `PLAN.md`:
 | **Chain DAL** | `e8f3516` | 2026-12-08 | Added M-3 `can_steer` SQLite/UI/remote gating, hardened L-4/M-1/M-2 tests, fixed `apps/remote` defects (`D-RN-DAL-1`) | **CLEAR** |
 | **Chain DHAL** | `466711f` | 2026-12-08 | Closed L-2 (unauthenticated loopback `/health` privacy), L-5 (symlink containment in `permissions.rs`), L-8 (bootstrap admin token isolation), L-9 (`warsha-relay` WS subprotocol auth), L-10 (`SpendLedger` per-project budget); built Windows x64 MSI/NSIS; Linux interview passed (`D-RN-DHAL-1`) | **CLEAR** |
 | **Chain RAA** | `chain-raa` (`5c959df`, `2055fa2`) | 2026-12-09 | Closed all 6 DHAL hands-on findings: specific provider error classification (`model_not_found` 404, auth, rate limit, quota, timeout, budget), safe Markdown `hr_assessment`, multiline transcript (`white-space: pre-line`), HR advisory consistency + localized `+ Add` (`D-RN-RAA-HR-1`), migration `022_pending_interview_projects.sql` preventing orphan projects on failed interview start, `53px` `Send answer` hit target (`D-RN-RAA-1`) | **CLEAR** (`2055fa2`) |
-| **Chain Z1** | `chain-z1` (this commit) | 2026-12-09 | Corrected `SECURITY.md` H-1 claim, documented all 6 Low/Info residuals, authored native EN + AR R1 final reports (`docs/zadloop/R1-FINAL-REPORT{,.ar}.md`), re-ran all automated gates twice + EN/AR Playwright + `.deb` | Current |
+| **Chain Z1** | `chain-z1` (this commit) | 2026-12-09 | Corrected `SECURITY.md` H-1 claim, documented all 8 Low/Info residuals (`R-RES-1`..`R-RES-8`), authored native EN + AR R1 final reports (`docs/zadloop/R1-FINAL-REPORT{,.ar}.md`), filled RAA Linux hands-on and Windows (`48221087468`) re-test results, ran automated gates + EN/AR Playwright + `.deb` | Current |
 
 ---
 
@@ -71,7 +71,7 @@ An earlier statement in `SECURITY.md` claimed that `claude-code` launches *alway
 3. **`(FullAccess, NeverAsk)`** passes `--strict-mcp-config --dangerously-skip-permissions` — the intentional explicit-bypass mode gated behind `FullAccess + NeverAsk` owner confirmation, **without** `--permission-prompts none`.
 4. **All other `(WorkspaceWrite | FullAccess)` combinations** without a validated outside-workdir `Sandbox::trusted_mcp_config` pass `--strict-mcp-config` (plus `--permission-mode acceptEdits` for `WorkspaceWrite` under `AskForRisky`/`NeverAsk`) and `--permission-prompts none`, failing closed on interactive prompts. (No production caller configures `trusted_mcp_config` today.)
 
-### 3.2 Remaining Low / Informational Residuals (6 Items)
+### 3.2 Remaining Low / Informational Residuals (8 Items)
 
 | ID | Severity | Location | Exact Observed Behavior | Disposition for R1 |
 | --- | --- | --- | --- | --- |
@@ -81,6 +81,8 @@ An earlier statement in `SECURITY.md` claimed that `claude-code` launches *alway
 | **R-RES-4** | Low / Info | `crates/warshad/src/tests/plugin_errors.rs:218–269` | Test `bootstrap_admin_token_is_never_sent_to_tracing_or_stderr_and_writes_private_file` asserts against a `tracing` `LogCapture` subscriber, not OS-level `stderr` file-descriptor capture. | Accepted test-scope note; production code uses `write_private_file` and emits no token to logs |
 | **R-RES-5** | Low / Info | `apps/desktop/src/v3/data/rpcErrors.ts:81–145` | `classifySpecificProviderError(lowered)` matches substring patterns on `err.message` (`lowered`) rather than inspecting a structured `err.data.kind` field. | Works with daemon-mapped error messages in RAA; structured code field is a clean post-R1 enhancement |
 | **R-RES-6** | Low / Info | `apps/desktop/src/v3/pages/project/SecretaryChat.tsx:292–306` | Inline checks enumerate the 6 specific provider error keys + `provider_unavailable` + `provider_no_credentials` instead of extracting a shared `isSpecificProviderErrorKey` helper. | Cosmetic maintainability item only; behavior verified in unit + Playwright tests |
+| **R-RES-7** | Low | `apps/desktop/src/v3/components/MarkdownText.tsx:42–101` | `parseMarkdownBlocks` lacks a horizontal-rule (`---` / `***` / `___`) matcher, so `---` dividers in HR assessments fall through into a paragraph and render literally as `"---"`. | Logged from RAA Linux hands-on re-test; visual-only Markdown polish item for post-R1 |
+| **R-RES-8** | Low | `apps/desktop/src/v3/components/MarkdownText.tsx:75–86`, `:146–157` | `parseMarkdownBlocks` ends the `<ol>` block whenever sub-bullets or nested paragraphs appear between numbered members and renders each `<ol>` without a `start` attribute, causing team-list numbering to restart at `1.` for each member. | Logged from RAA Linux hands-on re-test; visual-only Markdown polish item for post-R1 |
 
 ---
 
@@ -112,14 +114,14 @@ An earlier statement in `SECURITY.md` claimed that `claude-code` launches *alway
 | Real-daemon Chromium UX (`verify.mjs` EN + AR on Z1 tree) | **PASS** (EN & AR `0` console/page errors, `0` overflow; `index.html` `2348` B delivered) | `/home/moe/tools/playwright-ux/runs/2026-12-09-z1-{en,ar}/` |
 | Linux `.deb` package (`pnpm tauri build --bundles deb` from Z1 tree) | **PASS** (`Warsha_0.3.1_amd64.deb`, `18,929,438` B, SHA256 `c01ea7059bd40cb3925c26732eac39b7cd3eb6b76112ebbe431b40e1b49344c1`) | `dpkg-deb --info` & `--contents` verified; not installed on owner machine |
 
-### 5.2 Practical / Platform Gates & Honest `TBD` Slots
+### 5.2 Practical / Platform Gates (DHAL Baseline & RAA Re-test Results)
 
 | Gate / Platform | Chain / Build | Outcome | Details |
 | --- | --- | --- | --- |
 | Windows x64 MSI & NSIS (build + artifact check) | Chain **DHAL** (`466711f`) | **PASS** (baseline prior to RAA) | `Warsha_0.3.1_x64_en-US.msi` (`15,699,968` B, SHA256 `2dd5c3bc9516df8475c4b3b8b013027d0dbc65bbf13a2fdfa3787e3b7d0dbfd0`); `Warsha_0.3.1_x64-setup.exe` (`12,014,299` B, SHA256 `3a6edda9dbcad7f5b7af88669ac7312c5722102c8f8bb6bcaf474b6d4664ef6b`) |
 | Linux practical interview smoke | Chain **DHAL** (`466711f`) | **PASS** (baseline prior to RAA) | Real-daemon interview & gating verified on Linux |
-| **Hands-on Practical Re-test (RAA / Z1 build)** | Chain **RAA (`2055fa2`) / Z1** | **`TBD`** | Not yet executed; **intentionally left `TBD`** (no fabricated outcome) |
-| **Windows x64 Build & Smoke Re-test (RAA / Z1 build)** | Chain **RAA (`2055fa2`) / Z1** | **`TBD`** | Not yet rebuilt/re-tested after RAA UI/migration `022` changes; **intentionally left `TBD`** |
+| **Hands-on Practical Re-test (RAA build)** | Chain **RAA (`2055fa2`)** *(same code as Z1)* | **PASS** (with 2 unexercised fault paths & 2 Low notes) | **Verified live:** multiline interview line breaks (`pre-line`), formatted HR assessment Markdown, team/roster consistency, `Send answer` responding from button edge, and 1 click = 1 project. **Not triggered live (no fault occurred — code + unit tests suffice):** no orphan empty project on failed interview start (`022_pending_interview_projects.sql`), and honest specific provider error message (`classifySpecificProviderError`). **New Low notes:** `R-RES-7` (`---` literal text) & `R-RES-8` (`1.` restart per member). |
+| **Windows x64 Build & Smoke Re-test (RAA build)** | Chain **RAA (`2055fa2`)** / Build **`48221087468`** *(same code as Z1)* | **PASS** | GitHub Actions Windows build `48221087468` on the RAA code launched and ran stably for **3 minutes** (Chain Z1 adds documentation only). |
 
 ### 5.3 Known Environment Facts
 
