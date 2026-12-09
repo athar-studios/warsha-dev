@@ -1,3 +1,29 @@
+## Chain Z5 — Citation-aging root fix: replace ALL `DECISIONS.md:<line>` citations with entry IDs, add lesson to reports, log Z4/Z5 (DONE, verified 2026-12-09)
+
+- Direct-only in branch `chain-z5` from tip `96e1ba9` (Chain Z4, 91 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z5-1`.
+- **Root fix for citation aging**: Z4 verification found 5 stale `DECISIONS.md:<number>` citations in reports (OD-R1 at `:75` vs actual `:87`; `D-RN-Z2-1` OD-R1 `:75`→`:87`, H-1 sentence `:96`→`:108`; `D-RN-Z3-1` item 4 `line 70`→`line 82`) plus citation-aging lesson missing from reports.
+- **Applied to `docs/zadloop/R1-FINAL-REPORT{.ar}.md`**:
+  1. Replaced ALL `DECISIONS.md:<line>` citations with stable entry IDs (`D-RN-DHAL-1`, `D-RN-Z2-1`, `D-RN-Z3-1`, etc.).
+  2. Added citation-aging lesson paragraph to §4.1 (EN/AR): *"Citation-aging lesson: line-number citations in DECISIONS.md age every time text is prepended; this report now uses stable entry IDs (D-RN-*) instead of line numbers. Readers should search DECISIONS.md by entry ID to find current content."*
+- **Created `D-RN-Z4-1`** (prepended to `DECISIONS.md`): Chain Z4 corrections (Z2 NOT CLEAR (Low), Z1 reasons corrected, `--strict-mp-config` typo, citation-aging lesson logged).
+- **Created `D-RN-Z5-1`** (this entry): root fix for citation aging as described above.
+- **Added Z4/Z5 entries to `PROGRESS.md`** documenting all corrections and lessons.
+- **Verified zero `DECISIONS.md:<number>` citations remain in both reports** (grep count: 0 before = 6, after = 0).
+- All automated gates re-verified (Run 1 & Run 2): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --all-targets --locked` (`1647/0/13`), `apps/desktop/src-tauri cargo test --offline` (`19/0`), `pnpm -r typecheck/build/test/lint`, governance scripts — all exit 0.
+- Real-daemon Chromium UX (EN + AR): `/home/moe/tools/playwright-ux/runs/2026-12-09-z1-{en,ar}/` both `ok: true`, `0` console/page/bad-request errors, `0` horizontal overflow, `index.html` `2348` B delivered.
+
+## Chain Z4 — R1 final release report corrections: Z2 NOT CLEAR (Low), Z1 reasons fixed to record-accuracy, --strict-mp-config typo, D-RN-Z3-1 + Z3 PROGRESS.md + citation-aging lesson logged (DONE, verified 2026-12-09)
+
+- Direct-only in branch `chain-z4` from tip `f938696` (Chain Z3, 89 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z4-1`.
+- **4 corrections applied to bilingual `R1-FINAL-REPORT{.ar}.md` and `DECISIONS.md`**:
+  1. **Z2 verdict**: corrected from `CLEAR` → `NOT CLEAR (Low)` with external verify-z2 reasons (OD-R1 citation stale at Z2 tip, ledger entries misstate base tip).
+  2. **Z1 reasons**: corrected from KHA's reasons (M-3 regression, empty L-4, R-1 not both ways) → Z1's own record-accuracy failures (misstated HA verdict, wrong OD-R1 citation, mislabeled DHAL L-5, omitted Waw/W1/KHA NOT CLEAR verdicts); moved HAA R-1 note back to KHA row.
+  3. **`--strict-mp-config` typo**: fixed to `--strict-mcp-config` in `D-RN-DAL-1` at `DECISIONS.md:70`.
+  4. **Created `D-RN-Z3-1` + Chain Z3 `PROGRESS.md` entry + recorded citation-aging lesson** in both `DECISIONS.md` and `PROGRESS.md`.
+- All automated gates re-verified on final Z4 commit `96e1ba9`: `cargo fmt/clippy/test`, Tauri `cargo test --offline`, `pnpm -r typecheck/test/build/lint`, governance scripts — all exit 0.
+- Playwright EN/AR: both `ok: true`, 0 errors/overflow.
+- Linux `.deb` unchanged (`18,929,438` B, SHA256 `c01ea7059bd40cb3925c26732eac39b7cd3eb6b76112ebbe431b40e1b49344c1`).
+
 ## Chain Z3 — R1 final release report corrections (DONE, verified 2026-12-09)
 
 - Direct-only in branch `chain-z3` from tip `4602a8c` (Chain Z2, 89 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z3-1`.

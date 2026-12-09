@@ -89,11 +89,16 @@ An earlier statement in `SECURITY.md` claimed that `claude-code` launches *alway
 
 ## 4. Open Owner Decision (Carried Unresolved)
 
-- **`OD-R1-LEGACY-NOTOPIC`** (recorded in `D-RN-DHAL-1` at `DECISIONS.md:75`):
+- **`OD-R1-LEGACY-NOTOPIC`** (recorded in `D-RN-DHAL-1`):
   > *"accept this legacy no-topic limitation as final, or invest in a stronger disambiguation/migration rule in a later chain?"*
   - **Status:** **OPEN** — intentionally left undecided by engineering chains; requires an explicit owner product decision.
 
 ---
+
+## 4.1 Citation-Aging Lesson (Recorded in This Report)
+
+This report and its Arabic companion now cite `DECISIONS.md` entries by their stable **entry IDs** (e.g., `D-RN-DHAL-1`) instead of line numbers. Line-number citations age every time new text is prepended to `DECISIONS.md` — each chain (Z1 through Z4) prepended a new decision entry, shifting all downstream line numbers and staling at least one citation in the report or in `DECISIONS.md` itself. Chain Z4's own `D-RN-Z3-1` entry prepended 12 lines, moving the `OD-R1-LEGACY-NOTOPIC` question from line 75 to line 87 while the report citation still said `:75`. The lesson is now recorded in this final R1 record: **cite entry IDs for `DECISIONS.md` references; re-verify any remaining code-file line citations against current files before declaring FIXES COMPLETE.**
+
 
 ## 5. Verification, Practical Gates & Environment Facts
 
