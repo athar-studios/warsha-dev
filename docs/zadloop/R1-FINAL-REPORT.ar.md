@@ -41,7 +41,7 @@
 | إصلاح B-2 على X11 وجولات 12–15 | `a4cd4ea`، `5ccd9de`، `78911ca`/`c0e3fb9`، `69352b7`، `3c86030` | 2026-12-03..04 | فك حجب إنشاء مشروع جديد بدون تشغيل فوري (`30f670d`)، تمرير مخرجات المراحل السابقة عبر قوالب الأدوات، رفع حد مخرجات `Code` إلى 16 ألف توكن وتسليم Checkout، جولة 14 لواجهة المالك، وجولة 15 للأداء (الأحداث الفورية، `VirtualList`، `code_diff`، إعدادات Gemini و Mistral) | محقّق (`PROGRESS.md`، `DECISIONS.md`) |
 | متابعات P1–P3 | `3876e14`، `01e8e1e`، `7337814`، `7cea038` | 2026-12-05 | ربط منفذ `/events` الفعلي في `packages/client` مع الخادم الحي، نوافذ عرض 50 عنصراً لقوائم التشغيل والمخرجات، وتثبيت اختبار ربط `ClientContext` | محقّق (`PROGRESS.md`) |
 | الحزم A–E | `a9aeb1f`، `7dde2da`، `3c05405`، `64dc547`، `ad151c9` | 2026-12-05 | **A**: أسماء ملفات مسطّحة في `checksums.sha256`؛ **B**: فهرس 331 خبيراً + `hr/hr-recruiter` + `@summon`/`restaff`؛ **C**: تدفق GitHub PR والترحيل `021`؛ **D**: تثبيت موجه السكرتيرة `FIXED_SECRETARY_SYSTEM_PROMPT` والمزامنة الذرية؛ **E**: إعادة المحاولة المحدودة، ضغط السياق، نقاط التخزين المؤقت الصريحة لـ Anthropic، التوجيه التلقائي `Auto`، وإصلاحات CI المحدودة | التحقق الخارجي A–E **CLEAR** |
-| واو (`Waw`) / `W1` / `V1` | `e8b6e63`/`3a81f0e`، `41259f4`/`c621758`، `dc54e5c`/`4293e56` | 2026-12-06 | أسماء عربية طبيعية للخبراء الـ 331 (`names_ar.json`)، اعتماد التوظيف في صندوق القرارات قبل بدء التشغيل، إعادة محاولة آمنة في Tauri، تعريب بطاقة المواصفات `Spec Kit` مع بيان مصدر كل حقل، وعرض الإجابات متعددة الأسطر كاملة | محقّق مع بناء `.deb` (`PROGRESS.md`) |
+| واو (`Waw`) / `W1` / `V1` | `e8b6e63`/`3a81f0e`، `41259f4`/`c621758`، `dc54e5c`/`4293e56` | 2026-12-06 | أسماء عربية طبيعية للخبراء الـ 331 (`names_ar.json`)، اعتماد التوظيف في صندوق القرارات قبل بدء التشغيل، إعادة محاولة آمنة في Tauri، تعريب بطاقة المواصفات `Spec Kit` مع بيان مصدر كل حقل، وعرض الإجابات متعددة الأسطر كاملة | **واو**: NOT CLEAR — الحكم الخارجي: "VERDICT: NOT CLEAR. The F4 claim ... does not hold when tested (W1)." (`claude-code-verify-waw-2026-12-06.md`). **دبليو 1**: NOT CLEAR — الحكم الخارجي: "The verdict is NOT CLEAR because of one new behaviour regression introduced by the fix (V1)." (`claude-code-verify-w1-2026-12-06.md`). أغلق V1 الانحدار لاحقاً (V1 = CLEAR). |
 
 ### 2.2 سلاسل التحقق والتدقيق والتصلب (`Z` ← `Z1`)
 
@@ -51,10 +51,10 @@
 | **سلاسل HO / S / SH / SAD / TAH** | `d8ca761`..`d11b343` | 2026-12-07 | منع تكرار بدء المشروع، تبسيط أخطاء 503، فصل السقف اليومي للسكرتيرة؛ إنعاش البوابات الحية من المقابلة للصندوق؛ اختبارات `specKitCss`؛ لغة مالك واضحة (F-1..F-5، F-9)؛ حزمة Windows MSI/NSIS عبر CI (`47738106931`) | **CLEAR** |
 | **سلسلة ثاء (`THA`)** | `chain-tha`، `chain-tha-docs` (`942aac6`، `1135cfb`) | 2026-12-07 | إزالة المعرّفات الداخلية من شاشة المصنع (O-1)، تقوية اختبار `specKitCss` (SH-2)، N-1، وتوثيق بصمة `.deb` (L-1) | **CLEAR** |
 | **سلسلة جيم (`JEEM`)** | `chain-jeem` (`2f6470b`، `2e28eb4`) | 2026-12-07 | إضافة `spec_kit_structured`، منع التكرار في الرئيسية، التحقق من `effectiveWhiteSpace`، وإغلاق متبقيات ثاء (`D-RN-JEEM-1`) | **CLEAR** |
-| **سلسلة حاء (`HA`)** | `fe4d502`، `ffb1b4f` | 2026-12-07 | إسناد تحليل `parseSpecKit` لبدائل `topic`/`candidates[0]` (`is_derived_prefix`) وضبط الخط غير المبرمج في `.v3-spec-kit-plain` | **CLEAR** |
-| **سلسلة خاء (`KHA`)** | `eb8c927`، `11761db` | 2026-12-07 | إغلاق H-1 (جسر صلاحيات `claude-code`)، M-1..M-4، L-1/L-3/L-4/L-6/L-7، وبند HAA R-1 `[system_chosen]` (`D-RN-KHA-1`) | محقّق ومدمج |
+| **سلسلة حاء (`HA`)** | `fe4d502`، `ffb1b4f` | 2026-12-07 | إسناد تحليل `parseSpecKit` لبدائل `topic`/`candidates[0]` (`is_derived_prefix`) وضبط الخط غير المبرمج في `.v3-spec-kit-plain` | **NOT CLEAR** (Low) — الحكم الخارجي: "Verdict: NOT CLEAR, on the brief's own criteria. Severity is Low: no gate fails, no content is lost, and the normal daemon output parses correctly." (R-1 أُغلق جزئياً؛ ادعاءان تحكم سلبي كانا مبالغ فيهما). عولجت المشاكل لاحقاً في سلسلتي خ ود. |
+| **سلسلة خاء (`KHA`)** | `eb8c927`، `11761db` | 2026-12-07 | إغلاق H-1 (جسر صلاحيات `claude-code`)، M-1..M-4، L-1/L-3/L-4/L-6/L-7، وبند HAA R-1 `[system_chosen]` (`D-RN-KHA-1`) | **NOT CLEAR** (متوسطة) — الحكم الخارجي: "VERDICT: NOT CLEAR" — خطورة متوسطة (انحدار توجيه الهاتف M-3، اختبار L-4 الفارغ، R-1 لم يُغلق في الاتجاهين). بند HAA R-1 `[system_chosen]` عولج جزئياً (إزالة غموض مطابقة المواضيع أُغلقت؛ مقترحات نصية قديمة بلا مطابقة تبقى غامضة). |
 | **سلسلة دال (`DAL`)** | `e8f3516` | 2026-12-08 | إضافة تخويل التوجيه من الهاتف `can_steer` في SQLite والواجهة و `apps/remote`، وتقوية اختبارات L-4/M-1/M-2 (`D-RN-DAL-1`) | **CLEAR** |
-| **سلسلة ذال (`DHAL`)** | `466711f` | 2026-12-08 | إغلاق L-2 (خصوصية `/health`)، L-5 (منع اختراق الروابط الرمزية في `permissions.rs`)، L-8 (عزل رمز التهيئة الإداري)، L-9 (مصادقة subprotocol في `warsha-relay`)، L-10 (ميزانية `SpendLedger` لكل مشروع)؛ بناء MSI/NSIS لـ Windows واجتياز اختبار المقابلة على Linux (`D-RN-DHAL-1`) | **CLEAR** |
+| **سلسلة ذال (`DHAL`)** | `466711f` | 2026-12-08 | إغلاق L-2 (خصوصية `/health`)، L-5 (رفع مستوى `permissions.ask` من `Session` إلى `Owner` في `crates/warshad/src/auth.rs`)، L-8 (عزل رمز التهيئة الإداري)، L-9 (مصادقة subprotocol في `warsha-relay`)، L-10 (ميزانية `SpendLedger` لكل مشروع)؛ بناء MSI/NSIS لـ Windows واجتياز اختبار المقابلة على Linux (`D-RN-DHAL-1`) | **CLEAR** |
 | **سلسلة راء (`RAA`)** | `chain-raa` (`5c959df`، `2055fa2`) | 2026-12-09 | معالجة كافة ملاحظات الاختبار العملي لسلسلة ذال: أخطاء مزوّد محددة (`model_not_found` 404، المصادقة، حد المعدل، الحصة، المهلة، الميزانية)، عرض تقييم الموارد البشرية بصيغة Markdown آمنة، حفظ الأسطر المتعددة في نص المقابلة (`white-space: pre-line`)، اتساق توصيات HR مع زر `+ إضافة` (`D-RN-RAA-HR-1`)، الترحيل `022_pending_interview_projects.sql` لمنع المشاريع اليتيمة عند فشل بدء المقابلة، وتوسيع زر `إرسال الإجابة` إلى `53px` (`D-RN-RAA-1`) | **CLEAR** (`2055fa2`) |
 | **سلسلة Z1** | `chain-z1` (هذا الالتزام) | 2026-12-09 | تصحيح صياغة H-1 في `SECURITY.md`، توثيق المتبقيات الثماني الطفيفة (`R-RES-1`..`R-RES-8`)، كتابة التقرير الختامي بالعربية والإنجليزية، تعبئة نتائج إعادة الاختبار العملي على Linux و Windows (`48221087468`) لبناء راء، تشغيل كامل البوابات + Playwright عربي/إنجليزي + حزمة `.deb` | الحالي |
 
@@ -75,7 +75,7 @@
 
 | المعرّف | الخطورة | الموضع في الشيفرة | الوصف الدقيق للواقع الحالي | المعالجة في R1 |
 | --- | --- | --- | --- | --- |
-| **R-RES-1** | Low / Info | `SECURITY.md:263–266` | الصياغة القديمة عمّمت `--permission-prompts none` على كل أوضاع `claude-code` | **أُصلح في سلسلة Z1** بتحديث `SECURITY.md` بالجدول الدقيق أعلاه |
+| **R-RES-1** | Low / Info | `SECURITY.md:263–266` | الصياغة القديمة عمّمت `--permission-prompts none` على كل أوضاع `claude-code` | **أُصلح في سلسلة Z1** بتحديث `SECURITY.md` ونص التقرير بالجدول الدقيق أعلاه (سلوك الشيفرة في `crates/warsha-backends/src/permissions.rs` كان صحيحاً بالفعل) |
 | **R-RES-2** | Low / Info | `crates/warsha-providers/src/lib.rs:795–874`, `:1415–1469` | يحفظ `SpendLedger` القيم (`budgets`/`spent`/`reserved`) في `HashMap` بالذاكرة فقط فتُصفَّر عند إعادة تشغيل الخادم (بينما تُحفظ سجلات الإنفاق الدائمة في SQLite). كما يعتمد الحجز المسبق على تقدير تقريبي `(m.content.len() / 4).max(1)` للمدخلات و `max_tokens.unwrap_or(512).min(4096)` للمخرجات، ما قد يقلّ عن التكلفة الفعلية للمخرجات الكبيرة. | مقبول كحدّ موثّق في R1 ومؤجّل للتحسين بعد R1 |
 | **R-RES-3** | Low / Info | `crates/warsha-relay/src/lib.rs:774–813` | يقبل الوسيط `Authorization: Bearer <token>` أولاً وكذلك `Sec-WebSocket-Protocol: warsha.token.<token>` إلى جانب `warsha.relay.v1` عند تفعيل `allow_subprotocol` (لدعم عملاء WebSocket في المتصفح مع رفض `?token=` في الاستعلام). | موثّق بوضوح كمسار مزدوج مقصود لـ WebSocket المتصفح |
 | **R-RES-4** | Low / Info | `crates/warshad/src/tests/plugin_errors.rs:218–269` | اختبار L-8 يتحقق من غياب تسريب رمز التهيئة عبر جامع `tracing` (`LogCapture`) فقط ولا يلتقط مخرجات `stderr` على مستوى نظام التشغيل. | مقبول كنطاق للاختبار؛ التنفيذ الإنتاجي يكتب لملف خاص بدون طباعة |
@@ -88,8 +88,8 @@
 
 ## 4. قرار المالك المفتوح (باقٍ دون حسم هندسي)
 
-- **`OD-R1-LEGACY-NOTOPIC`** (`DECISIONS.md:51–52`، مسجّل ضمن `D-RN-DHAL-1`):
-  > *«هل يظل المشروع المستورَد بلا topic مسارًا صحيحًا عبر fallback أم يتحوّل إلى refusal صريح؟»*
+- **`OD-R1-LEGACY-NOTOPIC`** (مُسجّلة ضمن `D-RN-DHAL-1` عند `DECISIONS.md:59`):
+  > *"accept this legacy no-topic limitation as final, or invest in a stronger disambiguation/migration rule in a later chain?"*
   - **الحالة:** **مفتوح (`OPEN`)** — متروك عمداً لقرار المالك دون افتراض من السلاسل الهندسية.
 
 ---
@@ -111,7 +111,7 @@
 | `pnpm lint` | **ناجح** (`0` أخطاء؛ `10` تحذيرات سابقة في `apps/remote`) | متطابق في التشغيلين |
 | سكربتات الحوكمة والعقود (`policy` + `--self-test`، `check-arch` + `--self-test`، `check-bundle-globs`، `check-ds-v3 --self-test` + الملفات المعدّلة، `build-expert-catalog --check`، `check-single-version`، `check-versions`، `check-wire-contract`، `git diff --check`) | **ناجح** (خروج 0) | نظيف في التشغيلين |
 | Playwright UX مع الخادم الحقيقي (`verify.mjs` إنجليزي + عربي على شجرة Z1) | **ناجح** (`0` أخطاء console/page، `0` تجاوز عرض، تسليم `index.html` بحجم `2348` بايت) | `/home/moe/tools/playwright-ux/runs/2026-12-09-z1-{en,ar}/` |
-| حزمة Linux `.deb` (`pnpm tauri build --bundles deb` من شجرة Z1) | **ناجح** (`Warsha_0.3.1_amd64.deb`، `18,929,438` بايت، SHA256 `c01ea7059bd40cb3925c26732eac39b7cd3eb6b76112ebbe431b40e1b49344c1`) | فُحصت بـ `dpkg-deb --info`/`--contents`؛ غير مثبّتة على جهاز المالك |
+| حزمة Linux `.deb` (`pnpm tauri build --bundles deb` من شجرة Z1) | **ناجح** (`Warsha_0.3.1_amd64.deb`، `18,929,438` بايت، SHA256 `c01ea7059bd40cb3925c26732eac39b7cd3eb6b76112ebbe431b40e1b49344c1`) | بُنيت بواسطة الوكيل العملي من رأس راء `2055fa2` (الشيفرة متطابقة مع Z1 — الفرق توثيق فقط)؛ إعادة بناء نظيفة لمساحة العمل بعد حذف `.deb` السابق بتنظيف المساحة؛ فُحصت بـ `dpkg-deb --info`/`--contents`؛ غير مثبّتة على جهاز المالك |
 
 ### 5.2 الاختبارات العملية والمنصّات (خط أساس ذال ونتائج إعادة اختبار راء)
 

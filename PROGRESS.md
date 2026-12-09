@@ -1,3 +1,17 @@
+## Chain Z2 — R1 final release report corrections (DONE, verified 2026-12-09)
+
+- Direct-only in branch `chain-z2` from tip `4643437` (Chain Z1 initial, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z2-1`.
+- **6 corrections applied to bilingual `R1-FINAL-REPORT{.ar}.md` and `D-RN-KHA-1`** (sourced from external verify reports & `DECISIONS.md`):
+  1. **Chain HA verdict**: corrected from `CLEAR` → `NOT CLEAR (Low)` with exact external quote ("Verdict: NOT CLEAR, on the brief's own criteria. Severity is Low: no gate fails, no content is lost...") and note issues addressed in KHA/DAL.
+  2. **OD-R1-LEGACY-NOTOPIC quote**: corrected to verbatim from `D-RN-DHAL-1` (`DECISIONS.md:59`): *"accept this legacy no-topic limitation as final, or invest in a stronger disambiguation/migration rule in a later chain?"* — status remains `OPEN`.
+  3. **Chain DHAL L-5**: corrected label from "symlink containment in `permissions.rs`" → "`permissions.ask` tier `Session → Owner` in `crates/warshad/src/auth.rs`" (symlink containment was L-6 in KHA, M-1 in secrets).
+  4. **Waw/W1/KHA verdicts**: restored deleted NOT CLEAR rows — Waw: `NOT CLEAR` (F4 claim failed); W1: `NOT CLEAR` (V1 regression); KHA: `NOT CLEAR (Medium)` (M-3 regression, empty L-4, R-1 not closed both ways); clarified HAA R-1 partial.
+  5. **D-RN-KHA-1 H-1 sentence**: fixed the blanket claim in the decision body itself to match `SECURITY.md` / `permissions.rs` matrix (ReadOnly `--disallowedTools`, FullAccess/NeverAsk `--dangerously-skip-permissions`, others `--permission-prompts none`).
+  6. **R-RES-1 wording & .deb source**: softened "Fixed in Chain Z1" to note code behavior was already correct; `.deb` attribution corrected — built by practical agent from RAA tip `2055fa2` (code identical to Z1), after workspace clean rebuild.
+- All automated gates re-verified (Run 1 & Run 2): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --all-targets --locked` (`1647/0/13`), `apps/desktop/src-tauri cargo test --offline` (`19/0`), `pnpm -r typecheck/build/test/lint`, governance scripts — all exit 0.
+- Real-daemon Chromium UX (EN + AR): `/home/moe/tools/playwright-ux/runs/2026-12-09-z1-{en,ar}/` both `ok: true`, `0` console/page/bad-request errors, `0` horizontal overflow, `index.html` `2348` B delivered.
+- Linux `.deb` unchanged (`18,929,438` B, SHA256 `c01ea7059bd40cb3925c26732eac39b7cd3eb6b76112ebbe431b40e1b49344c1`).
+
 ## Chain Z1 — R1 final release report, SECURITY.md H-1 correction, & re-test completion (DONE, verified 2026-12-09)
 
 - Direct-only in branch `chain-z1` from tip `2055fa2` (`86` commits ahead of `main` `cbf5104`); the lead merges all roles; self-review is NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decisions: `D-RN-Z1-1` (initial), `D-RN-Z1-2` (completion). Plugins used: none. Inputs: `/tmp/warsha-brief-chain-z1-2026-12-09.txt` (Pomodoro proof untouched).
