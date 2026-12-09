@@ -260,10 +260,18 @@ caller crosses, and what enforces each one today:
   (`crates/warsha-pipeline/src/agent_tools.rs:292`) and separate git branches per run are how work is laid out
   for review (`crates/warsha-git/src/lib.rs:104`). Both are review boundaries, not security boundaries.
 - **Network egress is not restricted.** There is no per-run firewall, proxy or registry allow-list in the code.
-- **Claude Code CLI fail-closed permission mode (`H-1`).** `claude-code` launches always pass
-  `--strict-mcp-config --permission-prompts none` (`crates/warsha-backends/src/permissions.rs`) unless a caller
-  supplies a validated outside-workdir `Sandbox::trusted_mcp_config`. Because no production caller configures
-  `trusted_mcp_config` today, `Ask*` prompts inside `claude-code` fail closed rather than prompting interactively.
+- **Claude Code CLI permission-flag matrix (`H-1`).** `claude-code` launches always pass
+  `--strict-mcp-config` (`crates/warsha-backends/src/permissions.rs:183-305`, `crates/warsha-backends/src/lib.rs:345-394`),
+  with mode-specific permission flags:
+  - `ReadOnly`: passes `--strict-mcp-config --disallowedTools Edit,Write,MultiEdit,NotebookEdit,Bash`.
+  - `(FullAccess, NeverAsk)`: passes `--strict-mcp-config --dangerously-skip-permissions` (intentional explicit
+    bypass gated behind `FullAccess + NeverAsk` owner confirmation, without `--permission-prompts none`).
+  - All other `(WorkspaceWrite | FullAccess)` combinations without a validated outside-workdir
+    `Sandbox::trusted_mcp_config`: pass `--strict-mcp-config` (plus `--permission-mode acceptEdits` for
+    `WorkspaceWrite` with `AskForRisky`/`NeverAsk`) and `--permission-prompts none`, so any `Ask*` prompt
+    fails closed rather than opening an interactive prompt bypass. (No production caller configures
+    `trusted_mcp_config` today; when no `SandboxContext` is present, `lib.rs` falls back to
+    `--strict-mcp-config` alone.)
 
 ### Approval Gates
 
