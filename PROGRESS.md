@@ -1,3 +1,17 @@
+## Chain Z3 — R1 final release report corrections (DONE, verified 2026-12-09)
+
+- Direct-only in branch `chain-z3` from tip `4602a8c` (Chain Z2, 89 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z3-1`.
+- **5 corrections applied to bilingual `R1-FINAL-REPORT{.ar}.md` and `DECISIONS.md`**:
+  1. **OD-R1-LEGACY-NOTOPIC citation**: fixed from `DECISIONS.md:59` → `DECISIONS.md:75` (question moved after Z2 added +16 lines; quote itself unchanged).
+  2. **Chain Z1 completion**: corrected `4643437` entry from "Chain Z1 initial, 87 commits ahead" → "Chain Z1 completion, 88 commits ahead" (`git rev-list --count cbf5104..4643437` = 88; `..3e38e64` = 87; `..4602a8c` = 89).
+  3. **§2.2 table**: added Chain Z2 row with CLEAR verdict; updated Chain Z1 row from "Current" → "NOT CLEAR (Medium) — external verdict: VERDICT: NOT CLEAR — medium severity (record misstates Chain HA verdict, cites OD-R1 incorrectly, mislabels DHAL L-5, omits Waw/W1/KHA NOT CLEAR verdicts). **Corrected in Chain Z2**."
+  4. **D-RN-DAL-1 H-1 claim (line 70)**: corrected blanket "`claude-code` launches with `--strict-mcp-config --permission-prompts none`" to match `SECURITY.md` / `permissions.rs` matrix (ReadOnly `--disallowedTools`; FullAccess/NeverAsk `--dangerously-skip-permissions`; others `--permission-prompts none`).
+  5. **DECISIONS.md citations**: updated `D-RN-Z2-1` OD-R1 citation to `:75`; updated `D-RN-Z2-1` H-1 sentence citation from `DECISIONS.md:81` → `DECISIONS.md:96` (shifted by Z2 addition).
+- **Citation-aging lesson**: line-number citations age every time text is added before them — all report line-number citations must be re-verified against current files before declaring FIXES COMPLETE, not only the ones the chain touched.
+- All automated gates re-verified (Run 1 & Run 2): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --all-targets --locked` (`1647/0/13`), `apps/desktop/src-tauri cargo test --offline` (`19/0`), `pnpm -r typecheck/build/test/lint`, governance scripts — all exit 0.
+- Real-daemon Chromium UX (EN + AR): `/home/moe/tools/playwright-ux/runs/2026-12-09-z1-{en,ar}/` both `ok: true`, `0` console/page/bad-request errors, `0` horizontal overflow, `index.html` `2348` B delivered.
+- Linux `.deb` unchanged (`18,929,438` B, SHA256 `c01ea7059bd40cb3925c26732eac39b7cd3eb6b76112ebbe431b40e1b49344c1`).
+
 ## Chain Z2 — R1 final release report corrections (DONE, verified 2026-12-09)
 
 - Direct-only in branch `chain-z2` from tip `4643437` (Chain Z1 completion, 88 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z2-1`.
