@@ -96,7 +96,7 @@ export const ACTIONS: readonly ActionDef[] = [
     id: 'home.interview.start',
     labelKey: 'home.interview_start',
     effect: 'rpc',
-    rpc: ['projects.create', 'interview.start'],
+    rpc: ['projects.create', 'projects.create_pending', 'interview.start'],
   },
   {
     id: 'home.secretary.open',

@@ -58,4 +58,40 @@ describe('provider failures are plain language (HO-2)', () => {
       describeRpcError(new Error('RPC error -32000: no active credentials for provider x'), t).key
     ).toBe('home.errors.provider_no_credentials');
   });
+
+  it.each([
+    [
+      'RPC error -32000: provider error: Model not found: claude-nonexistent-999',
+      'home.errors.model_not_found',
+    ],
+    [
+      'RPC error -32000: provider error: Authentication failed: invalid x-api-key',
+      'home.errors.provider_auth',
+    ],
+    [
+      'RPC error -32000: provider error: HTTP 403 forbidden for organization',
+      'home.errors.provider_auth',
+    ],
+    [
+      'RPC error -32000: provider error: Rate limited: 429 Too Many Requests',
+      'home.errors.provider_rate_limited',
+    ],
+    [
+      'RPC error -32000: provider error: Quota exhausted: insufficient_quota',
+      'home.errors.provider_quota_exhausted',
+    ],
+    [
+      'RPC error -32000: provider error: Timeout: request timed out after 30s',
+      'home.errors.provider_timeout',
+    ],
+    [
+      'RPC error -32000: provider error: Budget exceeded',
+      'home.errors.provider_budget_exceeded',
+    ],
+  ])('maps specific provider failure %s honestly to %s instead of provider_unavailable', (message, expectedKey) => {
+    const described = describeRpcError(new Error(message), t);
+    expect(described.key).toBe(expectedKey);
+    expect(described.key).not.toBe('home.errors.provider_unavailable');
+    expect(described.detail).toBe('');
+  });
 });

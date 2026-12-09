@@ -20,6 +20,12 @@ export type RpcErrorKey =
   | 'home.errors.repo_name_invalid'
   | 'home.errors.repo_created_not_cloned'
   | 'home.errors.folder_too_broad'
+  | 'home.errors.model_not_found'
+  | 'home.errors.provider_auth'
+  | 'home.errors.provider_rate_limited'
+  | 'home.errors.provider_quota_exhausted'
+  | 'home.errors.provider_timeout'
+  | 'home.errors.provider_budget_exceeded'
   | 'home.errors.provider_unavailable'
   | 'home.errors.server_error'
   | 'home.errors.action_failed';
@@ -79,6 +85,12 @@ export function describeRpcError(err: unknown, _t: Translate): DescribedRpcError
   if (kind === 'git_missing' || lowered.includes('cannot initialize repository')) {
     return { key: 'home.errors.git_missing', detail: '' };
   }
+  // RAA-1: classify specific provider failures (404 bad model, 401/403 auth, 429 rate limit,
+  // 402 quota, timeout, budget) BEFORE the generic "provider error" unavailable fallback.
+  const specificProviderKey = classifySpecificProviderError(lowered);
+  if (specificProviderKey) {
+    return { key: specificProviderKey, detail: '' };
+  }
   // HO-2: a model provider that is down, overloaded or rejecting (e.g. HTTP 503) surfaces from the
   // daemon as "RPC error -32000: provider error: ...". That is plumbing, not something the owner
   // can act on: show one plain sentence and keep the raw text out of every banner and toast.
@@ -110,6 +122,77 @@ export function isMissingProviderCredentials(err: unknown): boolean {
   if (rpcErrorKind(err) === 'provider_no_credentials') return true;
   const text = typeof err === 'string' ? err : detailOf(err);
   return /no active credentials/i.test(text);
+}
+
+function classifySpecificProviderError(lowered: string): RpcErrorKey | null {
+  if (lowered.includes('no active credentials')) return null;
+  const hasProviderContext =
+    lowered.includes('provider error') ||
+    lowered.includes('provider:') ||
+    lowered.includes('upstream') ||
+    lowered.includes('anthropic') ||
+    lowered.includes('openai') ||
+    lowered.includes('ollama') ||
+    lowered.includes('openrouter') ||
+    lowered.includes('deepseek');
+  if (
+    lowered.includes('model not found') ||
+    lowered.includes('unknown model') ||
+    lowered.includes('http 404') ||
+    lowered.includes('status 404') ||
+    (hasProviderContext && (lowered.includes('does not exist') || lowered.includes('404')))
+  ) {
+    return 'home.errors.model_not_found';
+  }
+  if (
+    lowered.includes('authentication failed') ||
+    lowered.includes('stored key could not be read') ||
+    lowered.includes('invalid api key') ||
+    lowered.includes('no api key is stored') ||
+    lowered.includes('missing api key') ||
+    lowered.includes('not logged in') ||
+    lowered.includes('re-enter it') ||
+    (hasProviderContext &&
+      (lowered.includes('401') ||
+        lowered.includes('403') ||
+        lowered.includes('unauthorized') ||
+        lowered.includes('forbidden') ||
+        lowered.includes('invalid key')))
+  ) {
+    return 'home.errors.provider_auth';
+  }
+  if (
+    lowered.includes('rate limited') ||
+    lowered.includes('rate limit') ||
+    lowered.includes('too many requests') ||
+    lowered.includes('http 429') ||
+    lowered.includes('status 429') ||
+    (hasProviderContext && lowered.includes('429'))
+  ) {
+    return 'home.errors.provider_rate_limited';
+  }
+  if (
+    lowered.includes('quota exhausted') ||
+    lowered.includes('insufficient_quota') ||
+    lowered.includes('exceeded your current quota') ||
+    lowered.includes('http 402') ||
+    (hasProviderContext &&
+      (lowered.includes('402') || lowered.includes('quota') || lowered.includes('billing')))
+  ) {
+    return 'home.errors.provider_quota_exhausted';
+  }
+  if (lowered.includes('budget exceeded')) {
+    return 'home.errors.provider_budget_exceeded';
+  }
+  if (
+    lowered.includes('timeout:') ||
+    lowered.includes('timed out') ||
+    lowered.includes('deadline elapsed') ||
+    (hasProviderContext && lowered.includes('timeout'))
+  ) {
+    return 'home.errors.provider_timeout';
+  }
+  return null;
 }
 
 const PROVIDER_FAILURE_NEEDLES = [

@@ -184,10 +184,14 @@ export const RPC_METHODS = [
   'projects.clone_repo',
   'projects.create',
   'projects.create_github_repo',
+  'projects.create_pending',
   'projects.get',
+  'projects.git_status',
   'projects.github_status',
   'projects.list',
+  'projects.prepare_existing_folder',
   'projects.prepare_folder',
+  'projects.repo_status',
   'providers.add',
   'providers.auth_complete',
   'providers.auth_start',
@@ -207,6 +211,7 @@ export const RPC_METHODS = [
   'prs.reject_merge',
   'roles.list',
   'roles.set',
+  'roles.preflight',
   'routines.get',
   'routines.list',
   'routines.pause',
@@ -222,8 +227,10 @@ export const RPC_METHODS = [
   'runs.followup',
   'runs.get',
   'runs.list',
+  'runs.resume',
   'runs.start',
   'secretary.chat',
+  'secretary.provisioning.list',
   'secretary.thread.list',
   'secretary.thread.turns',
   'runs.subtasks',
@@ -2031,7 +2038,8 @@ export function rpcResult(
       const id = paramValue(params, 'id');
       return { ok: true, result: PROJECTS.find((project) => project.id === id) ?? PROJECTS[0] };
     }
-    case 'projects.create': {
+    case 'projects.create':
+    case 'projects.create_pending': {
       // The daemon requires all three fields and refuses with -32602 naming the first missing one
       // (measured live, DECISIONS.md 2026-11-03); a stub that answered a one-field create would let
       // the first-run flow pass while no real daemon could ever take it.

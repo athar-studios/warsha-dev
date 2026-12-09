@@ -137,19 +137,21 @@ export function NewProjectDialog({
     projectName: string,
     trimmedIdea: string,
     repoPath?: string,
-    repoUrl?: string
+    repoUrl?: string,
+    pendingInterview?: boolean
   ): Promise<void> => {
     if (!client) return;
     if (onSubmit) {
       await onSubmit(projectName, trimmedIdea, repoPath, repoUrl);
       return;
     }
+    const options = pendingInterview ? { pendingInterview: true } : undefined;
     if (repoUrl) {
-      await client.createProject(projectName, trimmedIdea, locale, repoPath, repoUrl);
+      await client.createProject(projectName, trimmedIdea, locale, undefined, undefined, repoPath, repoUrl, options);
     } else if (repoPath) {
-      await client.createProject(projectName, trimmedIdea, locale, repoPath);
+      await client.createProject(projectName, trimmedIdea, locale, undefined, undefined, repoPath, undefined, options);
     } else {
-      await client.createProject(projectName, trimmedIdea, locale);
+      await client.createProject(projectName, trimmedIdea, locale, undefined, undefined, undefined, undefined, options);
     }
   };
 
@@ -238,12 +240,15 @@ export function NewProjectDialog({
             trimmedIdea,
             locale,
             resolved.repoPath,
-            resolved.repoUrl
+            resolved.repoUrl,
+            undefined,
+            undefined,
+            undefined
           );
         } else if (resolved.repoPath) {
-          await client.createProject(projectName, trimmedIdea, locale, resolved.repoPath);
+          await client.createProject(projectName, trimmedIdea, locale, resolved.repoPath, undefined, undefined, undefined);
         } else {
-          await client.createProject(projectName, trimmedIdea, locale);
+          await client.createProject(projectName, trimmedIdea, locale, undefined, undefined, undefined);
         }
       }
       resetDialog();
@@ -1002,16 +1007,45 @@ export default function HomePage(): React.ReactElement {
     projectName: string,
     trimmedIdea: string,
     repoPath?: string,
-    repoUrl?: string
+    repoUrl?: string,
+    pendingInterview?: boolean
   ): Promise<ProjectSummary> => {
     if (!client) throw new Error(t('common.error'));
+    const options = pendingInterview ? { pendingInterview: true } : undefined;
     if (repoUrl) {
-      return client.createProject(projectName, trimmedIdea, locale, repoPath, repoUrl);
+      return client.createProject(
+        projectName,
+        trimmedIdea,
+        locale,
+        undefined,
+        undefined,
+        repoPath,
+        repoUrl,
+        options
+      );
     }
     if (repoPath) {
-      return client.createProject(projectName, trimmedIdea, locale, repoPath);
+      return client.createProject(
+        projectName,
+        trimmedIdea,
+        locale,
+        undefined,
+        undefined,
+        repoPath,
+        undefined,
+        options
+      );
     }
-    return client.createProject(projectName, trimmedIdea, locale);
+    return client.createProject(
+      projectName,
+      trimmedIdea,
+      locale,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      options
+    );
   };
 
   // Throws ConfirmNeeded when the probe finds an existing non-git folder; the
@@ -1019,7 +1053,8 @@ export default function HomePage(): React.ReactElement {
   // instead of creating. Accept continues via the prepared repo path.
   const createConfiguredProject = async (
     projectName: string,
-    trimmedIdea: string
+    trimmedIdea: string,
+    options?: { pendingInterview?: boolean }
   ): Promise<ProjectSummary> => {
     if (!client) throw new Error(t('common.error'));
     const resolved = await resolveProjectSource(client, sourceValue);
@@ -1032,7 +1067,13 @@ export default function HomePage(): React.ReactElement {
       });
       throw new ConfirmNeeded(resolved.targetPath);
     }
-    return createProjectWithRepo(projectName, trimmedIdea, resolved.repoPath, resolved.repoUrl);
+    return createProjectWithRepo(
+      projectName,
+      trimmedIdea,
+      resolved.repoPath,
+      resolved.repoUrl,
+      options?.pendingInterview
+    );
   };
 
   const prepareComposerConfirmedRepo = async (): Promise<string> => {
@@ -1076,7 +1117,8 @@ export default function HomePage(): React.ReactElement {
         interviewProjectRef.current?.sourceKey === sourceKeyOf()
           ? interviewProjectRef.current.project
           : null;
-      const project = reused ?? (await createConfiguredProject(projectName, trimmedIdea));
+      const project =
+        reused ?? (await createConfiguredProject(projectName, trimmedIdea, { pendingInterview: true }));
       interviewProjectRef.current = { sourceKey: sourceKeyOf(), project };
       setComposerConfirm(null);
       setComposerPendingFlow(null);
@@ -1087,6 +1129,7 @@ export default function HomePage(): React.ReactElement {
       await client.setProjectBudget(project.id, budgetCents);
       await client.interviewStart(project.id, trimmedIdea);
       interviewProjectRef.current = null;
+      projectsResult.reload();
       markInterviewEntry(project.id);
       navigate(`/p/${project.id}`);
     } catch (err) {
@@ -1185,10 +1228,16 @@ export default function HomePage(): React.ReactElement {
       setComposerPendingProject(null);
       if (flow === 'interview') {
         const budgetCents = Math.round(Number(defaultBudget) * 100);
-        const project = await createProjectWithRepo(pendingProject, pendingIdea, repoPath);
+        const project =
+          interviewProjectRef.current?.sourceKey === sourceKeyOf()
+            ? interviewProjectRef.current.project
+            : await createProjectWithRepo(pendingProject, pendingIdea, repoPath, undefined, true);
+        interviewProjectRef.current = { sourceKey: sourceKeyOf(), project };
         projectsResult.reload();
         await client.setProjectBudget(project.id, budgetCents);
         await client.interviewStart(project.id, pendingIdea);
+        interviewProjectRef.current = null;
+        projectsResult.reload();
         markInterviewEntry(project.id);
         navigate(`/p/${project.id}`);
         return;

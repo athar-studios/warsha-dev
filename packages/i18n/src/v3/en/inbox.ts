@@ -7,6 +7,8 @@ export default {
   'inbox.staffing.before_work': 'Work stays paused until you approve this team and specification.',
   'inbox.staffing.spec': 'Specification kit',
   'inbox.staffing.hr_assessment': 'HR expert assessment',
+  'inbox.staffing.hr_advisory_note':
+    'Advisory review of the proposed roster below. Add a suggested expert, edit the team, or re-staff before approving.',
   'inbox.staffing.roster': 'Team roster',
   'inbox.staffing.provisioning': 'Skills, tools and audited sources',
   'inbox.staffing.source_builtin': 'Built into Warsha',

@@ -28,6 +28,40 @@
   overflow-wrap: anywhere;
 }
 
+.v3-hr-assessment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-space-2);
+  overflow-wrap: anywhere;
+}
+
+.v3-hr-assessment h4 {
+  margin-block: var(--w-space-2) 0;
+  font-size: var(--w-font-size-md);
+  font-weight: var(--w-font-weight-semibold);
+}
+
+.v3-hr-assessment p {
+  margin-block: 0;
+}
+
+.v3-hr-assessment ul,
+.v3-hr-assessment ol {
+  margin-block: 0;
+  padding-inline-start: var(--w-space-6);
+}
+
+.v3-hr-assessment code {
+  font-family: var(--w-font-mono);
+  font-size: var(--w-font-size-sm);
+}
+
+.v3-hr-advisory-note {
+  margin-block: var(--w-space-2) 0;
+  color: var(--w-text-muted);
+  font-size: var(--w-font-size-sm);
+}
+
 .v3-inbox-header {
   display: flex;
   flex-direction: column;

@@ -300,6 +300,11 @@ pub const METHOD_POLICIES: &[MethodPolicy] = &[
         tier: Standard,
     },
     M {
+        method: "projects.create_pending",
+        policy: Owner,
+        tier: Standard,
+    },
+    M {
         method: "roles.preflight",
         policy: Session,
         tier: Standard,

@@ -7,6 +7,8 @@ export default {
   'inbox.staffing.before_work': 'لن يبدأ العمل قبل موافقتك على الفريق والمواصفات المعروضة.',
   'inbox.staffing.spec': 'حزمة المواصفات',
   'inbox.staffing.hr_assessment': 'تقييم خبير الموارد البشرية',
+  'inbox.staffing.hr_advisory_note':
+    'هذه مراجعة استشارية لتشكيل الفريق أدناه. أضف خبيرًا مقترحًا أو عدّل الفريق أو أعد تشكيله قبل الاعتماد.',
   'inbox.staffing.roster': 'تشكيل الفريق',
   'inbox.staffing.provisioning': 'المهارات والأدوات ومصادرها المراجَعة',
   'inbox.staffing.source_builtin': 'مدمج في ورشة',

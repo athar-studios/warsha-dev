@@ -1,4 +1,7 @@
 // E2: the secretary chat panel — proposals, injection refusal, confirm flow.
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type {
   CostEstimate,
@@ -9,13 +12,16 @@ import type {
   SecretaryTurn,
   WarshaClient,
 } from '@warsha/client';
-import { I18nProvider, translate } from '@warsha/i18n/v3';
 import type { Locale } from '@warsha/i18n/v3';
+import { I18nProvider, translate } from '@warsha/i18n/v3';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ClientProvider } from '../../app/ClientContext';
 import { getPendingStart } from '../../data/pendingStart';
+
+
+
 
 import SecretaryChat, { interviewProgressKey, ProposalCard } from './SecretaryChat';
 
@@ -869,5 +875,92 @@ describe('SecretaryChat', () => {
     const alertText = translate('ar', 'home.errors.provider_unavailable');
     expect(await screen.findByText(alertText)).toBeTruthy();
     expect(screen.getByTestId('secretary-interview').textContent ?? '').not.toMatch(/RPC error|-32000|provider error|503/);
+  });
+
+  it('shows honest localized model-not-found / auth errors during interviewTurn instead of busy/down', async () => {
+    for (const [locale, raw, expectedKey] of [
+      ['en', 'RPC error -32000: provider error: Model not found: claude-missing-1', 'home.errors.model_not_found'],
+      ['ar', 'RPC error -32000: provider error: Authentication failed: 401 unauthorized', 'home.errors.provider_auth'],
+    ] as const) {
+      const state: InterviewState = {
+        project_id: 'p-honest', brief: {}, covered_topics: [], open_topics: ['audience'],
+        current_topic: 'audience', next_question: 'Who is this for?', transcript: [],
+        is_done: false, updated_at: '2026-12-09T00:00:00Z',
+      };
+      const client = {
+        ...mockClient({}),
+        interviewStatus: vi.fn().mockResolvedValue(state),
+        interviewTurn: vi.fn().mockRejectedValue(new Error(raw)),
+      } as unknown as WarshaClient;
+      const view = render(
+        <I18nProvider initialLocale={locale}>
+          <ClientProvider client={client}>
+            <SecretaryChat projectId={'p-honest' as ProjectId} t={(key, vars) => translate(locale, key, vars)} />
+          </ClientProvider>
+        </I18nProvider>
+      );
+      expect(await screen.findByText('Who is this for?')).toBeTruthy();
+      fireEvent.change(screen.getByLabelText(translate(locale, 'secretary.interview.answer')), { target: { value: 'Developers' } });
+      fireEvent.click(screen.getByRole('button', { name: translate(locale, 'secretary.interview.send') }));
+      expect(await screen.findByText(translate(locale, expectedKey))).toBeTruthy();
+      expect(screen.queryByText(translate(locale, 'home.errors.provider_unavailable'))).toBeNull();
+      expect(screen.getByTestId('secretary-interview').textContent ?? '').not.toMatch(/RPC error|claude-missing-1|401/);
+      view.unmount();
+    }
+  });
+
+  it('preserves multiline line breaks in interview transcript answers and exposes styled form/button hit targets', async () => {
+    const css = fs.readFileSync(path.join(__dirname, 'project.css'), 'utf8');
+    expect(css).toMatch(/\.v3-secretary-interview-turn\s+p\s*\{[^}]*white-space:\s*pre-line/);
+    expect(css).toMatch(/\.v3-secretary-interview-form\s*\{[^}]*display:\s*flex;\s*flex-direction:\s*column/);
+    expect(css).toMatch(/\.v3-secretary-interview-actions\s*\{[^}]*display:\s*flex/);
+    expect(css).toMatch(/\.v3-secretary-interview-actions\s+\.w-button\s*\{[^}]*min-height:\s*calc\(var\(--w-control-height\)\s*\+\s*var\(--w-space-2\)\)/);
+
+    const state: InterviewState = {
+      project_id: 'p-multi',
+      brief: {},
+      covered_topics: ['problem'],
+      open_topics: ['constraints'],
+      current_topic: 'constraints',
+      next_question: 'Any technical constraints?',
+      transcript: [
+        { question: 'What features?', answer: '1) Timer\n2) Dark mode\n3) Chime' },
+      ],
+      is_done: false,
+      updated_at: '2026-12-09T00:00:00Z',
+    };
+    const nextState: InterviewState = { ...state, covered_topics: ['problem', 'constraints'], open_topics: [], is_done: true };
+    const interviewTurn = vi.fn().mockResolvedValue({ kind: 'done', idea_text: 'Pomodoro', state: nextState });
+    const client = {
+      ...mockClient({}),
+      interviewStatus: vi.fn().mockResolvedValue(state),
+      interviewTurn,
+      listProvisioning: vi.fn().mockResolvedValue([]),
+    } as unknown as WarshaClient;
+    render(
+      <I18nProvider initialLocale="en">
+        <ClientProvider client={client}>
+          <SecretaryChat projectId={'p-multi' as ProjectId} t={(key, vars) => translate('en', key, vars)} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    const turnAnswer = await screen.findByText(/1\) Timer/);
+    expect(turnAnswer.textContent).toBe('1) Timer\n2) Dark mode\n3) Chime');
+    expect(turnAnswer.closest('.v3-secretary-interview-turn')).not.toBeNull();
+
+    const form = document.querySelector('form.v3-secretary-interview-form');
+    const actions = document.querySelector('.v3-secretary-interview-actions');
+    const textarea = document.querySelector('textarea.v3-secretary-interview-input') as HTMLTextAreaElement;
+    const sendBtn = screen.getByRole('button', { name: translate('en', 'secretary.interview.send') });
+    expect(form).not.toBeNull();
+    expect(actions).not.toBeNull();
+    expect(textarea).not.toBeNull();
+    expect(actions?.contains(sendBtn)).toBe(true);
+
+    fireEvent.change(textarea, { target: { value: 'Single HTML file' } });
+    fireEvent.click(sendBtn);
+    await waitFor(() => {
+      expect(interviewTurn).toHaveBeenCalledWith('p-multi', 'Single HTML file');
+    });
   });
 });

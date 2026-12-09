@@ -4,6 +4,7 @@ import { Banner, Button } from '@warsha/ui/v3';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { useClient } from '../../app/ClientContext';
+import { MarkdownText } from '../../components/MarkdownText';
 import { expertLabel, humanizeExpertIds, indexExperts } from '../../copy/experts';
 import { roleLabel } from '../../copy/roles';
 import { clearPendingStart, getPendingStart } from '../../data/pendingStart';
@@ -61,24 +62,43 @@ export function StaffingDecisions({ projects, onPendingChange, onRunStarted }: {
   return <section className="v3-staffing-decisions" aria-label={t('inbox.staffing.title')}>
     {error && <Banner variant="danger">{error}</Banner>}
     {records.map((record) => {
+      const hrText = record.proposal.hr_assessment ?? '';
+      const hrLower = hrText.toLowerCase();
+      const matchesSuggestedExpert = (expert: ExpertDefinition): boolean => {
+        if (!hrText) return false;
+        if (hrText.includes(expert.id)) return true;
+        const localized = [expert.name, expert.name_ar].filter(
+          (candidateName): candidateName is string =>
+            Boolean(candidateName && candidateName.trim().length >= 4)
+        );
+        return localized.some((candidateName) =>
+          hrLower.includes(candidateName.trim().toLowerCase())
+        );
+      };
       const suggested = experts.filter(
         (expert) =>
-          (record.proposal.hr_assessment ?? '').includes(expert.id) &&
+          matchesSuggestedExpert(expert) &&
           !record.proposal.roster.members.some((m) => m.expert_id === expert.id)
       );
       return <article key={record.project_id}>
       <h2>{t('inbox.staffing.title')} · {projects.find((p) => p.id === record.project_id)?.name}</h2>
       <p>{t('inbox.staffing.before_work')}</p>
       <h3>{t('inbox.staffing.spec')}</h3><SpecKitView text={record.proposal.spec_kit} structured={record.proposal.spec_kit_structured} index={index} />
-      {record.proposal.hr_assessment && <><h3>{t('inbox.staffing.hr_assessment')}</h3><p><bdi>{nameOf(record.proposal.hr_consultant, 'pm')}</bdi></p><pre>{humanizeExpertIds(record.proposal.hr_assessment, index, locale, t)}</pre></>}
+      {record.proposal.hr_assessment && <>
+        <h3>{t('inbox.staffing.hr_assessment')}</h3>
+        <p><bdi>{nameOf(record.proposal.hr_consultant, 'pm')}</bdi></p>
+        <MarkdownText className="v3-hr-assessment" data-testid="hr-assessment" text={humanizeExpertIds(record.proposal.hr_assessment, index, locale, t)} />
+        <p className="v3-hr-advisory-note" data-testid="staffing-hr-advisory-note">{t('inbox.staffing.hr_advisory_note')}</p>
+      </>}
       {suggested.length > 0 && (
         <div data-testid="staffing-suggested-experts">
           <strong>{t('inbox.staffing.suggested_title')}</strong>
           {suggested.map((expert) => (
-            <div key={expert.id}>
+            <div key={expert.id} data-testid={`staffing-suggested-${expert.id}`}>
               <span><bdi>{nameOf(expert.id, expert.routing_key)}</bdi></span>
               <Button
                 disabled={busy !== null}
+                data-testid={`staffing-add-${expert.id}`}
                 onClick={() => {
                   setEditing(record.project_id);
                   setMembers([

@@ -437,7 +437,7 @@ impl WarshaRpc {
                 messages: vec![
                     warsha_providers::ChatMessage {
                         role: warsha_providers::MessageRole::System,
-                        content: format!("{}\n\nConsulted HR expert ({}):\n{persona}\n\nAct as the Secretary's HR consultant. Re-evaluate the smallest sufficient delivery team for this project. Name missing skills, explain each hire, and flag unnecessary roles. Do not approve a roster or start work.\n\n{}", crate::secretary_chat::FIXED_SECRETARY_SYSTEM_PROMPT, crate::staffing::HR_EXPERT_ID, crate::staffing::hr_output_language_directive(&project.language)),
+                        content: format!("{}\n\nConsulted HR expert ({}):\n{persona}\n\nAct as the Secretary's HR consultant. Review the exact proposed team listed in Candidate staffing proposal (`roster.members`). Do not claim any unlisted expert is already on the team, and do not contradict the listed roster. Explain each listed hire, flag any unnecessary listed roles, and frame any additions or replacements explicitly as optional suggestions for the owner to add or edit before approving. Do not approve a roster or start work.\n\n{}", crate::secretary_chat::FIXED_SECRETARY_SYSTEM_PROMPT, crate::staffing::HR_EXPERT_ID, crate::staffing::hr_output_language_directive(&project.language)),
                     },
                     warsha_providers::ChatMessage {
                         role: warsha_providers::MessageRole::User,

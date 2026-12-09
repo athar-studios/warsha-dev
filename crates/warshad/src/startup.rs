@@ -281,6 +281,16 @@ pub(crate) async fn start_daemon_with_interfaces(
     validate_token_for_config(&config)?;
 
     let store = Arc::new(Store::open_at(db_path).await?);
+    if let Ok(abandoned) = store.purge_pending_projects().await {
+        let projects_root = config.data_dir.join("projects");
+        for (project_id, repo_path) in abandoned {
+            let expected_auto_dir = projects_root.join(project_id.to_string());
+            let expected_auto_repo = expected_auto_dir.join("repo");
+            if repo_path.as_deref() == Some(expected_auto_repo.to_string_lossy().as_ref()) {
+                let _ = tokio::fs::remove_dir_all(&expected_auto_dir).await;
+            }
+        }
+    }
 
     // Initialize provider router
     let providers = Arc::new(RwLock::new(ProviderRouter::new()));

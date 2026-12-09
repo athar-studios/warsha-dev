@@ -670,6 +670,53 @@ describe('HomePage', () => {
     unsubscribe();
   });
 
+  it('creates interview projects with pendingInterview so failed starts do not leave visible orphans', async () => {
+    const createProject = vi.fn().mockResolvedValue({
+      id: 'proj-pend' as ProjectId,
+      name: 'Pomodoro',
+      createdAt: '2026-12-09T00:00:00.000Z',
+      updatedAt: '2026-12-09T00:00:00.000Z',
+    });
+    const listProjects = vi.fn().mockResolvedValue([]);
+    const interviewStart = vi.fn().mockResolvedValue({
+      kind: 'next_question',
+      topic: 'audience',
+      question: 'Who?',
+      state: {
+        project_id: 'proj-pend',
+        brief: {},
+        covered_topics: [],
+        open_topics: ['audience'],
+        current_topic: 'audience',
+        next_question: 'Who?',
+        transcript: [],
+        is_done: false,
+        updated_at: '2026-12-09T00:00:00Z',
+      },
+    });
+    const client = makeMockClient({ createProject, listProjects, interviewStart });
+    await renderHome({ client, locale: 'en' });
+    const callsBefore = listProjects.mock.calls.length;
+    const input = document.getElementById('home-idea-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: 'a clean pomodoro timer' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('home-interview-button'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(createProject).toHaveBeenCalledWith(
+      'a clean pomodoro timer',
+      'a clean pomodoro timer',
+      'en',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { pendingInterview: true }
+    );
+    expect(listProjects.mock.calls.length).toBeGreaterThan(callsBefore);
+    clearInterviewEntry('proj-pend');
+  });
+
   it('fills composer when clicking starter example chips (home.example.use)', async () => {
     await renderHome({ locale: 'ar' });
 

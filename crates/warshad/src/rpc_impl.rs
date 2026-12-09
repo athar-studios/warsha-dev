@@ -38,6 +38,31 @@ impl WarshaApiServer for WarshaRpc {
         .await
     }
 
+    #[allow(clippy::too_many_arguments)]
+    async fn create_pending_project(
+        &self,
+        ext: &RpcExtensions,
+        name: String,
+        description: String,
+        language: String,
+        confinement: Option<Confinement>,
+        approval_mode: Option<ApprovalMode>,
+        repo_path: Option<String>,
+        repo_url: Option<String>,
+    ) -> RpcResult<Project> {
+        self.create_pending_project_impl(
+            ext,
+            name,
+            description,
+            language,
+            confinement,
+            approval_mode,
+            repo_path,
+            repo_url,
+        )
+        .await
+    }
+
     async fn project_github_status(&self, ext: &RpcExtensions) -> RpcResult<GithubStatus> {
         self.project_github_status_impl(ext).await
     }

@@ -378,10 +378,21 @@ impl Store {
 
     /// Insert a new project.
     pub async fn create_project(&self, project: &Project) -> Result<()> {
+        self.insert_project(project, false).await
+    }
+
+    /// Insert a project reserved for a pending interview start (`pending_interview = 1`).
+    /// Hidden from [`Store::list_projects`] until [`Store::activate_pending_project`]
+    /// succeeds once `interview.start` completes without error.
+    pub async fn create_pending_project(&self, project: &Project) -> Result<()> {
+        self.insert_project(project, true).await
+    }
+
+    async fn insert_project(&self, project: &Project, pending_interview: bool) -> Result<()> {
         sqlx::query(
             "INSERT INTO projects \
-             (id, name, description, language, created_at, updated_at, repo_path, repo_url, confinement, approval_mode) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (id, name, description, language, created_at, updated_at, repo_path, repo_url, confinement, approval_mode, pending_interview) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(project.id.0.as_bytes().to_vec())
         .bind(&project.name)
@@ -393,9 +404,49 @@ impl Store {
         .bind(&project.repo_url)
         .bind(project.confinement.as_ref().map(|c| c.to_string()))
         .bind(project.approval_mode.as_ref().map(|a| a.to_string()))
+        .bind(if pending_interview { 1_i64 } else { 0_i64 })
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    /// Promote a pending-interview project so it appears in [`Store::list_projects`].
+    pub async fn activate_pending_project(&self, id: ProjectId) -> Result<()> {
+        sqlx::query(
+            "UPDATE projects SET pending_interview = 0 WHERE id = ? AND pending_interview = 1",
+        )
+        .bind(id.0.as_bytes().to_vec())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Remove abandoned `pending_interview = 1` projects that have zero runs and
+    /// return their `(id, repo_path)` pairs so startup can clean auto-created dirs.
+    pub async fn purge_pending_projects(&self) -> Result<Vec<(ProjectId, Option<String>)>> {
+        let mut tx = self.pool.begin().await?;
+        let rows = sqlx::query(
+            "SELECT id, repo_path FROM projects \
+             WHERE pending_interview = 1 \
+               AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.project_id = projects.id)",
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut removed = Vec::with_capacity(rows.len());
+        for row in rows {
+            let id_bytes: Vec<u8> = row.get("id");
+            let id = ProjectId(Uuid::from_slice(&id_bytes).map_err(|_| {
+                StoreError::Database(sqlx::Error::Decode("invalid project uuid".into()))
+            })?);
+            let repo_path: Option<String> = row.get("repo_path");
+            sqlx::query("DELETE FROM projects WHERE id = ?")
+                .bind(id_bytes)
+                .execute(&mut *tx)
+                .await?;
+            removed.push((id, repo_path));
+        }
+        tx.commit().await?;
+        Ok(removed)
     }
 
     /// Fetch a project by id.
@@ -411,11 +462,11 @@ impl Store {
         project_from_row(&row)
     }
 
-    /// List all projects, newest first.
+    /// List all active (non-pending-interview) projects, newest first.
     pub async fn list_projects(&self) -> Result<Vec<Project>> {
         let rows = sqlx::query(
             "SELECT id, name, description, language, created_at, updated_at, repo_path, repo_url, confinement, approval_mode \
-             FROM projects ORDER BY created_at DESC",
+             FROM projects WHERE pending_interview = 0 ORDER BY created_at DESC",
         )
         .fetch_all(&self.pool)
         .await?;
@@ -2462,7 +2513,7 @@ mod tests {
         let versions: Vec<i64> = migrator.iter().map(|m| m.version).collect();
         assert_eq!(
             versions,
-            vec![1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+            vec![1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
         );
         for migration in migrator.iter() {
             assert!(
@@ -2488,7 +2539,7 @@ mod tests {
                 .expect("the migration ledger is readable");
         assert_eq!(
             applied,
-            vec![1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+            vec![1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
         );
 
         let tables: Vec<String> = sqlx::query_scalar(
@@ -3490,5 +3541,70 @@ mod tests {
         let after_replace = store.list_provisioning(project_id).await.expect("list");
         assert_eq!(after_replace.len(), 1);
         assert_eq!(after_replace[0].agent_id, "coder");
+    }
+
+    #[tokio::test]
+    async fn pending_interview_projects_stay_hidden_until_activated_and_purge_cleanly() {
+        let store = temp_store().await;
+        let now = Utc::now();
+        let pending_id = ProjectId::new();
+        let active_id = ProjectId::new();
+
+        let pending = Project {
+            id: pending_id,
+            name: "Pending Interview".to_string(),
+            description: "Fails before start".to_string(),
+            language: "en".to_string(),
+            created_at: now,
+            updated_at: now,
+            repo_path: Some("/tmp/warsha-pending-test/repo".to_string()),
+            repo_url: None,
+            confinement: None,
+            approval_mode: None,
+            permissions: Default::default(),
+        };
+        let active = Project {
+            id: active_id,
+            name: "Normal Project".to_string(),
+            description: "Visible right away".to_string(),
+            language: "en".to_string(),
+            created_at: now,
+            updated_at: now,
+            repo_path: None,
+            repo_url: None,
+            confinement: None,
+            approval_mode: None,
+            permissions: Default::default(),
+        };
+
+        store.create_pending_project(&pending).await.unwrap();
+        store.create_project(&active).await.unwrap();
+
+        // A pending project is hidden from list_projects while directly addressable by get_project.
+        let listed = store.list_projects().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, active_id);
+        assert_eq!(store.get_project(pending_id).await.unwrap().id, pending_id);
+
+        // Activating promotes it into list_projects.
+        store.activate_pending_project(pending_id).await.unwrap();
+        let listed_after_activate = store.list_projects().await.unwrap();
+        assert_eq!(listed_after_activate.len(), 2);
+
+        // A second abandoned pending project is removed by purge_pending_projects while leaving normal ones intact.
+        let orphan_id = ProjectId::new();
+        let mut orphan = pending;
+        orphan.id = orphan_id;
+        orphan.name = "Abandoned Orphan".to_string();
+        orphan.repo_path = Some("/tmp/warsha-orphan-test/repo".to_string());
+        store.create_pending_project(&orphan).await.unwrap();
+
+        let purged = store.purge_pending_projects().await.unwrap();
+        assert_eq!(
+            purged,
+            vec![(orphan_id, Some("/tmp/warsha-orphan-test/repo".to_string()))]
+        );
+        assert!(store.get_project(orphan_id).await.is_err());
+        assert_eq!(store.list_projects().await.unwrap().len(), 2);
     }
 }

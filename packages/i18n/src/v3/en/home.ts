@@ -164,6 +164,18 @@ export default {
     'The GitHub repository was created, but copying it to this computer failed. Do not create it again: choose "Link GitHub repo" and enter its address shown below.',
   'home.errors.folder_too_broad':
     'This folder is too broad to be a project (your home folder or a disk root). Choose a folder just for this project.',
+  'home.errors.model_not_found':
+    'The configured model was not found at the provider. Check the model name in Settings → Models.',
+  'home.errors.provider_auth':
+    'The provider rejected your credentials or the stored key could not be read. Check your API key or sign in again in Settings → Models.',
+  'home.errors.provider_rate_limited':
+    'The AI provider rate-limited this request. Wait a moment and try again.',
+  'home.errors.provider_quota_exhausted':
+    'Your provider quota or billing balance is exhausted. Check your account or choose another model.',
+  'home.errors.provider_timeout':
+    'The AI provider timed out before responding. Check your connection or try again.',
+  'home.errors.provider_budget_exceeded':
+    'The configured spending budget for this project or role has been reached.',
   'home.errors.provider_unavailable':
     "We couldn't reach the AI provider just now. It may be busy or down. Please try again in a moment.",
   'home.errors.server_error': 'The server returned an error.',

@@ -486,3 +486,88 @@ it('renders legacy text-only Spec Kit proposals via parseSpecKit without losing 
   expect([...kit.querySelectorAll('dl:first-of-type dd:nth-of-type(3) li')].map((n) => n.textContent)).toEqual(['Timer']);
   expect(dds[3]).toBe('Static\nTechnical Constraints: offline only');
 });
+
+it('renders HR assessment markdown as structured HTML instead of raw syntax inside pre', async () => {
+  const client = {
+    getStaffing: vi.fn().mockResolvedValue({
+      project_id: 'p-md',
+      revision: 1,
+      status: 'proposed',
+      proposal: {
+        spec_kit: DAEMON_SPEC_KIT,
+        hr_consultant: 'hr/hr-recruiter',
+        hr_assessment: '### Team Assessment\n- Keep **Product Manager** for scope.\n- Consider *careful* QA review.',
+        roster: { members: [{ expert_id: 'product/product-manager', role: 'pm', core: true }] },
+        provisioning: [],
+      },
+    }),
+  } as unknown as WarshaClient;
+  const view = render(
+    <I18nProvider initialLocale="en">
+      <ClientProvider client={client}>
+        <StaffingDecisions projects={[{ id: 'p-md', name: 'Timer' }]} />
+      </ClientProvider>
+    </I18nProvider>
+  );
+  const assessment = await screen.findByTestId('hr-assessment');
+  expect(assessment.tagName).not.toBe('PRE');
+  expect(assessment.querySelector('pre')).toBeNull();
+  expect(assessment.querySelector('h4')?.textContent).toBe('Team Assessment');
+  expect(assessment.querySelector('strong')?.textContent).toBe('Product Manager');
+  expect(assessment.querySelector('em')?.textContent).toBe('careful');
+  expect([...assessment.querySelectorAll('ul li')].map((n) => n.textContent)).toHaveLength(2);
+  expect(assessment.textContent ?? '').not.toMatch(/###|\*\*|\*/);
+  view.unmount();
+});
+
+it('clarifies HR suggestions as optional and matches localized expert job titles for + Add', async () => {
+  for (const [locale, expertTitle] of [
+    ['en', 'Frontend Developer'],
+    ['ar', 'مطور واجهات أمامية'],
+  ] as const) {
+    const client = {
+      getStaffing: vi.fn().mockResolvedValue({
+        project_id: 'p-hr-adv',
+        revision: 1,
+        status: 'proposed',
+        proposal: {
+          spec_kit: DAEMON_SPEC_KIT,
+          hr_consultant: 'hr/hr-recruiter',
+          hr_assessment: `Optional suggestion: add ${expertTitle} for the interface.`,
+          roster: { members: [{ expert_id: 'product/product-manager', role: 'pm', core: true }] },
+          provisioning: [],
+        },
+      }),
+      listExperts: vi.fn().mockResolvedValue({
+        experts: [
+          {
+            id: 'engineering/engineering-frontend-developer',
+            name: 'Frontend Developer',
+            name_ar: 'مطور واجهات أمامية',
+            category: 'engineering',
+            icon: 'cpu',
+            description: 'UI',
+            description_ar: 'واجهة المستخدم',
+            routing_key: 'coder',
+            tools_policy: 'workspace_write',
+            source: 'builtin',
+            enabled: true,
+          },
+        ],
+      }),
+    } as unknown as WarshaClient;
+    const view = render(
+      <I18nProvider initialLocale={locale}>
+        <ClientProvider client={client}>
+          <StaffingDecisions projects={[{ id: 'p-hr-adv', name: 'Timer' }]} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    await screen.findByText(translate(locale, 'inbox.staffing.hr_advisory_note'));
+    await waitFor(() => expect(client.listExperts).toHaveBeenCalled(), { timeout: 5000 });
+    await waitFor(() => screen.findByTestId('staffing-suggested-experts'), { timeout: 5000 });
+    const addBtn = await screen.findByTestId(`staffing-add-engineering/engineering-frontend-developer`);
+    expect(addBtn).toBeTruthy();
+    view.unmount();
+  }
+});

@@ -292,7 +292,13 @@ function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }:
     } catch (cause: unknown) {
       const described = describeRpcError(cause, t);
       setErrorMessage(
-        described.key === 'home.errors.provider_unavailable' ||
+        described.key === 'home.errors.model_not_found' ||
+          described.key === 'home.errors.provider_auth' ||
+          described.key === 'home.errors.provider_rate_limited' ||
+          described.key === 'home.errors.provider_quota_exhausted' ||
+          described.key === 'home.errors.provider_timeout' ||
+          described.key === 'home.errors.provider_budget_exceeded' ||
+          described.key === 'home.errors.provider_unavailable' ||
           described.key === 'home.errors.provider_no_credentials'
           ? t(described.key)
           : t('secretary.error')
@@ -318,7 +324,7 @@ function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }:
         {t('secretary.interview.open_inbox')}
       </Button>
     </div> : null}
-    {state.transcript.map((turn, index) => <div key={index}><p dir="auto">{turn.question}</p><p dir="auto">{isStopAnswer(turn.answer) ? t('secretary.interview.enough_answer') : turn.answer}</p></div>)}
+    {state.transcript.map((turn, index) => <div key={index} className="v3-secretary-interview-turn"><p dir="auto">{turn.question}</p><p dir="auto">{isStopAnswer(turn.answer) ? t('secretary.interview.enough_answer') : turn.answer}</p></div>)}
     {state.is_done ? <>
       {recordsError ? <Banner variant="danger">{t('secretary.error')}<Button onClick={() => setRetry((value) => value + 1)}>{t('secretary.interview.retry')}</Button></Banner> : records === null ? <p role="status">{t('secretary.loading')}</p> : <>
         <h4>{t('secretary.interview.provisioning')}</h4>
@@ -334,14 +340,41 @@ function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }:
           </dl>
         </li>)}</ul>
       </>}
-    </> : <form onSubmit={(event) => { event.preventDefault(); void send(answer); }}>
+    </> : <form className="v3-secretary-interview-form" onSubmit={(event) => { event.preventDefault(); void send(answer); }}>
       <p dir="auto">{state.next_question}</p>
       <label htmlFor="secretary-interview-answer">{t('secretary.interview.answer')}</label>
-      <textarea id="secretary-interview-answer" dir="auto" value={answer} disabled={busy} onChange={(event) => setAnswer(event.target.value)} />
+      <textarea
+        id="secretary-interview-answer"
+        className="v3-secretary-input v3-secretary-interview-input"
+        dir="auto"
+        rows={4}
+        value={answer}
+        disabled={busy}
+        onChange={(event) => setAnswer(event.target.value)}
+      />
       {errorMessage && <Banner variant="danger">{errorMessage}</Banner>}
       {capped && <Banner variant="danger">{t('secretary.cap')}</Banner>}
-      <Button type="submit" disabled={busy || !answer.trim()}>{t('secretary.interview.send')}</Button>
-      <Button type="button" disabled={busy} onClick={() => { void send('enough'); }}>{t('secretary.interview.finish')}</Button>
+      <div className="v3-secretary-interview-actions">
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          data-testid="secretary-interview-send"
+          disabled={busy || !answer.trim()}
+        >
+          {t('secretary.interview.send')}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          data-testid="secretary-interview-finish"
+          disabled={busy}
+          onClick={() => { void send('enough'); }}
+        >
+          {t('secretary.interview.finish')}
+        </Button>
+      </div>
     </form>}
   </section>;
 }

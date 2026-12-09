@@ -251,7 +251,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Add dark mode toggle',
         'Add dark mode toggle',
         'en',
-        '/workspace/existing-app'
+        undefined,
+        undefined,
+        '/workspace/existing-app',
+        undefined,
+        undefined
       );
     });
   });
@@ -286,7 +290,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Build invoice parser',
         'Build invoice parser',
         'en',
-        '/manual/path/invoice'
+        undefined,
+        undefined,
+        '/manual/path/invoice',
+        undefined,
+        undefined
       );
     });
   });
@@ -323,7 +331,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Inventory tracker',
         'Inventory tracker',
         'en',
-        '/tmp/prepared-projects/my-app'
+        undefined,
+        undefined,
+        '/tmp/prepared-projects/my-app',
+        undefined,
+        undefined
       );
     });
   });
@@ -373,8 +385,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Refactor checkout flow',
         'Refactor checkout flow',
         'en',
+        undefined,
+        undefined,
         '/tmp/cloned/warsha-repo',
-        'https://github.com/acme/warsha-repo'
+        'https://github.com/acme/warsha-repo',
+        undefined
       );
     });
   });
@@ -451,8 +466,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Build analytics CLI',
         'Build analytics CLI',
         'en',
+        undefined,
+        undefined,
         '/tmp/github/new-repo',
-        'https://github.com/acme/new-repo'
+        'https://github.com/acme/new-repo',
+        undefined
       );
     });
   });
@@ -519,7 +537,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Add dark mode toggle',
         'Add dark mode toggle',
         'en',
-        '/workspace/plain-folder'
+        undefined,
+        undefined,
+        '/workspace/plain-folder',
+        undefined,
+        undefined
       );
     });
   });
@@ -546,7 +568,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Add dark mode toggle',
         'Add dark mode toggle',
         'en',
-        '/workspace/repo-with-head'
+        undefined,
+        undefined,
+        '/workspace/repo-with-head',
+        undefined,
+        undefined
       );
     });
     expect(screen.queryByTestId('home-source-confirm')).toBeNull();
@@ -809,7 +835,11 @@ describe('ProjectSourcePicker + HomePage integration', () => {
         'Dialog confirm flow',
         'Dialog confirm flow',
         'en',
-        '/workspace/dialog-folder'
+        undefined,
+        undefined,
+        '/workspace/dialog-folder',
+        undefined,
+        undefined
       );
       expect(onClose).toHaveBeenCalled();
     });

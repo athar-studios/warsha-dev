@@ -72,6 +72,7 @@ impl WarshaRpc {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn create_project_impl(
         &self,
         ext: &RpcExtensions,
@@ -84,6 +85,57 @@ impl WarshaRpc {
         repo_url: Option<String>,
     ) -> RpcResult<Project> {
         self.authorize(ext, "projects.create").await?;
+        self.create_project_with_pending(
+            name,
+            description,
+            language,
+            confinement,
+            approval_mode,
+            repo_path,
+            repo_url,
+            false,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn create_pending_project_impl(
+        &self,
+        ext: &RpcExtensions,
+        name: String,
+        description: String,
+        language: String,
+        confinement: Option<Confinement>,
+        approval_mode: Option<ApprovalMode>,
+        repo_path: Option<String>,
+        repo_url: Option<String>,
+    ) -> RpcResult<Project> {
+        self.authorize(ext, "projects.create_pending").await?;
+        self.create_project_with_pending(
+            name,
+            description,
+            language,
+            confinement,
+            approval_mode,
+            repo_path,
+            repo_url,
+            true,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn create_project_with_pending(
+        &self,
+        name: String,
+        description: String,
+        language: String,
+        confinement: Option<Confinement>,
+        approval_mode: Option<ApprovalMode>,
+        repo_path: Option<String>,
+        repo_url: Option<String>,
+        pending_interview: bool,
+    ) -> RpcResult<Project> {
         // Typed, actionable refusal instead of the raw spawn error (D-RN-E2E-BACKEND-1).
         crate::git_preflight::ensure_git_available().await?;
         let id = ProjectId::new();
@@ -149,11 +201,19 @@ impl WarshaRpc {
                 is_override: confinement.is_some() || approval_mode.is_some(),
             },
         };
-        self.state
-            .store
-            .create_project(&project)
-            .await
-            .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))?;
+        if pending_interview {
+            self.state
+                .store
+                .create_pending_project(&project)
+                .await
+                .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))?;
+        } else {
+            self.state
+                .store
+                .create_project(&project)
+                .await
+                .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))?;
+        }
         Ok(project)
     }
 
@@ -636,10 +696,16 @@ impl WarshaRpc {
             self.state.providers.clone(),
             Some(self.state.settings.clone()),
         );
-        engine
+        let outcome = engine
             .start(project_id, seed_idea, cap_cents)
             .await
-            .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))
+            .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))?;
+        self.state
+            .store
+            .activate_pending_project(project_id)
+            .await
+            .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))?;
+        Ok(outcome)
     }
 
     pub(crate) async fn interview_turn_impl(

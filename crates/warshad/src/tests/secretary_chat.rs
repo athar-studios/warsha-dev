@@ -1467,3 +1467,142 @@ async fn l10_secretary_daily_cap_is_global_across_projects() {
         .unwrap();
     assert_eq!(snap["today_spend_cents"], 100);
 }
+
+#[tokio::test]
+async fn failed_interview_start_leaves_no_orphan_pending_project_and_retry_activates_it() {
+    use crate::api::WarshaApiServer;
+
+    let temp = crate::test_util::fresh_tempdir();
+    let empty_router = ProviderRouter::new();
+    let (state, store) = crate::tests::test_state_with_router(temp.path(), empty_router).await;
+    let rpc = crate::WarshaRpc::new(state.clone());
+    let owner = crate::tests::owner_ext();
+
+    let project = rpc
+        .create_pending_project(
+            &owner,
+            "Failing interview".to_string(),
+            "Pomodoro timer".to_string(),
+            "en".to_string(),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("pending project created");
+
+    // Failed interview.start (no configured Secretary provider) must NOT leave an orphan in projects.list.
+    let err = rpc
+        .interview_start(&owner, project.id, Some("Pomodoro timer".to_string()))
+        .await
+        .expect_err("interview.start must fail when no provider is configured");
+    assert!(!err.message().is_empty());
+    assert!(
+        store.list_projects().await.unwrap().is_empty(),
+        "failed interview.start must not expose an empty orphan project in projects.list"
+    );
+
+    // Retry once a provider is routed: activating the same project reveals it exactly once.
+    {
+        let mut router = state.providers.write().await;
+        router.register_provider(Box::new(warsha_providers::MockProvider::new("mock")));
+        router.set_role_routing(RoleRouting {
+            role: Role::Secretary,
+            targets: vec![RoutingTarget {
+                provider_id: "mock".to_string(),
+                model_id: "mock-model".to_string(),
+                weight: 100,
+            }],
+            fallback_enabled: false,
+            budget_cents_per_run: None,
+        });
+    }
+    rpc.interview_start(&owner, project.id, Some("Pomodoro timer".to_string()))
+        .await
+        .expect("retry succeeds");
+    let listed = store.list_projects().await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id, project.id);
+}
+
+#[tokio::test]
+async fn hr_consultation_prompt_forbids_contradicting_proposed_roster() {
+    let temp = crate::test_util::fresh_tempdir();
+    let seen: Arc<std::sync::Mutex<Vec<ChatRequest>>> = Arc::default();
+    let provider = TestProvider::logged(
+        "mock",
+        vec![
+            make_chat_response("First question for the owner?", 10),
+            make_chat_response(
+                "### Assessment\n- Keep the listed team.\n- Optional suggestion: Frontend Developer",
+                20,
+            ),
+        ],
+        seen.clone(),
+    );
+    let mut router = ProviderRouter::new();
+    router.register_provider(Box::new(provider));
+    router.set_role_routing(RoleRouting {
+        role: Role::Secretary,
+        targets: vec![RoutingTarget {
+            provider_id: "mock".to_string(),
+            model_id: "mock-model".to_string(),
+            weight: 100,
+        }],
+        fallback_enabled: false,
+        budget_cents_per_run: None,
+    });
+    let (state, store) = crate::tests::test_state_with_router(temp.path(), router).await;
+    let project = Project {
+        id: ProjectId::new(),
+        name: "Pomodoro".to_string(),
+        description: "Focus timer web page".to_string(),
+        language: "en".to_string(),
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+        repo_path: None,
+        repo_url: None,
+        confinement: None,
+        approval_mode: None,
+        permissions: Default::default(),
+    };
+    store.create_project(&project).await.unwrap();
+
+    let engine = crate::secretary::SecretaryEngine::new(
+        store.clone(),
+        state.providers.clone(),
+        Some(state.settings.clone()),
+    );
+    engine
+        .start(project.id, Some("Pomodoro timer page".to_string()), 500)
+        .await
+        .unwrap();
+    let outcome = engine
+        .turn(project.id, "enough".to_string(), 500)
+        .await
+        .expect("early finish finalizes with HR consultation");
+    assert!(matches!(
+        outcome,
+        crate::secretary::TurnOutcome::Done { .. }
+    ));
+
+    let calls = seen.lock().unwrap();
+    let hr_call = calls
+        .iter()
+        .find(|req| {
+            req.messages
+                .iter()
+                .any(|m| m.content.contains("Consulted HR expert"))
+        })
+        .expect("HR consultation model call recorded");
+    let sys = &hr_call.messages[0].content;
+    assert!(
+        sys.contains("Do not claim any unlisted expert is already on the team"),
+        "system prompt must forbid claiming unlisted experts are already rostered: {sys}"
+    );
+    assert!(
+        sys.contains("optional suggestions for the owner to add or edit before approving"),
+        "system prompt must frame additions as optional owner suggestions: {sys}"
+    );
+}

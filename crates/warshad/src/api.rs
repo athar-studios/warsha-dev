@@ -50,6 +50,19 @@ pub trait WarshaApi {
         repo_url: Option<String>,
     ) -> RpcResult<Project>;
 
+    #[method(name = "projects.create_pending", with_extensions)]
+    #[allow(clippy::too_many_arguments)]
+    async fn create_pending_project(
+        &self,
+        name: String,
+        description: String,
+        language: String,
+        confinement: Option<Confinement>,
+        approval_mode: Option<ApprovalMode>,
+        repo_path: Option<String>,
+        repo_url: Option<String>,
+    ) -> RpcResult<Project>;
+
     #[method(name = "projects.github_status", with_extensions)]
     async fn project_github_status(&self) -> RpcResult<GithubStatus>;
 

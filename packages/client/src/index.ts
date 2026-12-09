@@ -3032,7 +3032,8 @@ export class WarshaClient
     confinementOrRepoPath?: 'read-only' | 'workspace-write' | 'full-access' | string,
     approvalModeOrRepoUrl?: 'ask-always' | 'ask-for-risky' | 'never-ask' | string,
     repoPath?: string,
-    repoUrl?: string
+    repoUrl?: string,
+    options?: { pendingInterview?: boolean }
   ): Promise<ProjectSummary> {
     const isConfinement =
       confinementOrRepoPath === 'read-only' ||
@@ -3046,15 +3047,25 @@ export class WarshaClient
     const approvalMode = isApprovalMode ? approvalModeOrRepoUrl : undefined;
     const resolvedRepoPath = repoPath ?? (!isConfinement ? confinementOrRepoPath : undefined);
     const resolvedRepoUrl = repoUrl ?? (!isApprovalMode ? approvalModeOrRepoUrl : undefined);
-    const row = await this.rpc<unknown>('projects.create', {
-      name,
-      description,
-      language,
-      confinement,
-      approval_mode: approvalMode,
-      repo_path: resolvedRepoPath ?? null,
-      repo_url: resolvedRepoUrl,
-    });
+    const row = options?.pendingInterview
+      ? await this.rpc<unknown>('projects.create_pending', {
+          name,
+          description,
+          language,
+          confinement,
+          approval_mode: approvalMode,
+          repo_path: resolvedRepoPath ?? null,
+          repo_url: resolvedRepoUrl,
+        })
+      : await this.rpc<unknown>('projects.create', {
+          name,
+          description,
+          language,
+          confinement,
+          approval_mode: approvalMode,
+          repo_path: resolvedRepoPath ?? null,
+          repo_url: resolvedRepoUrl,
+        });
     return decodeProjectSummary(row);
   }
 
