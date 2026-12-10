@@ -10526,3 +10526,10 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - Added all 8 read methods to `reads` allowlist with safe empty/default fixture responses. No mutations added. Safety self-test still blocks gates.approve and cross-origin api.openai.com (separate test counters).
 - All frozen assertions preserved (forbiddenAttempts==0 in final journey). Deny-by-default unchanged.
 - Ready for verifier re-run G2/G3.
+
+### Safe fixture repair iteration 4 (2026-12-11, AR locale fixtureError)
+
+- G3 AR failed at runner SHA b1e4d8abc...: journey incomplete (2 interview.start, 0 interview.turn, 0 screenshots). Root cause: test waits for Arabic error text 'النموذج'/'المزوّد' but fixtureError messages were hardcoded English.
+- Fixed `interview.start` mutation to return locale-aware fixtureError: Arabic for `ar` locale, English for `en` locale.
+- No assertion weakening, no fixture scope changes, deny-by-default preserved. All prior immutable evidence intact.
+- Ready for verifier re-run G3 AR.

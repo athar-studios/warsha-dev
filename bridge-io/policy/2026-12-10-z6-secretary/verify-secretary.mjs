@@ -140,7 +140,7 @@ try {
   };
   const mutations = {
     'projects.create_pending': () => project,
-    'interview.start': () => { attempts++; if (attempts < 3) return { fixtureError: attempts === 1 ? 'provider error: 404 model_not_found configured model was not found at the provider' : 'provider error: 503 Service Unavailable' }; active = true; return { kind: 'next_question', question: questions[0], topic: topics[0], state: state() }; },
+    'interview.start': () => { attempts++; if (attempts < 3) return { fixtureError: attempts === 1 ? (ar ? 'خطأ المزوّد: 404 النموذج غير موجود لم يتم العثور على النموذج المهيأ لدى المزوّد' : 'provider error: 404 model_not_found configured model was not found at the provider') : (ar ? 'خطأ المزوّد: 503 الخدمة غير متاحة' : 'provider error: 503 Service Unavailable') }; active = true; return { kind: 'next_question', question: questions[0], topic: topics[0], state: state() }; },
     'interview.turn': params => { assert.equal(params.reply, answers[turn], 'unexpected answer'); turn++; return { kind: turn === 7 ? 'done' : 'next_question', question: questions[turn], topic: topics[turn], state: state(), idea_text: 'Fixture focus timer', direction_card: { covered_topics: topics.slice(0, turn), open_topics: topics.slice(turn) } }; },
   };
   async function contextFor(counters, transport, selfTest = false) {

@@ -3,8 +3,8 @@
   "run_id": "2026-12-10-z6-secretary",
   "task": "Produce EN/AR evidence of secretary interview and Inbox SpecKit/HR rendering with deterministic intercepted RPC fixtures, zero provider/model calls, zero run creation and zero product approvals. This proves UI rendering only, not daemon interview or project generation end to end.",
   "phase": "repair",
-  "seq": 8,
-  "updated_at": "2026-12-10T22:44:25.111Z",
+  "seq": 9,
+  "updated_at": "2026-12-10T22:50:44.172Z",
   "roles": {
     "planner": "agent:secretary-lane",
     "implementer": "agent:safe-ux-impl",
@@ -71,10 +71,10 @@
     ]
   },
   "repair": {
-    "iteration": 3,
+    "iteration": 4,
     "max_repair_iterations": 3,
     "open_findings": [
-      "G2-allowlist-complete"
+      "G3-AR-locale-fixtureError"
     ],
     "closed_source_findings": [
       "R1",
@@ -100,9 +100,10 @@
       "runner_sha256": "eb9a658e7a25fe20f93413ac16d15c02d99e440cdcdc60e9d82ca0228d3076ff"
     },
     "runtime_verification": {
-      "verdict": "fail",
-      "artifact": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/z6-safe-ux/bridge-io/policy/2026-12-10-z6-secretary/verifier-safe-ux-20261210T2240Z/acceptance.json",
-      "G3": "not-run"
+      "verdict": "partial",
+      "artifact": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/z6-safe-ux/bridge-io/policy/2026-12-10-z6-secretary/verifier-safe-ux-20261210T2240Z/acceptance-final.json",
+      "G2": "pass",
+      "G3": "fail"
     },
     "repair2_diagnostic": {
       "runnerSha256": "2b9f4191a954835c700e662b789d25fcf1a5d5e44dae233ac2ef6528c9fbaaa1",
@@ -120,6 +121,10 @@
         "mcp.approvals.list",
         "prs.list"
       ]
+    },
+    "repair4_ar_locale": {
+      "runnerSha256": "05e1d1bee31463bf28e6b3a8d982adb0baface6249cf57965b71b9fc3bd3ce03",
+      "fix": "interview.start fixtureError locale-aware for AR error matching"
     }
   }
 }
