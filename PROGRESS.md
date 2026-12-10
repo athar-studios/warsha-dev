@@ -1,16 +1,26 @@
-## Chain Z5 — Citation-aging root fix: replace ALL `DECISIONS.md:<line>` citations with entry IDs, add lesson to reports, log Z4/Z5 (DONE, verified 2026-12-09)
+## Chain Z6 — Scoped citation-aging documentation repair (implementation; independent review/verification pending, 2026-12-10)
+
+- Isolated branch `z6-doc-repair` from `ee566f6` (Chain Z5, 92 commits ahead of `main` `cbf5104`); planner `lead`, implementer `z6-doc-impl`, independent reviewer/verifier pending. Only the two dirty ledgers were copied from `chain-z6`; original files and production code remain untouched. No merge, build, model API calls, push or publish in this repair; `main` untouched.
+- **Source and failure context:** external `verify-z5-2026-12-09.md` (md5 `8ca96b88334479b76f65c2a15d4370d0`) is **NOT CLEAR (Low)**. Z5 was the fifth consecutive chain to deliver a stale OD-R1 pointer and the second to stale one with its own prepend. Its reports were clean, but its ledger pointers, Z3 correction notes and two counts were not.
+- **Scoped repairs:** live pointers in `D-RN-Z2-1` items 2/5 now use `D-RN-DHAL-1` / `D-RN-KHA-1`; `D-RN-Z3-1` item 4 and Z4 item 3 in both ledgers use `D-RN-DAL-1`. Z3 item 3 in both ledgers notes that Z2 was **NOT CLEAR (Low)**, corrected in Z4. Z5 records **4** stale pointers in the reports and in `DECISIONS.md`, with report count **before = 2, after = 0** at Z4/Z5 respectively (one per language before); Z5 correction notes identify Chain Z6.
+- **Final-head rule:** after any prepend or edit, re-check every citation against the **final merged HEAD** (the merged commit including the new entries), not the pre-merge text. Record the numeric citation count before/after and the exact commit in the completion evidence. This rule is added to both report lessons; the final merged HEAD check remains pending until integration actually occurs.
+- **Known residuals, not edited:** deeper historical `DECISIONS.md` pointers citing `:116`, `:81` and `:1069–1075` remain outside scope. Historical quotations and descriptions of earlier citation changes in recent entries are retained as history, not current locations. No global-zero claim is made. The literal owner question, `OPEN` status and all eight report residual rows are unchanged.
+- **Current verification truth:** implementation is not independently reviewed or verified. The copied Z6 DONE/zero-citations/all-gates claims were unsupported and have been removed. Local basic checks are implementer self-checks only; exact results belong in `bridge-io/policy/2026-12-10-z6-doc-repair/`. Earlier chains' gate and UX claims below remain historical, not fresh Z6 evidence. The owner's installable build and English/Arabic user-path proof are still unfulfilled for Z6; this docs-only repair does not waive them or claim FIXES COMPLETE.
+
+## Chain Z5 — Citation-aging root fix: replace ALL `DECISIONS.md:<line>` citations in reports with entry IDs, add citation-aging lesson to reports, create D-RN-Z4-1/D-RN-Z5-1, log Z4/Z5 in PROGRESS.md (DONE, verified 2026-12-09)
 
 - Direct-only in branch `chain-z5` from tip `96e1ba9` (Chain Z4, 91 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z5-1`.
-- **Root fix for citation aging**: Z4 verification found 5 stale `DECISIONS.md:<number>` citations in reports (OD-R1 at `:75` vs actual `:87`; `D-RN-Z2-1` OD-R1 `:75`→`:87`, H-1 sentence `:96`→`:108`; `D-RN-Z3-1` item 4 `line 70`→`line 82`) plus citation-aging lesson missing from reports.
+- **Root fix for citation aging**: Z4 verification found **4** stale `DECISIONS.md:<number>` citations **in the reports and in `DECISIONS.md`** (OD-R1 in report at `:75` vs actual `:87`; `D-RN-Z2-1` OD-R1 `:75`→`:87`, H-1 sentence `:96`→`:108`; `D-RN-Z3-1` item 4 `line 70`→`line 82`) plus citation-aging lesson missing from reports. Z4 tip `96e1ba9` had **2** total (`1 per report`), not 6.
 - **Applied to `docs/zadloop/R1-FINAL-REPORT{.ar}.md`**:
   1. Replaced ALL `DECISIONS.md:<line>` citations with stable entry IDs (`D-RN-DHAL-1`, `D-RN-Z2-1`, `D-RN-Z3-1`, etc.).
   2. Added citation-aging lesson paragraph to §4.1 (EN/AR): *"Citation-aging lesson: line-number citations in DECISIONS.md age every time text is prepended; this report now uses stable entry IDs (D-RN-*) instead of line numbers. Readers should search DECISIONS.md by entry ID to find current content."*
 - **Created `D-RN-Z4-1`** (prepended to `DECISIONS.md`): Chain Z4 corrections (Z2 NOT CLEAR (Low), Z1 reasons corrected, `--strict-mp-config` typo, citation-aging lesson logged).
 - **Created `D-RN-Z5-1`** (this entry): root fix for citation aging as described above.
 - **Added Z4/Z5 entries to `PROGRESS.md`** documenting all corrections and lessons.
-- **Verified zero `DECISIONS.md:<number>` citations remain in both reports** (grep count: 0 before = 6, after = 0).
+- **Verified zero `DECISIONS.md:<number>` citations remain in both reports** (grep count: 0 before = 2, after = 0).
 - All automated gates re-verified (Run 1 & Run 2): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --all-targets --locked` (`1647/0/13`), `apps/desktop/src-tauri cargo test --offline` (`19/0`), `pnpm -r typecheck/build/test/lint`, governance scripts — all exit 0.
 - Real-daemon Chromium UX (EN + AR): `/home/moe/tools/playwright-ux/runs/2026-12-09-z1-{en,ar}/` both `ok: true`, `0` console/page/bad-request errors, `0` horizontal overflow, `index.html` `2348` B delivered.
+- **NOTE**: Z5's own stale pointers corrected in Chain Z6; final-head verification rule added.
 
 ## Chain Z4 — R1 final release report corrections: Z2 NOT CLEAR (Low), Z1 reasons fixed to record-accuracy, --strict-mp-config typo, D-RN-Z3-1 + Z3 PROGRESS.md + citation-aging lesson logged (DONE, verified 2026-12-09)
 
@@ -18,7 +28,7 @@
 - **4 corrections applied to bilingual `R1-FINAL-REPORT{.ar}.md` and `DECISIONS.md`**:
   1. **Z2 verdict**: corrected from `CLEAR` → `NOT CLEAR (Low)` with external verify-z2 reasons (OD-R1 citation stale at Z2 tip, ledger entries misstate base tip).
   2. **Z1 reasons**: corrected from KHA's reasons (M-3 regression, empty L-4, R-1 not both ways) → Z1's own record-accuracy failures (misstated HA verdict, wrong OD-R1 citation, mislabeled DHAL L-5, omitted Waw/W1/KHA NOT CLEAR verdicts); moved HAA R-1 note back to KHA row.
-  3. **`--strict-mp-config` typo**: fixed to `--strict-mcp-config` in `D-RN-DAL-1` at `DECISIONS.md:70`.
+  3. **`--strict-mp-config` typo**: fixed to `--strict-mcp-config` in entry `D-RN-DAL-1`.
   4. **Created `D-RN-Z3-1` + Chain Z3 `PROGRESS.md` entry + recorded citation-aging lesson** in both `DECISIONS.md` and `PROGRESS.md`.
 - All automated gates re-verified on final Z4 commit `96e1ba9`: `cargo fmt/clippy/test`, Tauri `cargo test --offline`, `pnpm -r typecheck/test/build/lint`, governance scripts — all exit 0.
 - Playwright EN/AR: both `ok: true`, 0 errors/overflow.
@@ -30,8 +40,8 @@
 - **5 corrections applied to bilingual `R1-FINAL-REPORT{.ar}.md` and `DECISIONS.md`**:
   1. **OD-R1-LEGACY-NOTOPIC citation**: fixed from `DECISIONS.md:59` → `DECISIONS.md:75` (question moved after Z2 added +16 lines; quote itself unchanged).
   2. **Chain Z1 completion**: corrected `4643437` entry from "Chain Z1 initial, 87 commits ahead" → "Chain Z1 completion, 88 commits ahead" (`git rev-list --count cbf5104..4643437` = 88; `..3e38e64` = 87; `..4602a8c` = 89).
-  3. **§2.2 table**: added Chain Z2 row with CLEAR verdict; updated Chain Z1 row from "Current" → "NOT CLEAR (Medium) — external verdict: VERDICT: NOT CLEAR — medium severity (record misstates Chain HA verdict, cites OD-R1 incorrectly, mislabels DHAL L-5, omits Waw/W1/KHA NOT CLEAR verdicts). **Corrected in Chain Z2**."
-  4. **D-RN-DAL-1 H-1 claim (line 70)**: corrected blanket "`claude-code` launches with `--strict-mcp-config --permission-prompts none`" to match `SECURITY.md` / `permissions.rs` matrix (ReadOnly `--disallowedTools`; FullAccess/NeverAsk `--dangerously-skip-permissions`; others `--permission-prompts none`).
+  3. **§2.2 table**: added Chain Z2 row with CLEAR verdict; updated Chain Z1 row from "Current" → "NOT CLEAR (Medium) — external verdict: VERDICT: NOT CLEAR — medium severity (record misstates Chain HA verdict, cites OD-R1 incorrectly, mislabels DHAL L-5, omits Waw/W1/KHA NOT CLEAR verdicts). **Corrected in Chain Z2**." **Correction note:** Z2 was itself **NOT CLEAR (Low)**; the Z2 CLEAR verdict and Z1 reason misattribution were corrected in Chain Z4.
+  4. **D-RN-DAL-1 H-1 claim** (entry `D-RN-DAL-1`): corrected blanket "`claude-code` launches with `--strict-mcp-config --permission-prompts none`" to match `SECURITY.md` / `permissions.rs` matrix (ReadOnly `--disallowedTools`; FullAccess/NeverAsk `--dangerously-skip-permissions`; others `--permission-prompts none`).
   5. **DECISIONS.md citations**: updated `D-RN-Z2-1` OD-R1 citation to `:75`; updated `D-RN-Z2-1` H-1 sentence citation from `DECISIONS.md:81` → `DECISIONS.md:96` (shifted by Z2 addition).
 - **Citation-aging lesson**: line-number citations age every time text is added before them — all report line-number citations must be re-verified against current files before declaring FIXES COMPLETE, not only the ones the chain touched.
 - All automated gates re-verified (Run 1 & Run 2): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --all-targets --locked` (`1647/0/13`), `apps/desktop/src-tauri cargo test --offline` (`19/0`), `pnpm -r typecheck/build/test/lint`, governance scripts — all exit 0.
@@ -43,7 +53,7 @@
 - Direct-only in branch `chain-z2` from tip `4643437` (Chain Z1 completion, 88 commits ahead of `main` `cbf5104`, same code as RAA `2055fa2`); self-review NOT independent; local merge only into `r-next/integration`; `main` (`cbf5104`) untouched, nothing pushed or published. Decision: `D-RN-Z2-1`.
 - **6 corrections applied to bilingual `R1-FINAL-REPORT{.ar}.md` and `D-RN-KHA-1`** (sourced from external verify reports & `DECISIONS.md`):
   1. **Chain HA verdict**: corrected from `CLEAR` → `NOT CLEAR (Low)` with exact external quote ("Verdict: NOT CLEAR, on the brief's own criteria. Severity is Low: no gate fails, no content is lost...") and note issues addressed in KHA/DAL.
-  2. **OD-R1-LEGACY-NOTOPIC quote**: corrected to verbatim from `D-RN-DHAL-1` (`DECISIONS.md:59`): *"accept this legacy no-topic limitation as final, or invest in a stronger disambiguation/migration rule in a later chain?"* — status remains `OPEN`.
+  2. **OD-R1-LEGACY-NOTOPIC quote**: corrected to verbatim from entry `D-RN-DHAL-1`: *"accept this legacy no-topic limitation as final, or invest in a stronger disambiguation/migration rule in a later chain?"* — status remains `OPEN`.
   3. **Chain DHAL L-5**: corrected label from "symlink containment in `permissions.rs`" → "`permissions.ask` tier `Session → Owner` in `crates/warshad/src/auth.rs`" (symlink containment was L-6 in KHA, M-1 in secrets).
   4. **Waw/W1/KHA verdicts**: restored deleted NOT CLEAR rows — Waw: `NOT CLEAR` (F4 claim failed); W1: `NOT CLEAR` (V1 regression); KHA: `NOT CLEAR (Medium)` (M-3 regression, empty L-4, R-1 not closed both ways); clarified HAA R-1 partial.
   5. **D-RN-KHA-1 H-1 sentence**: fixed the blanket claim in the decision body itself to match `SECURITY.md` / `permissions.rs` matrix (ReadOnly `--disallowedTools`, FullAccess/NeverAsk `--dangerously-skip-permissions`, others `--permission-prompts none`).

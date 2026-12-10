@@ -100,6 +100,8 @@ An earlier statement in `SECURITY.md` claimed that `claude-code` launches *alway
 This report and its Arabic companion now cite `DECISIONS.md` entries by their stable **entry IDs** (e.g., `D-RN-DHAL-1`) instead of line numbers. Line-number citations age every time new text is prepended to `DECISIONS.md` — each chain (Z1 through Z4) prepended a new decision entry, shifting all downstream line numbers and staling at least one citation in the report or in `DECISIONS.md` itself. Chain Z4's own `D-RN-Z3-1` entry prepended 12 lines, moving the `OD-R1-LEGACY-NOTOPIC` question from line 75 to line 87 while the report citation still said `:75`. The lesson is now recorded in this final R1 record: **cite entry IDs for `DECISIONS.md` references; re-verify any remaining code-file line citations against current files before declaring FIXES COMPLETE.**
 
 
+Z5 was the fifth consecutive chain to deliver a stale OD-R1 pointer, and the second to stale one with its own prepend: the reports used entry IDs, but the ledger's live pointers still used line numbers. **After every prepend or edit, re-check every citation against the final merged HEAD — the merged commit including the new entries — rather than the pre-merge text. Record the citation count before/after and the exact commit before declaring FIXES COMPLETE.** Deep historical ledger pointers remain known out-of-scope residuals; this is not a global-zero claim. Z6's independent review/verification, final merged HEAD check, installable build and English/Arabic user-path proof remain pending; earlier gate results below are historical.
+
 ## 5. Verification, Practical Gates & Environment Facts
 
 ### 5.1 Automated Gates & Local Packages (Chain Z1 Checkout)
