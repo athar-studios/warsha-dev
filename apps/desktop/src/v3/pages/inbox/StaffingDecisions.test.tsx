@@ -10,6 +10,58 @@ import { getPendingStart, setPendingStart } from '../../data/pendingStart';
 
 import { StaffingDecisions } from './StaffingDecisions';
 
+it.each(['en', 'ar'] as const)(
+  'R-RES-7/8: renders the real %s HR assessment safely without approval',
+  async (locale) => {
+    const prose =
+      locale === 'ar'
+        ? ['تقييم الفريق', 'أولاً', 'تفصيل', 'ثالثاً', 'شرح', 'عاشراً']
+        : ['Team assessment', 'First', 'Detail', 'Third', 'Explanation', 'Tenth'];
+    const [heading, first, detail, third, explanation, tenth] = prose;
+    const approveStaffing = vi.fn();
+    const client = {
+      getStaffing: vi.fn().mockResolvedValue({
+        project_id: 'res78',
+        revision: 1,
+        status: 'proposed',
+        proposal: {
+          spec_kit: heading,
+          hr_consultant: 'hr/hr-recruiter',
+          roster: { members: [] },
+          provisioning: [],
+          hr_assessment: `# ${heading}\n**${heading}** *${detail}* \`code\`\n---\n1. ${first}\n  - ${detail}\n3. ${third}\n\n${explanation}\n\n10) ${tenth}\n<img src=x onerror=alert(1)> <script>alert(1)</script>`,
+        },
+      }),
+      approveStaffing,
+    } as unknown as WarshaClient;
+    render(
+      <I18nProvider initialLocale={locale}>
+        <ClientProvider client={client}>
+          <StaffingDecisions projects={[{ id: 'res78', name: heading! }]} />
+        </ClientProvider>
+      </I18nProvider>
+    );
+    const assessment = await screen.findByTestId('hr-assessment');
+    await waitFor(() => expect(assessment.querySelectorAll('hr')).toHaveLength(1));
+    expect(assessment.querySelector('hr')?.getAttribute('aria-hidden')).not.toBe('true');
+    const lists = Array.from(assessment.querySelectorAll('ol'));
+    expect(lists.map((list) => list.start)).toEqual([1, 3, 10]);
+    expect(lists.map((list) => list.textContent)).toEqual([first, third, tenth]);
+    expect(assessment.querySelector('ul > li')?.textContent).toBe(detail);
+    expect(assessment.querySelector('h4')?.textContent).toBe(heading);
+    expect(assessment.querySelector('strong')?.textContent).toBe(heading);
+    expect(assessment.querySelector('em')?.textContent).toBe(detail);
+    expect(assessment.querySelector('code')?.textContent).toBe('code');
+    expect(assessment.textContent).toContain(explanation);
+    expect(assessment.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(assessment.textContent).not.toContain('---');
+    expect(assessment.querySelector('img, script, [onerror]')).toBeNull();
+    for (const node of assessment.querySelectorAll('p, li'))
+      expect(node.getAttribute('dir')).toBe('auto');
+    expect(approveStaffing).not.toHaveBeenCalled();
+  }
+);
+
 it('shows the specification and provisioning before approving the displayed revision', async () => {
   const approveStaffing = vi.fn().mockResolvedValue(undefined);
   const client = {
