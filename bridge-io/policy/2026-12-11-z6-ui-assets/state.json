@@ -1,0 +1,93 @@
+{
+  "schema": "warsha-run/v1",
+  "run_id": "2026-12-11-z6-ui-assets",
+  "task": "Build clean offline desktop static assets at exact 9a7f237 for fixture UI runner; preserve original code gate failures and installer status unchanged.",
+  "phase": "implement",
+  "seq": 2,
+  "updated_at": "2026-12-10T22:29:13.197Z",
+  "roles": {
+    "planner": "agent:secretary-lane",
+    "implementer": "agent:ui-assets-impl",
+    "reviewer": "agent:ux-intake",
+    "verifier": "agent:safe-ux-verify"
+  },
+  "scope": {
+    "allowed_files": [
+      "bridge-io/policy/2026-12-11-z6-ui-assets/**",
+      "PROGRESS.md",
+      "dedicated-build-worktree ignored node_modules/dist/cache only"
+    ],
+    "out_of_scope": [
+      "tracked source edits",
+      "Cargo",
+      "Tauri",
+      "installer claims",
+      "provider calls",
+      "daemon",
+      "product approvals",
+      "original G1-G4 changes",
+      "changing original G3 FAIL",
+      "push",
+      "merge"
+    ]
+  },
+  "worktree": {
+    "path": "/home/moe/Downloads/Warsha/.agents/worktrees/ui-assets-tools",
+    "branch": "ui-assets-tools",
+    "base_commit": "9a7f237789a9c7174a8072a6272d6ff59e0b79d1",
+    "mode": "git-worktree"
+  },
+  "budget": {
+    "wall_seconds_per_build_gate": 300,
+    "network_model_calls": 0
+  },
+  "plan": {
+    "steps": [
+      "Assign separate roles and new clean source build checkout",
+      "Implement provenance capture per PLAN.md without tracked changes",
+      "Independent review",
+      "Verifier executes exact A1/A2 and checks A3 manifest contract"
+    ],
+    "acceptance_gates": [
+      {
+        "id": "A1",
+        "check": "timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm install --offline --frozen-lockfile --ignore-scripts",
+        "expect": "exit 0, immutable raw install log"
+      },
+      {
+        "id": "A2",
+        "check": "timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm --filter warsha-desktop build",
+        "expect": "exit 0, immutable raw build log, dist/index.html"
+      },
+      {
+        "id": "A3",
+        "check": "node bridge-io/policy/2026-12-11-z6-ui-assets/verify-assets.mjs bridge-io/policy/2026-12-11-z6-ui-assets/asset-provenance.json",
+        "expect": "source exact, tracked status empty before/after, exact complete dist SHA256 map, sourceTrees match, log SHA256 matches, no installer claim"
+      }
+    ]
+  },
+  "repair": {
+    "iteration": 0,
+    "max_repair_iterations": 3,
+    "open_findings": []
+  },
+  "blocker": null,
+  "evidence": {
+    "dir": "bridge-io/policy/2026-12-11-z6-ui-assets",
+    "gates": [
+      "A1",
+      "A2",
+      "A3"
+    ],
+    "logs": [
+      "implementer-selfcheck.log"
+    ]
+  },
+  "build_worktree": {
+    "path": "/home/moe/Downloads/Warsha/.agents/worktrees/ui-assets-build",
+    "branch": "ui-assets-build",
+    "source_commit": "9a7f237789a9c7174a8072a6272d6ff59e0b79d1"
+  },
+  "implementation_commit": "f0e3cbecf9246ef76356eb73a0d558fc1d5c300e",
+  "frozen_plan_state": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/z6-secretary-plan/.agents/worktrees/z6-ui-assets-plan/bridge-io/policy/2026-12-11-z6-ui-assets/state.json"
+}
