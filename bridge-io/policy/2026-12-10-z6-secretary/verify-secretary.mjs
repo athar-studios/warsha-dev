@@ -24,8 +24,18 @@ const output = await mkdir(join(here, 'runs'), { recursive: true }).then(async (
   await mkdir(path); // exclusive; never overwrite prior evidence
   return path;
 });
-const proof = { run_id: '2026-12-10-z6-secretary', reviewedCommit: commit, timestamp: new Date().toISOString(), locale, evidence_kind: 'fixture-ui-only', ok: false, countSemantics: 'in-memory intercepted fixture; not daemon persistence', consoleErrors: [], pageErrors: [], badRequests: [], screenshots: [], forbiddenAttempts: 0, methodCounts: {} };
+const proof = { run_id: '2026-12-10-z6-secretary', reviewedCommit: commit, timestamp: new Date().toISOString(), locale, evidence_kind: 'fixture-ui-only', ok: false, countSemantics: 'in-memory intercepted fixture; not daemon persistence', consoleErrors: [], pageErrors: [], badRequests: [], screenshots: [], forbiddenAttempts: 0, methodCounts: {}, forbiddenCategories: [] };
 const sha = data => createHash('sha256').update(data).digest('hex');
+const forbiddenCategory = (req, reason) => {
+  const url = new URL(req.url(), 'http://127.0.0.1');
+  const cat = { reason, origin: url.origin, pathname: url.pathname };
+  if (req.method() === 'POST' && url.pathname === '/rpc') {
+    try { const body = req.postDataJSON(); cat.rpcMethod = body?.method; } catch { cat.rpcMethod = 'parse-error'; }
+  } else if (req.method() === 'GET') {
+    cat.httpMethod = 'GET';
+  }
+  return cat;
+};
 const category = (url, method = '') => ({
   model: /(?:^|\.)(?:openai\.com|anthropic\.com|googleapis\.com)$/.test(url.hostname) || /\/(?:v1\/)?(?:responses|chat\/completions|messages|generateContent)(?:\/|$)/.test(url.pathname) || /^(?:models\.(?:generate|invoke)|providers\.(?:complete|invoke))$/.test(method),
   approval: /^(?:gates\.(?:approve|reject|request_changes|changes)|staffing\.(?:approve|edit|restaff)|experts\.(?:save|toggle|teams\.save)|.*approvals\.(?:allow_once|approve))$/.test(method),
@@ -133,18 +143,19 @@ try {
       // The single synthetic events connection is inert and never connected upstream.
       if (url.origin === origin.replace('http:', 'ws:') && url.pathname === '/events') return;
       counters.forbiddenAttempts++; socket.close();
+      proof.forbiddenCategories.push({ kind: 'websocket', pathname: url.pathname, origin: url.origin });
     });
     await context.route('**/*', async route => {
       const req = route.request(); const url = new URL(req.url());
       const event = category(url);
       transport.intercepted.push(event);
-      if (url.origin !== origin) { counters.forbiddenAttempts++; return route.abort('blockedbyclient'); }
+      if (url.origin !== origin) { counters.forbiddenAttempts++; proof.forbiddenCategories.push(forbiddenCategory(req, 'cross-origin')); return route.abort('blockedbyclient'); }
       if (req.method() === 'POST' && url.pathname === '/rpc') {
-        let body; try { body = req.postDataJSON(); } catch { counters.forbiddenAttempts++; return route.abort('blockedbyclient'); }
+        let body; try { body = req.postDataJSON(); } catch { counters.forbiddenAttempts++; proof.forbiddenCategories.push(forbiddenCategory(req, 'rpc-parse-error')); return route.abort('blockedbyclient'); }
         const method = body?.method;
         Object.assign(event, category(url, method));
         const fn = Object.hasOwn(reads, method) ? reads[method] : Object.hasOwn(mutations, method) ? mutations[method] : null;
-        if (!fn || selfTest) { counters.forbiddenAttempts++; return route.abort('blockedbyclient'); }
+        if (!fn || selfTest) { counters.forbiddenAttempts++; proof.forbiddenCategories.push(forbiddenCategory(req, 'rpc-unknown-method')); return route.abort('blockedbyclient'); }
         counters.methodCounts[method] = (counters.methodCounts[method] ?? 0) + 1;
         const result = fn(body.params ?? {});
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jsonrpc: '2.0', id: body.id, ...(result?.fixtureError ? { error: { code: -32000, message: result.fixtureError } } : { result }) }) });
@@ -154,7 +165,7 @@ try {
         const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' };
         return route.fulfill({ status: 200, contentType: types[extname(path)] ?? 'application/octet-stream', body: files.get(path) });
       }
-      counters.forbiddenAttempts++; return route.abort('blockedbyclient');
+      counters.forbiddenAttempts++; proof.forbiddenCategories.push(forbiddenCategory(req, 'static-missing')); return route.abort('blockedbyclient');
     });
     await context.addInitScript(({ origin, locale }) => {
       const config = { daemon_url: origin, daemon_ws_url: origin.replace('http:', 'ws:'), daemon_token: 'synthetic-fixture-only', onboarding_complete: 'true', app_mode: 'simple', ui_version: 'v3' };

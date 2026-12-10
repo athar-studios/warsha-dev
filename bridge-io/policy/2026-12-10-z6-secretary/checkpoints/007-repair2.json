@@ -1,0 +1,112 @@
+{
+  "schema": "warsha-run/v1",
+  "run_id": "2026-12-10-z6-secretary",
+  "task": "Produce EN/AR evidence of secretary interview and Inbox SpecKit/HR rendering with deterministic intercepted RPC fixtures, zero provider/model calls, zero run creation and zero product approvals. This proves UI rendering only, not daemon interview or project generation end to end.",
+  "phase": "repair",
+  "seq": 7,
+  "updated_at": "2026-12-10T22:39:15.631Z",
+  "roles": {
+    "planner": "agent:secretary-lane",
+    "implementer": "agent:safe-ux-impl",
+    "reviewer": "agent:ux-intake",
+    "verifier": "agent:safe-ux-verify"
+  },
+  "scope": {
+    "allowed_files": [
+      "bridge-io/policy/2026-12-10-z6-secretary/**",
+      "PROGRESS.md"
+    ],
+    "out_of_scope": [
+      "product source changes",
+      "original verify.mjs execution or edits",
+      "daemon launch",
+      "provider/model calls including mock completion calls",
+      "provider/keychain setup",
+      "staffing approvals",
+      "Gate A-D decisions",
+      "runs.start",
+      "real project generation",
+      "builds",
+      "pushes",
+      "merges",
+      "main"
+    ]
+  },
+  "definition_of_done": "Independent review and verifier evidence for frozen G1-G3; both locale summaries satisfy HANDOFF.md contract. No acceptance claimed by planner.",
+  "budget": {
+    "max_wall_seconds_per_locale": 180,
+    "max_repair_iterations": 3,
+    "model_calls": 0,
+    "builds": 0
+  },
+  "worktree": {
+    "path": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/z6-safe-ux",
+    "branch": "z6-safe-ux",
+    "base_commit": "9a7f237789a9c7174a8072a6272d6ff59e0b79d1",
+    "mode": "git-worktree"
+  },
+  "plan": {
+    "steps": [
+      "Separate implementer creates bounded fixture-only runner per HANDOFF.md without changing gates",
+      "Separate reviewer audits full diff and transport deny-by-default enforcement",
+      "Separate verifier executes frozen commands at reviewed commit and records raw logs, exit codes and commit-bound JSON",
+      "Lead records remaining real-daemon/generation gap without upgrading fixture proof to end-to-end"
+    ],
+    "acceptance_gates": [
+      {
+        "id": "G1",
+        "check": "node --check bridge-io/policy/2026-12-10-z6-secretary/verify-secretary.mjs",
+        "expect": "exit 0"
+      },
+      {
+        "id": "G2",
+        "check": "timeout --signal=TERM --kill-after=10s 180s env LOCALE=en node bridge-io/policy/2026-12-10-z6-secretary/verify-secretary.mjs",
+        "expect": "exit 0; EN summary contract in HANDOFF.md true"
+      },
+      {
+        "id": "G3",
+        "check": "timeout --signal=TERM --kill-after=10s 180s env LOCALE=ar node bridge-io/policy/2026-12-10-z6-secretary/verify-secretary.mjs",
+        "expect": "exit 0; AR summary contract in HANDOFF.md true"
+      }
+    ]
+  },
+  "repair": {
+    "iteration": 2,
+    "max_repair_iterations": 3,
+    "open_findings": [
+      "G2-forbidden-diagnosis"
+    ],
+    "closed_source_findings": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ]
+  },
+  "blocker": null,
+  "evidence": {
+    "dir": "bridge-io/policy/2026-12-10-z6-secretary",
+    "gates": [
+      "G1",
+      "G2",
+      "G3"
+    ],
+    "logs": [],
+    "source_review": {
+      "path": "bridge-io/policy/2026-12-10-z6-secretary/REVIEW-002.md",
+      "sha256": "fd5832d1708a661eccaf104abf28282e7cc028ba02b85b6649bb1e32bc716da9",
+      "verdict": "source-pass-runtime-not-run",
+      "reviewed_commit": "2e592b99035babbf01cfdaa8e383703978cda108",
+      "runner_sha256": "eb9a658e7a25fe20f93413ac16d15c02d99e440cdcdc60e9d82ca0228d3076ff"
+    },
+    "runtime_verification": {
+      "verdict": "fail",
+      "artifact": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/z6-safe-ux/bridge-io/policy/2026-12-10-z6-secretary/verifier-safe-ux-20261210T2240Z/acceptance.json",
+      "G3": "not-run"
+    },
+    "repair2_diagnostic": {
+      "runnerSha256": "2b9f4191a954835c700e662b789d25fcf1a5d5e44dae233ac2ef6528c9fbaaa1",
+      "added": "forbiddenCategories diagnostics"
+    }
+  }
+}

@@ -10513,3 +10513,9 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - R1: preserved the initial miscopied checkpoint unchanged; exact original planner bytes now live under `frozen/` plus `checkpoints/001-plan-original.json`, with original frozen hashes checked rather than redefined.
 - R2: removed `projects.repo_status` from the allowlist; empty default source requires no folder RPC.
 - R3/R4: summary binds actual runner and frozen original hashes; model/approval/budget attempted and received counters derive from intercepted event categories and actual local listener receipts, including separate self-test instrumentation. No browser/UI execution without a matching manifest; syntax self-check only. No gate or product source changes.
+
+### Safe fixture repair iteration 2 (2026-12-11, diagnostic only)
+
+- G2 EN failed at runner SHA eb9a658e7a25fe20f93413ac16d15c02d99e440cdcdc60e9d82ca0228d3076ff: forbiddenAttempts=10, consoleErrors=10. Journey reached 7 answers + Inbox, screenshots 2, overflow 0. Upstream/model/approvals 0. Safety self-test passed.
+- Root cause unproven because existing instrumentation only counted forbidden attempts without categorizing them. Added `forbiddenCategories` array recording: cross-origin, rpc-parse-error, rpc-unknown-method, static-missing, websocket path categories. No raw payloads, secrets, or console messages captured.
+- All frozen assertions and deny-by-default transport preserved. No scope additions. Repair is diagnostic only; planner/reviewer must evaluate findings before any allowlist change.
