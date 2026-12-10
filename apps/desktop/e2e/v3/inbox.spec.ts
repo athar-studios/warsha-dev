@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test';
 
-import {
-  auditFocusWalk,
-  describeAxe,
-  describeFocus,
-  focusIsClean,
-  runAxe,
-} from '../harness';
+import { auditFocusWalk, describeAxe, describeFocus, focusIsClean, runAxe } from '../harness';
 
-import { act, expectRpc, openV3, rpcCalls, auditViewportFit, describeViewportFit, viewportFitIsClean } from './support';
+import {
+  act,
+  expectRpc,
+  openV3,
+  rpcCalls,
+  auditViewportFit,
+  describeViewportFit,
+  viewportFitIsClean,
+} from './support';
 
 /**
  * `health` answering what `warshad` answers once its store carries the K2 run-version column.
@@ -47,7 +49,7 @@ for (const locale of LOCALES) {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text());
+        if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`);
       });
       const prose =
         locale === 'ar'
@@ -71,6 +73,10 @@ for (const locale of LOCALES) {
         lang: locale,
         viewport: { width: viewport.width, height: viewport.height },
         fixtures: {
+          'roles.preflight': {
+            result: { upstream_credentials_verified: false, ok: false, roles: [], providers: [] },
+          },
+          'providers.auth_status': { result: { kind: 'unauthenticated' } },
           'projects.list': {
             result: [{ id: 'res78', name: prose.heading, created_at: '2026-10-05T07:00:00Z' }],
           },
@@ -500,9 +506,7 @@ test.describe('Settings MCP permissions', () => {
       },
     });
 
-    const tableRow = page.locator(
-      '[data-testid="mcp-permission-row-github::create_issue::agent"]'
-    );
+    const tableRow = page.locator('[data-testid="mcp-permission-row-github::create_issue::agent"]');
     await expect(tableRow).toBeVisible();
     await expect(tableRow).toContainText('Allowed');
 
@@ -623,10 +627,10 @@ test.describe('Inbox visual baselines (@visual)', () => {
             }
 
             const fit = await auditViewportFit(page);
-            expect.soft(viewportFitIsClean(fit), `viewport fit:\n${describeViewportFit(fit)}`).toBe(true);
-            await expect(page).toHaveScreenshot(
-              `inbox-${state}-${vp.name}-${locale}-${theme}.png`
-            );
+            expect
+              .soft(viewportFitIsClean(fit), `viewport fit:\n${describeViewportFit(fit)}`)
+              .toBe(true);
+            await expect(page).toHaveScreenshot(`inbox-${state}-${vp.name}-${locale}-${theme}.png`);
           });
         }
       }
