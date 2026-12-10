@@ -3,7 +3,8 @@ import React from 'react';
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   // Matches `code`, **bold**, __bold__, *italic*, _italic_ without backtracking explosions.
-  const tokenPattern = /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|(?<!\w)\*[^*\n]+\*(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
+  const tokenPattern =
+    /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|(?<!\w)\*[^*\n]+\*(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let idx = 0;
@@ -34,10 +35,15 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
 }
 
 type Block =
+  | { kind: 'hr' }
   | { kind: 'heading'; text: string }
   | { kind: 'ul'; items: string[] }
-  | { kind: 'ol'; items: string[] }
+  | { kind: 'ol'; start: number; items: string[] }
   | { kind: 'paragraph'; lines: string[] };
+
+function isHorizontalRule(line: string): boolean {
+  return /^(?:-(?:\s*-){2,}|\*(?:\s*\*){2,}|_(?:\s*_){2,})$/.test(line);
+}
 
 function parseMarkdownBlocks(text: string): Block[] {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -48,6 +54,12 @@ function parseMarkdownBlocks(text: string): Block[] {
     const raw = lines[i] ?? '';
     const trimmed = raw.trim();
     if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    if (isHorizontalRule(trimmed)) {
+      blocks.push({ kind: 'hr' });
       i++;
       continue;
     }
@@ -63,6 +75,7 @@ function parseMarkdownBlocks(text: string): Block[] {
       const items: string[] = [];
       while (i < lines.length) {
         const line = (lines[i] ?? '').trim();
+        if (isHorizontalRule(line)) break;
         const bullet = /^(?:[-*•])\s+(.+)$/.exec(line);
         if (!bullet) break;
         items.push((bullet[1] ?? '').trim());
@@ -73,6 +86,7 @@ function parseMarkdownBlocks(text: string): Block[] {
     }
 
     if (/^\d+[.)]\s+/.test(trimmed)) {
+      const start = Number.parseInt(trimmed, 10);
       const items: string[] = [];
       while (i < lines.length) {
         const line = (lines[i] ?? '').trim();
@@ -81,14 +95,20 @@ function parseMarkdownBlocks(text: string): Block[] {
         items.push((ordered[1] ?? '').trim());
         i++;
       }
-      blocks.push({ kind: 'ol', items });
+      blocks.push({ kind: 'ol', start, items });
       continue;
     }
 
     const paragraphLines: string[] = [];
     while (i < lines.length) {
       const line = (lines[i] ?? '').trim();
-      if (!line || /^#{1,6}\s+/.test(line) || /^(?:[-*•])\s+/.test(line) || /^\d+[.)]\s+/.test(line)) {
+      if (
+        !line ||
+        isHorizontalRule(line) ||
+        /^#{1,6}\s+/.test(line) ||
+        /^(?:[-*•])\s+/.test(line) ||
+        /^\d+[.)]\s+/.test(line)
+      ) {
         break;
       }
       paragraphLines.push(line);
@@ -125,6 +145,7 @@ export function MarkdownText({
   return (
     <div className={className ? `v3-markdown ${className}` : 'v3-markdown'} data-testid={testId}>
       {blocks.map((block, blockIdx) => {
+        if (block.kind === 'hr') return <hr key={blockIdx} />;
         if (block.kind === 'heading') {
           return (
             <h4 key={blockIdx} dir="auto">
@@ -145,7 +166,7 @@ export function MarkdownText({
         }
         if (block.kind === 'ol') {
           return (
-            <ol key={blockIdx}>
+            <ol key={blockIdx} start={block.start}>
               {block.items.map((item, itemIdx) => (
                 <li key={itemIdx} dir="auto">
                   {renderInline(item, `ol-${blockIdx}-${itemIdx}`)}
