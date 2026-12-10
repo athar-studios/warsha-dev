@@ -10,10 +10,13 @@
 - Assets independent capture completed actual A1 exit0 (202.076s), A2 exit0 (31.965s); generated source9a7f manifest SHA2567122b3741ed5205cc89f33bd9558660a5188e105d27bc2988e6952d1771ae97f read by coordinator, source/trees/dist paths present and before/after tracked status reported clean. A3 passed and EN/AR proof pending G2 repair. Browser and installer still not claimed.
 - RRES replacement complete: final candidate commit ed251542374d259b2ca161111764ab4553de8369 all G1–G9 selfchecks exit0. Minimal hr detection and ol.start preservation, four EN/AR viewport cases pass semantic assertions. Deterministic fixture reads for roles.preflight/auth_status added only in allowed inbox.spec; NC7/8/NCUI actual exit1 preserved. Independent review PASS; verifier rres78-verify assigned for G1–G9 at reviewed hash.
 - Safe UX G2 EN repair3 PASS (exit0): ok=true, forbiddenAttempts=0, consoleErrors=[], journey 7 answers + Inbox, 2 screenshots overflowX=0, safety self-test passed. Diagnostic runner 6320522 SHA b1e4d8abc... with 8 allowed reads.
-- Safe UX G3 AR FAIL (exit1): journey incomplete — only 2 interview.start, 0 interview.turn, 0 screenshots; forbiddenAttempts=0, safety self-test passed. Failure: "Runner failure; inspect source and independent verifier without logging secret-bearing responses". ForbiddenCategories shows 16 safety-test/known-read blocks. RTL/locale-specific runner issue requires bounded repair.
+- Safe UX G3 AR repair4 PASS (exit0): ok=true, forbiddenAttempts=0, consoleErrors=[], journey 7 answers + Inbox, 2 screenshots overflowX=0, safety self-test passed, dir=rtl. Runner f67788c SHA 05e1d1bee... fixed AR locale retry flow. Asset prerequisite A1-A3 PASS. All Safe UX gates G1-G3 PASS. Fixture-only scope; no real-daemon/installer claim.
 - RRES independent verification COMPLETE: all G1–G9 PASS at reviewed commit ed251542374d259b2ca161111764ab4553de8369. Raw evidence in verifier-rres78-20261211T0238Z/acceptance.json. NC7/8/NCUI actual exit1 preserved. Acceptance bundle complete for RRES lane.
-- Safe UX independent verification COMPLETE: G1 syntax PASS, G2 EN PASS (repair3 runner 6320522), G3 AR FAIL (journey incomplete 0 answers/screenshots). Asset prerequisite A1-A3 PASS (source9a7f manifest SHA7122b...). AR runner defect requires bounded repair by implementer; no acceptance claimed. Fixture-only scope.
-- Other compiler still active (5 processes); current disk42GiB available.
+- Code lane: G1 fmt PASS, G2 clippy PASS, G3 cargo test FAIL (exit 101 SIG7 linker Bus error) at base 9a7f237, G4 NOT RUN. Deferred attempt consumed; same historical failure confirmed. No repair authorized within constraints (no host/linker/cache/env/gate/target changes).
+- Safe UX lane: COMPLETE - G1-G3 PASS (EN/AR), Assets A1-A3 PASS, all gates independently verified.
+- RRES lane: COMPLETE - G1-G9 PASS, independently verified at ed251542374d259b2ca161111764ab4553de8369.
+- Docs lane: Independent source PASS at 9a7f237; Claude review NOT DONE (auth expired).
+- Overall: Code lane blocked by SIG7; no installable build; no final acceptance/merge to r-next/integration.
 
 ## Goal round 3 — evidence corrections and isolated recovery (2026-12-10T22:25Z, INCOMPLETE)
 
