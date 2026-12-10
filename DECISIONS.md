@@ -1,3 +1,10 @@
+## D-GOAL-R3-RECOVERY — Preserve incidents, separate repairs and do not infer failure causes (2026-12-10T22:25Z)
+
+- Preserve original rres78-markdown working files and missing-index state; no reset/index reconstruction/cleanup. Independent read-only audit precedes replacement tests in a new isolated worktree. Prior masked NC exits and manual test-only checkpoint are invalid evidence.
+- Verifiers must not repair environments or install host packages; prior lead authorization for linker changes/apt was incorrect and is withdrawn. Keep original G3 linker SIG7 failure; no RAM-exhaustion conclusion without evidence. A separate planner/reviewer packet is required for infrastructure retry without weakening commands.
+- Clean frontend asset build is a separate fixture prerequisite, not proof that Rust tests or installer passed. Preserve source/build/runner hashes and require truthful transport counters. Browser journey remains NOT RUN until evidence exists.
+- No main changes, publication or merge of incomplete packets. Claude authentication failure remains an unmet requirement, never a review verdict. Real generated-code end-to-end objective remains incomplete.
+
 ## D-RN-Z5-1 — Chain Z5 citation-aging root fix: replace ALL `DECISIONS.md:<line>` citations in reports with entry IDs, add citation-aging lesson to reports, create D-RN-Z4-1/D-RN-Z5-1, log Z4/Z5 in PROGRESS.md (2026-12-09)
 
 - Direct-only Standard mode on branch `chain-z5` from `r-next/integration` tip `96e1ba9` (Chain Z4, 91 commits ahead of `main` `cbf5104`); self-review only (not independent); local merge only into `r-next/integration` (`main` `cbf5104` untouched, nothing pushed or published).
