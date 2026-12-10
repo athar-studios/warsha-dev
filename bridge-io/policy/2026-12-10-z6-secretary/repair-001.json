@@ -1,0 +1,18 @@
+{
+  "run_id": "2026-12-10-z6-secretary",
+  "iteration": 1,
+  "timestamp": "2026-12-10T22:23:46.301Z",
+  "baseCommit": "9a7f237789a9c7174a8072a6272d6ff59e0b79d1",
+  "runnerSha256": "eb9a658e7a25fe20f93413ac16d15c02d99e440cdcdc60e9d82ca0228d3076ff",
+  "frozenManifestSha256": "4500c5d4db24a8470fe0da001ffeb016f3934588064aea75063c87abe2090da0",
+  "syntaxCommand": "node --check bridge-io/policy/2026-12-10-z6-secretary/verify-secretary.mjs",
+  "syntaxExitCode": 0,
+  "browserRun": false,
+  "findingsAddressed": [
+    "R1",
+    "R2",
+    "R3",
+    "R4"
+  ],
+  "independentReview": "pending"
+}

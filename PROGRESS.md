@@ -10501,3 +10501,15 @@ Ten provider methods (`list_providers`, `provider_auth_status/start/complete`, `
 ## Release checksum repair — flat basenames (D-RN-REL-CKSUM-1) — 2026-12-02
 
 Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Generate SHA256 checksums" step wrote `./appimage/Warsha_…`-style paths, so `checksums.sha256` could not be checked against the flat release assets. The step now writes `<sha256>  <basename>` lines, selects the same file set and the same digests as before, and fails on duplicate basenames. New regression `scripts/test-release-checksums.mjs` extracts the real `run:` script from `.github/workflows/release.yml`, runs it in a temp fixture (nested installers, root binaries/SBOMs, a name with spaces, decoys, independent digests, duplicate rejection, empty tree); it fails 8 checks against the old step. `/home/moe/tools/rel040/dist/checksums.sha256` was regenerated from its 14 sibling assets (basenames only; digests identical to the original); the original is kept at `/home/moe/tools/rel040/checksums-original.sha256`. Sibling assets, `scripts/verify-release-artifacts.mjs`, `main` and the `v0.4.0` tag untouched; nothing pushed, merged, uploaded or published. The workflow itself was not run (static + local-bash only). Gate results are in the final report of this run.
+
+## Z6 safe secretary fixture runner — implementation (2026-12-10, NOT VERIFIED)
+
+- Isolated `z6-safe-ux` from docs commit `9a7f237789a9c7174a8072a6272d6ff59e0b79d1`; evidence runner and frozen plan snapshots only, plus this progress note. Reviewed supplement permits local-only `budget.set`; no folder methods.
+- Syntax self-check passed. Missing-provenance self-check returned exit 1 and `ok:false` before browser launch. Actual UI journey/safety self-test remain NOT RUN pending clean build provenance; no UI pass or full Z6 acceptance claimed. Independent review/verifier required. No daemon/model calls/builds/product approvals or production changes.
+- Atomic progress edit briefly failed ENOSPC; read-only disk inspection then showed 28G available. No files deleted or user state discarded.
+
+### Safe fixture repair iteration 1 (2026-12-10, independent re-review pending)
+
+- R1: preserved the initial miscopied checkpoint unchanged; exact original planner bytes now live under `frozen/` plus `checkpoints/001-plan-original.json`, with original frozen hashes checked rather than redefined.
+- R2: removed `projects.repo_status` from the allowlist; empty default source requires no folder RPC.
+- R3/R4: summary binds actual runner and frozen original hashes; model/approval/budget attempted and received counters derive from intercepted event categories and actual local listener receipts, including separate self-test instrumentation. No browser/UI execution without a matching manifest; syntax self-check only. No gate or product source changes.

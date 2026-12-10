@@ -1,0 +1,11 @@
+{
+  "capturedAt": "2026-12-10T15:47:11.883Z",
+  "source": "../z6-secretary-plan/bridge-io/policy/2026-12-10-z6-secretary",
+  "files": {
+    "HANDOFF.md": "5b409cfcf98ce639ee6d53b3df5a638f54fde2ebb1d7a0e50174e23d68cc3804",
+    "state.json": "6a71a3ca94852704fdc280bb26741d9dc8c17b5b9fe547b0e8cb96a6f16e7360",
+    "checkpoints/001-plan.json": "f943ffcaa4576a580dd93d5dcffa73cc3d02a8ef05cbdbbf7afc5a4ac7b09c16",
+    "SUPPLEMENT-001-budget-fixture.md": "01b529daba574086b1a79dcb9d8e7ca5061e9216905163d7a2a60ee3de4396fd",
+    "REVIEW-SUPPLEMENT-001.md": "93acd751e6887e2023fa9dcea7ba65257aa7c92438e203d94cce82f184d1bb21"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "warsha-run/v1",
+  "run_id": "2026-12-10-z6-secretary",
+  "task": "Produce EN/AR evidence of secretary interview and Inbox SpecKit/HR rendering with deterministic intercepted RPC fixtures, zero provider/model calls, zero run creation and zero product approvals. This proves UI rendering only, not daemon interview or project generation end to end.",
+  "phase": "plan",
+  "seq": 1,
+  "updated_at": "2026-12-10T15:40:00Z",
+  "roles": {"planner": "agent:secretary-lane", "implementer": "unassigned:lead-to-dispatch", "reviewer": "unassigned:separate-role", "verifier": "unassigned:separate-role"},
+  "scope": {
+    "allowed_files": ["bridge-io/policy/2026-12-10-z6-secretary/**", "PROGRESS.md"],
+    "out_of_scope": ["product source changes", "original verify.mjs execution or edits", "daemon launch", "provider/model calls including mock completion calls", "provider/keychain setup", "staffing approvals", "Gate A-D decisions", "runs.start", "real project generation", "builds", "pushes", "merges", "main"]
+  },
+  "definition_of_done": "Independent review and verifier evidence for frozen G1-G3; both locale summaries satisfy HANDOFF.md contract. No acceptance claimed by planner.",
+  "budget": {"max_wall_seconds_per_locale": 180, "max_repair_iterations": 3, "model_calls": 0, "builds": 0},
+  "worktree": {"path": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/z6-secretary-plan", "branch": "z6-secretary-plan", "base_commit": "ee566f68dcc55c41db461231646b5a6b1820b893", "mode": "git-worktree"},
+  "plan": {
+    "steps": ["Separate implementer creates bounded fixture-only runner per HANDOFF.md without changing gates", "Separate reviewer audits full diff and transport deny-by-default enforcement", "Separate verifier executes frozen commands at reviewed commit and records raw logs, exit codes and commit-bound JSON", "Lead records remaining real-daemon/generation gap without upgrading fixture proof to end-to-end"],
+    "acceptance_gates": [
+      {"id":"G1", "check":"node --check bridge-io/policy/2026-12-10-z6-secretary/verify-secretary.mjs", "expect":"exit 0"},
+      {"id":"G2", "check":"timeout --signal=TERM --kill-after=10s 180s env LOCALE=en node bridge-io/policy/2026-12-10-z6-secretary/verify-secretary.mjs", "expect":"exit 0; EN summary contract in HANDOFF.md true"},
+      {"id":"G3", "check":"timeout --signal=TERM --kill-after=10s 180s env LOCALE=ar node bridge-io/policy/2026-12-10-z6-secretary/verify-secretary.mjs", "expect":"exit 0; AR summary contract in HANDOFF.md true"}
+    ]
+  },
+  "repair": {"iteration":0,"max_repair_iterations":3,"open_findings":[]},
+  "blocker":null,
+  "evidence":{"dir":"bridge-io/policy/2026-12-10-z6-secretary","gates":["G1","G2","G3"],"logs":[]}
+}

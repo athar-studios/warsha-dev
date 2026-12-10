@@ -1,0 +1,29 @@
+# Frozen secretary UI evidence packet
+
+Planner: secretary-lane. Base: ee566f68dcc55c41db461231646b5a6b1820b893. No runner implemented or gates run by planner.
+
+## Interpretation and limits
+
+The lead explicitly prohibited provider/model calls. Therefore the full historical real-daemon interview cannot be replayed: even before line 603 the original script calls providers.add/test, roles.set and interview completions. This packet uses deterministic intercepted RPC responses and proves UI rendering/interaction ONLY. It does not re-prove persistence, real HR consultation, project generation, provider routing or failure cleanup. Existing Z1 summaries remain historical evidence, not Z6 verification.
+
+## Implementer instructions
+
+Create only verify-secretary.mjs and evidence under this directory. Do not change this plan, state acceptance gates or product code. Run in a dedicated implementation worktree from the recorded base (lead assigns it); record actual implementation worktree and roles in a new checkpoint without changing frozen commands. Reviewer and verifier must be separate roles.
+
+Use Playwright from /home/moe/tools/playwright-ux/node_modules/playwright/index.mjs. Use existing built desktop assets served by a minimal Node static server on 127.0.0.1 with an ephemeral port. No pnpm/Vite child process, no daemon, no builds, no shell subprocesses except read-only git rev-parse for provenance. If matching built assets are unavailable or source/asset provenance cannot be established, return nonzero with a concrete prerequisite, do not quietly serve stale assets or build them.
+
+Reference UI journey/selectors: /home/moe/tools/playwright-ux/runs/2026-12-09-z1/verify.mjs lines 375-603 ONLY; reference existing fixture shape in apps/desktop/e2e/harness.ts and e2e/v3/support.ts. Read these before implementation. Do not copy original setup, auth tokens, git repo initialization, provider add/test, role setup, pairing, config logging, remote flow, staffing approval or gates loop. Original setup writes repos/config/data and inherits process.env; all are unnecessary here. No POMODORO_HTML or generated repo assertion in this packet.
+
+Install browser context request interception BEFORE any page is created or navigation occurs. Default deny all non-static network; fulfill known fixture RPC methods locally, never proxy requests. Record method/count without payloads. Explicitly reject and increment forbiddenAttempts for gates.approve, gates.reject, gates.request_changes, staffing/expert roster approval actions, runs.start/resume/advance and any method not allowlisted; abort unexpected HTTP, WebSocket, external origins and model endpoint attempts. Method allowlist must enumerate reads plus fixture-only projects.create_pending/interview.start/interview.turn if required by actual UI; these are locally fulfilled and must never reach a daemon. Add a safety self-test using a separate throwaway context: intentionally request forbidden gates.approve and an external model endpoint, assert both aborted and no upstream listener received traffic, then reset journey counters. No product approval is sent upstream. Tauri get_config/set_config may operate only in browser memory with a synthetic test token never logged. Disable service workers.
+
+Use deterministic locale fixtures for the seven interview questions, multiline owner answers, completed transcript, proposed roster, structured SpecKit, HR Markdown/advisory/+Add. Simulate 404 and 503 only via local fixture RPC error responses (HTTP 200 JSON-RPC error) so expected errors do not create failed HTTP responses. Assert fixture project list stays empty after failed starts and exactly one after retry; clearly label this fixture behavior rather than persistence proof. Navigate Home -> project secretary interview -> answer seven questions -> Open Inbox -> inspect SpecKit/HR; STOP before staffing approve. Run-list fixture always returns [] and count reads before and after journey. Do not display or click approvals. Rendered approval buttons may exist; their transport must remain denied.
+
+## Frozen summary and assertion contract
+
+Runner must throw/nonzero on any failed condition, write unique per-locale output without overwriting earlier evidence, and always close server/browser in finally. Overall outer timeout is 180s per locale, each interaction <=15s; EN/AR run sequentially. Write summary.json and screenshots for completed interview and Inbox card, raw verifier logs external to runner. Include run_id, reviewed git commit, asset source/provenance, timestamp, locale, evidence_kind=fixture-ui-only.
+
+Required asserted fields: ok=true; locale=en/ar; dir=ltr/rtl respectively; interviewQuestionsAnswered=7; projectsAfter404=0; projectsAfter503=0; projectsAfterRetry=1; sendButtonHeight>=44; sendButtonEdgeClicked=true; transcriptWhitespace=pre-line; transcriptMultilinePreserved=true; specKitMultilinePreserved=true; hrNoPre=true; hrHasHeading=true; hrHasStrong=true; hrHasEmphasis=true; hrHasList=true; hrNoRawMarkdownTokens=true; hrAdvisoryNoteShown=true; hrSuggestedAddShown=true; cardRawTokens=[] excluding literal owner-supplied text; consoleErrors=[]; pageErrors=[]; badRequests=[]; every captured screenshot overflowX=0; runsBefore=0; runsAfter=0; forbiddenAttempts=0 during journey; upstreamRequests=0; modelCalls=0; approvalsSent=0; safetySelfTestPassed=true. Do not assert measured fields merely by assigning true: obtain them from DOM/network instrumentation. Fixture-only run/project counts must be explicitly identified as such.
+
+## Acceptance
+
+Exact G1-G3 commands are frozen in state.json; each expects exit 0 AND the summary contract above. Verifier captures actual exit code (no pipelines hiding status), raw log and commit. No broader EN/AR Factory/Developers navigation in this packet; UX lane owns that separate scope. No merge or product gate approval is authorized.
