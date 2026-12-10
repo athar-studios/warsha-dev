@@ -41,6 +41,89 @@ const VIEWPORTS = [
   { width: 390, height: 844, name: '390x844' },
 ] as const;
 
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`R-RES-7/8 assessment ${locale} ${viewport.name}`, async ({ page }, testInfo) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      const prose =
+        locale === 'ar'
+          ? {
+              heading: 'تقييم الفريق',
+              first: 'أولاً',
+              detail: 'تفصيل',
+              third: 'ثالثاً',
+              explanation: 'شرح الفريق',
+              tenth: 'عاشراً',
+            }
+          : {
+              heading: 'Team assessment',
+              first: 'First',
+              detail: 'Detail',
+              third: 'Third',
+              explanation: 'Team explanation',
+              tenth: 'Tenth',
+            };
+      await openV3(page, '/inbox', {
+        lang: locale,
+        viewport: { width: viewport.width, height: viewport.height },
+        fixtures: {
+          'projects.list': {
+            result: [{ id: 'res78', name: prose.heading, created_at: '2026-10-05T07:00:00Z' }],
+          },
+          'runs.list': { result: [] },
+          'staffing.get': {
+            result: {
+              project_id: 'res78',
+              revision: 1,
+              status: 'proposed',
+              proposal: {
+                spec_kit: prose.heading,
+                hr_consultant: 'hr/hr-recruiter',
+                roster: { members: [] },
+                provisioning: [],
+                hr_assessment: `# ${prose.heading}\n**${prose.heading}** *${prose.detail}* \`code\`\n---\n1. ${prose.first}\n  - ${prose.detail}\n3. ${prose.third}\n\n${prose.explanation}\n\n10) ${prose.tenth}\n<img src=x onerror=alert(1)> <script>alert(1)</script>`,
+              },
+            },
+          },
+        },
+      });
+      expect(page.viewportSize()).toEqual({ width: viewport.width, height: viewport.height });
+      const assessment = page.getByTestId('hr-assessment');
+      await expect(assessment).toBeVisible();
+      await assessment.screenshot({ path: testInfo.outputPath('assessment.png') });
+      await expect(assessment.getByRole('separator')).toHaveCount(1);
+      await expect(assessment.getByRole('separator')).toBeVisible();
+      expect(
+        await assessment
+          .locator('ol')
+          .evaluateAll((lists) => lists.map((list) => (list as HTMLOListElement).start))
+      ).toEqual([1, 3, 10]);
+      for (const text of Object.values(prose)) await expect(assessment).toContainText(text);
+      await expect(assessment).not.toContainText('---');
+      await expect(assessment).toContainText('<img src=x onerror=alert(1)>');
+      await expect(assessment.locator('img, script, [onerror]')).toHaveCount(0);
+      expect(await page.locator('html').getAttribute('dir')).toBe(locale === 'ar' ? 'rtl' : 'ltr');
+      const fit = await auditViewportFit(page);
+      expect(viewportFitIsClean(fit), describeViewportFit(fit)).toBe(true);
+      const axe = await runAxe(page);
+      expect(axe.violations, describeAxe(axe)).toEqual([]);
+      const calls = await rpcCalls(page);
+      expect(
+        calls.filter((call) =>
+          /^(staffing\.(approve|edit|restaff)|gates\.(approve|changes|reject)|runs\.(start|advance)|projects\.create)$/.test(
+            call.method
+          )
+        )
+      ).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Journeys
 // ---------------------------------------------------------------------------
