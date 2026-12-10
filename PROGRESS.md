@@ -1,3 +1,10 @@
+## Owner continuation — complete Z6 evidence and installer (2026-12-10T22:30Z, INCOMPLETE)
+
+- Owner explicitly requested continuation of all four lanes after deleting old snapshots themselves; no agent deletion authorized or performed here. Rechecked /home49GiB free, writes functional. Other user target-v042 cargo still active; preserve scheduling isolation without killing it. Reviewed deferred retry release checkpoint retained, no extra gate launch yet.
+- RRES replacement tests-only1d91da8 independently reviewed PASS and all three negative controls confirmed actual exit1 from intended assertions: NC7 ten separator/boundary failures, NC8 eight explicit-start failures, NCUI four EN/AR viewport separator failures after assessment visibility. Minimal renderer/CSS repair now selfchecking exact G1-G9; separate final reviewer and verifier assigned.
+- Clean assets helpers independently reviewed PASS; immutable helper code f0e3cbe, metadata checkpoint c0fc8ba. Independent verifier started exact A1/A2 in clean source9a7f checkout, job bash-cd262d45c90b4d96. UI/secretary G1 syntax independently PASS, runtime EN/AR waits A3 manifest validation. No installer claim from frontend assets.
+- Official Claude supported auth-status command rechecked: exit1 loggedIn false/authMethod none at22:30:44Z. No token inspection/auth modification/API retry. Claude review remains NOT DONE; completion language withheld until required evidence and installable artifact exist.
+
 ## Goal round 3 — evidence corrections and isolated recovery (2026-12-10T22:25Z, INCOMPLETE)
 
 - Rechecked current branches/worktrees: integration remains ee566f6; docs candidate remains9a7f237. Current /home free52GiB, btrfs Metadata,DUP used5.95/7GiB (85%), RAM available17GiB. No host cleanup, swap or package installation authorized in this resumed round. Prior Bus error SIG7 does NOT establish RAM exhaustion; previous causal claims below are superseded. G3 failed during linking before tests executed, G4 NOT RUN.
