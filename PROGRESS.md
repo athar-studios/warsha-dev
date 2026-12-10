@@ -10519,3 +10519,10 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - G2 EN failed at runner SHA eb9a658e7a25fe20f93413ac16d15c02d99e440cdcdc60e9d82ca0228d3076ff: forbiddenAttempts=10, consoleErrors=10. Journey reached 7 answers + Inbox, screenshots 2, overflow 0. Upstream/model/approvals 0. Safety self-test passed.
 - Root cause unproven because existing instrumentation only counted forbidden attempts without categorizing them. Added `forbiddenCategories` array recording: cross-origin, rpc-parse-error, rpc-unknown-method, static-missing, websocket path categories. No raw payloads, secrets, or console messages captured.
 - All frozen assertions and deny-by-default transport preserved. No scope additions. Repair is diagnostic only; planner/reviewer must evaluate findings before any allowlist change.
+
+### Safe fixture repair iteration 3 (2026-12-11, allowlist completion)
+
+- Verifier G2 diagnostic at runner SHA 2b9f419... showed 10 forbidden: 2 safety blocks (gates.approve, api.openai.com) + 8 UI reads not in allowlist (models.list, preferences.list, providers.quota×2, providers.auth_status, runs.estimate, preview.status, mcp.approvals.list×2, prs.list).
+- Added all 8 read methods to `reads` allowlist with safe empty/default fixture responses. No mutations added. Safety self-test still blocks gates.approve and cross-origin api.openai.com (separate test counters).
+- All frozen assertions preserved (forbiddenAttempts==0 in final journey). Deny-by-default unchanged.
+- Ready for verifier re-run G2/G3.

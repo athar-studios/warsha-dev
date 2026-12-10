@@ -128,6 +128,15 @@ try {
     'staffing.get': () => turn === 7 ? staffing() : null,
     'experts.list': () => ({ categories: [], teams: [], experts: [{ id: 'engineering/engineering-frontend-developer', name: 'Frontend Developer', division: 'engineering', description: 'UI fixture', enabled: true }] }),
     'secretary.provisioning.list': () => [], 'interview.status': state,
+    // Additional UI methods called during interview/Inbox journey (diagnosed via forbiddenCategories)
+    'models.list': () => ({ models: [{ id: 'fixture-model', name: 'Fixture Model', provider: 'fixture', capabilities: ['chat'] }] }),
+    'preferences.list': () => ({ preferences: { theme: 'system', language: locale, notifications: true } }),
+    'providers.quota': () => ({ quota: { limit: 1000, used: 0, resetAt: '2026-12-11T00:00:00Z' } }),
+    'providers.auth_status': () => ({ providers: [{ name: 'fixture', authenticated: true, expiresAt: null }] }),
+    'runs.estimate': () => ({ estimateUsd: 0.01, breakdown: { model: 'fixture-model', tokens: 100 } }),
+    'preview.status': () => ({ status: 'ready', url: null }),
+    'mcp.approvals.list': () => ({ approvals: [] }),
+    'prs.list': () => ({ pullRequests: [] }),
   };
   const mutations = {
     'projects.create_pending': () => project,

@@ -3,8 +3,8 @@
   "run_id": "2026-12-10-z6-secretary",
   "task": "Produce EN/AR evidence of secretary interview and Inbox SpecKit/HR rendering with deterministic intercepted RPC fixtures, zero provider/model calls, zero run creation and zero product approvals. This proves UI rendering only, not daemon interview or project generation end to end.",
   "phase": "repair",
-  "seq": 7,
-  "updated_at": "2026-12-10T22:39:15.631Z",
+  "seq": 8,
+  "updated_at": "2026-12-10T22:44:25.111Z",
   "roles": {
     "planner": "agent:secretary-lane",
     "implementer": "agent:safe-ux-impl",
@@ -71,10 +71,10 @@
     ]
   },
   "repair": {
-    "iteration": 2,
+    "iteration": 3,
     "max_repair_iterations": 3,
     "open_findings": [
-      "G2-forbidden-diagnosis"
+      "G2-allowlist-complete"
     ],
     "closed_source_findings": [
       "R1",
@@ -107,6 +107,19 @@
     "repair2_diagnostic": {
       "runnerSha256": "2b9f4191a954835c700e662b789d25fcf1a5d5e44dae233ac2ef6528c9fbaaa1",
       "added": "forbiddenCategories diagnostics"
+    },
+    "repair3_allowlist": {
+      "runnerSha256": "b1e4d8abc74fd6ba582ed4ebe7df2b70c8db1c51aafe7f26536f1321f4ce07b1",
+      "added": [
+        "models.list",
+        "preferences.list",
+        "providers.quota",
+        "providers.auth_status",
+        "runs.estimate",
+        "preview.status",
+        "mcp.approvals.list",
+        "prs.list"
+      ]
     }
   }
 }
