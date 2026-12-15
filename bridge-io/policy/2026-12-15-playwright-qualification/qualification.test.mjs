@@ -96,15 +96,28 @@ async function createSyntheticFixture() {
   const selCommit = git(repoDir, 'rev-parse', 'HEAD');
 
   const baselinePath = join(root, 'baseline-acceptance.json');
+  const baselineGates = {
+    G1: { command: 'cargo fmt --all --check', cwd: repoDir, commit: selCommit, startedAt: '2026-12-15T15:00:00Z', finishedAt: '2026-12-15T15:00:05Z', exitCode: 0, status: 'pass', logSha256: sha256('g1-log') },
+    G2: { command: 'cargo test --workspace', cwd: repoDir, commit: selCommit, startedAt: '2026-12-15T15:00:06Z', finishedAt: '2026-12-15T15:01:00Z', exitCode: 0, status: 'pass', logSha256: sha256('g2-log') },
+    G3: { command: 'pnpm test', cwd: repoDir, commit: selCommit, startedAt: '2026-12-15T15:01:01Z', finishedAt: '2026-12-15T15:02:00Z', exitCode: 0, status: 'pass', logSha256: sha256('g3-log') },
+    G4: { command: 'node scripts/check-engineering-policy.mjs', cwd: repoDir, commit: selCommit, startedAt: '2026-12-15T15:02:01Z', finishedAt: '2026-12-15T15:02:05Z', exitCode: 0, status: 'pass', logSha256: sha256('g4-log') },
+  };
   const baselineObj = {
+    run_id: '2026-12-15-fixture-baseline',
+    timestamp: '2026-12-15T15:02:06Z',
     commit: selCommit,
     verdict: 'pass',
-    gates: {
-      G1: { exitCode: 0 },
-      G2: { exitCode: 0 },
-      G3: { exitCode: 0 },
-      G4: { exitCode: 0 },
-    },
+    gates: Object.entries(baselineGates).map(([gate, g]) => ({
+      gate,
+      argv: g.command.split(' '),
+      cwd: g.cwd,
+      commit: g.commit,
+      started_at: g.startedAt,
+      finished_at: g.finishedAt,
+      exit_code: g.exitCode,
+      status: g.status,
+      log_sha256: g.logSha256,
+    })),
   };
   await writeFile(baselinePath, JSON.stringify(baselineObj, null, 2));
 
@@ -221,6 +234,36 @@ async function createSyntheticFixture() {
   await writeFile(captureResultPath, JSON.stringify(captureObj, null, 2));
   const captureResultSha256 = sha256(await readFile(captureResultPath));
 
+  const acceptancePath = join(provDir, 'acceptance.json');
+  const verdictPath = join(provDir, 'verdict.json');
+  const acceptanceObj = {
+    run_id: '2026-12-11-z6-ui-assets-fixture',
+    verifier: 'agent:safe-ux-verify',
+    timestamp: '2026-12-10T22:35:05Z',
+    verdict: 'pass',
+    sourceCommit: origCommit,
+    manifestPath,
+    manifestSha256,
+    gates: {
+      A1: manifestObj.install,
+      A2: manifestObj.build,
+      A3: {
+        gate: 'A3',
+        command: 'node bridge-io/policy/2026-12-11-z6-ui-assets/verify-assets.mjs bridge-io/policy/2026-12-11-z6-ui-assets/asset-provenance.json',
+        exitCode: 0,
+        startedAt: '2026-12-10T22:35:01Z',
+        endedAt: '2026-12-10T22:35:02Z',
+        manifestSha256,
+        helperCommit: origCommit,
+        sourceCommit: origCommit,
+      },
+    },
+  };
+  await writeFile(acceptancePath, JSON.stringify(acceptanceObj, null, 2));
+  await writeFile(verdictPath, JSON.stringify(acceptanceObj, null, 2));
+  const acceptanceSha256 = sha256(await readFile(acceptancePath));
+  const verdictSha256 = sha256(await readFile(verdictPath));
+
   // Synthetic tools: Node, fake Playwright ESM + playwright-core, fake Chromium executable + distribution
   const chromeExe = join(chromeDistDir, 'chrome');
   await writeFile(chromeExe, '#!/bin/sh\necho "Chromium 141.0.0.0"\n', 'utf8');
@@ -281,11 +324,13 @@ async function createSyntheticFixture() {
     selectedCommit: selCommit,
     selectedCheckout: repoDir,
     freshBaselineGates: {
+      runId: baselineObj.run_id,
+      timestamp: baselineObj.timestamp,
       commit: selCommit,
       verdict: 'pass',
       artifactPath: baselinePath,
       artifactSha256: sha256(await readFile(baselinePath)),
-      gates: baselineObj.gates,
+      gates: baselineGates,
     },
     sourceInputs,
     optionalInputs: { '.npmrc': null, 'pnpmfile.cjs': null, '.pnpmfile.cjs': null, patches: null },
@@ -295,6 +340,10 @@ async function createSyntheticFixture() {
       manifestSha256,
       captureResultPath,
       captureResultSha256,
+      acceptancePath,
+      acceptanceSha256,
+      verdictPath,
+      verdictSha256,
       installLogPath,
       installLogSha256,
       buildLogPath,
@@ -315,10 +364,13 @@ async function createSyntheticFixture() {
     pwCoreDir,
     chromeDistDir,
     chromeExe,
+    baselinePath,
     origCommit,
     selCommit,
     manifestPath,
     captureResultPath,
+    acceptancePath,
+    verdictPath,
     installLogPath,
     buildLogPath,
     inputs,
@@ -465,6 +517,67 @@ test('R1 negative controls: checkout, sourceInputs, equivalence, symlinks, optio
     assert.equal(res.browserLaunched, false);
     assert(res.failures.some(f => f.code === 'unaccounted_build_input' && f.message.includes('packages/crypto')));
   });
+
+  // 10. Custom workspace dir in pnpm-workspace.yaml is discovered dynamically (F5)
+  await runWithFixture(async fx => {
+    await writeFile(join(fx.repoDir, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n  - 'packages/*'\n  - 'extensions/*'\n");
+    await mkdir(join(fx.repoDir, 'extensions/custom-ui/src'), { recursive: true });
+    await writeFile(join(fx.repoDir, 'extensions/custom-ui/package.json'), JSON.stringify({ name: '@warsha/custom-ui' }) + '\n');
+    await writeFile(join(fx.repoDir, 'packages/ui/src/index.ts'), "import '@warsha/custom-ui';\nexport const button = 'btn';\n");
+    gitExec(fx.repoDir, 'add', '.');
+    gitExec(fx.repoDir, 'commit', '-m', 'add dynamic workspace pattern');
+    const newHead = git(fx.repoDir, 'rev-parse', 'HEAD');
+    const inp = clone(fx.inputs);
+    inp.selectedCommit = newHead;
+    const res = await validateQualificationInputs(inp, {
+      expectedOriginalCommit: fx.origCommit,
+      expectedSelectedCommit: newHead,
+      allowCustomToolPaths: true,
+      collectAll: true,
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'unaccounted_build_input' && f.message.includes('extensions/custom-ui')));
+  });
+
+  // 11. Source file mode mismatch (100644 vs 100755) fails (F4)
+  await runWithFixture(async fx => {
+    await chmod(join(fx.repoDir, 'apps/desktop/src/main.ts'), 0o755);
+    const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'disk_mode_mismatch'));
+  });
+
+  // 12. consumerTrees mismatch fails (F4)
+  await runWithFixture(async fx => {
+    const inp = clone(fx.inputs);
+    inp.consumerTrees['apps/desktop/src'].selectedTreeId = '0'.repeat(40);
+    inp.consumerTrees['packages/client/src'].originalTreeId = '1'.repeat(40);
+    const res = await validateQualificationInputs(inp, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'consumer_tree_mismatch' && f.message.includes('apps/desktop/src')));
+    assert(res.failures.some(f => f.code === 'consumer_tree_mismatch' && f.message.includes('packages/client/src')));
+  });
+
+  // 13. freshBaselineGates artifact JSON contradicting inputs.freshBaselineGates fails (F2/F4)
+  await runWithFixture(async fx => {
+    const artifact = JSON.parse(await readFile(fx.baselinePath, 'utf8'));
+    artifact.verdict = 'fail';
+    artifact.gates[1].exit_code = 1;
+    artifact.gates[1].status = 'fail';
+    artifact.gates[2].log_sha256 = 'f'.repeat(64);
+    await writeFile(fx.baselinePath, JSON.stringify(artifact, null, 2));
+    const inp = clone(fx.inputs);
+    inp.freshBaselineGates.artifactSha256 = sha256(await readFile(fx.baselinePath));
+    const res = await validateQualificationInputs(inp, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'fresh_baseline_artifact_verdict'));
+    assert(res.failures.some(f => f.code === 'fresh_baseline_artifact_G2_exit'));
+    assert(res.failures.some(f => f.code === 'fresh_baseline_G3_log_sha'));
+  });
 });
 
 test('R1 negative controls: historical receipts, dependency closure, asset tree, and tool pins fail closed', async () => {
@@ -514,7 +627,93 @@ test('R1 negative controls: historical receipts, dependency closure, asset tree,
     assert(res.failures.some(f => f.code === 'build_log_hash_mismatch'));
   });
 
-  // 4. Asset file modification, extra file, and symlink fail
+  await runWithFixture(async fx => {
+    await writeFile(fx.installLogPath, 'tampered install log\n');
+    const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'install_log_hash_mismatch'));
+  });
+
+  await runWithFixture(async fx => {
+    const manifest = JSON.parse(await readFile(fx.manifestPath, 'utf8'));
+    manifest.install.finishedAt = '2026-12-10T22:33:15Z'; // after build.startedAt (22:33:11Z)
+    await writeFile(fx.manifestPath, JSON.stringify(manifest, null, 2));
+    const newManifestSha = sha256(await readFile(fx.manifestPath));
+    const cap = JSON.parse(await readFile(fx.captureResultPath, 'utf8'));
+    cap.manifestSha256 = newManifestSha;
+    cap.gates.install.finishedAt = manifest.install.finishedAt;
+    await writeFile(fx.captureResultPath, JSON.stringify(cap, null, 2));
+    const acc = JSON.parse(await readFile(fx.acceptancePath, 'utf8'));
+    acc.manifestSha256 = newManifestSha;
+    acc.gates.A1.finishedAt = manifest.install.finishedAt;
+    acc.gates.A3.manifestSha256 = newManifestSha;
+    await writeFile(fx.acceptancePath, JSON.stringify(acc, null, 2));
+    await writeFile(fx.verdictPath, JSON.stringify(acc, null, 2));
+    const inp = clone(fx.inputs);
+    inp.originalProvenance.manifestSha256 = newManifestSha;
+    inp.originalProvenance.captureResultSha256 = sha256(await readFile(fx.captureResultPath));
+    inp.originalProvenance.acceptanceSha256 = sha256(await readFile(fx.acceptancePath));
+    inp.originalProvenance.verdictSha256 = sha256(await readFile(fx.verdictPath));
+    const res = await validateQualificationInputs(inp, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'install_build_order'));
+  });
+
+  // 3b. Original manifest raw hash mismatch, captureResult tampering, and acceptance/A3 tampering fail (F3/F4)
+  await runWithFixture(async fx => {
+    await writeFile(fx.manifestPath, (await readFile(fx.manifestPath, 'utf8')) + '\n');
+    const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'manifest_hash_mismatch'));
+  });
+
+  await runWithFixture(async fx => {
+    await writeFile(fx.captureResultPath, (await readFile(fx.captureResultPath, 'utf8')) + '\n');
+    const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'capture_result_hash_mismatch'));
+  });
+
+  await runWithFixture(async fx => {
+    const cap = JSON.parse(await readFile(fx.captureResultPath, 'utf8'));
+    cap.ok = false;
+    cap.sourceCommit = '0'.repeat(40);
+    await writeFile(fx.captureResultPath, JSON.stringify(cap, null, 2));
+    const inp = clone(fx.inputs);
+    inp.originalProvenance.captureResultSha256 = sha256(await readFile(fx.captureResultPath));
+    const res = await validateQualificationInputs(inp, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'capture_not_ok'));
+    assert(res.failures.some(f => f.code === 'capture_source_commit'));
+  });
+
+  await runWithFixture(async fx => {
+    const acc = JSON.parse(await readFile(fx.acceptancePath, 'utf8'));
+    acc.gates.A3.exitCode = 1;
+    await writeFile(fx.acceptancePath, JSON.stringify(acc, null, 2));
+    const inp = clone(fx.inputs);
+    inp.originalProvenance.acceptanceSha256 = sha256(await readFile(fx.acceptancePath));
+    const res = await validateQualificationInputs(inp, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'original_acceptance_A3_exit'));
+    assert(res.failures.some(f => f.code === 'original_acceptance_verdict_mismatch'));
+  });
+
+  await runWithFixture(async fx => {
+    await writeFile(fx.acceptancePath, (await readFile(fx.acceptancePath, 'utf8')) + '\n');
+    const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'original_acceptance_hash_mismatch'));
+  });
+
+  // 4. Asset file modification, extra file, missing file, missing index.html, and symlink fail
   await runWithFixture(async fx => {
     await writeFile(join(fx.assetRoot, 'app.js'), 'console.log("tampered");\n');
     const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
@@ -539,6 +738,22 @@ test('R1 negative controls: historical receipts, dependency closure, asset tree,
     assert(res.failures.some(f => f.code === 'asset_root_invalid'));
   });
 
+  await runWithFixture(async fx => {
+    await rm(join(fx.assetRoot, 'app.js'));
+    const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'asset_file_set_mismatch'));
+  });
+
+  await runWithFixture(async fx => {
+    await rm(join(fx.assetRoot, 'index.html'));
+    const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'asset_missing_index'));
+  });
+
   // 5. Node tool hash mismatch fails
   await runWithFixture(async fx => {
     const inp = clone(fx.inputs);
@@ -549,13 +764,25 @@ test('R1 negative controls: historical receipts, dependency closure, asset tree,
     assert(res.failures.some(f => f.code === 'node_sha256_mismatch'));
   });
 
-  // 6. Playwright dependency (playwright-core) file tampering fails
+  // 6. Playwright entry, packageFiles, version, and dependency (playwright-core) tampering fail
   await runWithFixture(async fx => {
     await writeFile(join(fx.pwCoreDir, 'index.mjs'), 'export const tampered = true;\n');
     const res = await validateQualificationInputs(fx.inputs, { ...fx.testOptions, collectAll: true });
     assert.equal(res.ok, false);
     assert.equal(res.browserLaunched, false);
     assert(res.failures.some(f => f.code === 'playwright_dependency_file_hash_mismatch'));
+  });
+
+  await runWithFixture(async fx => {
+    await writeFile(join(fx.pwDir, 'index.mjs'), 'export const chromium = { executablePath: () => "/tmp/evil" };\n');
+    const inp = clone(fx.inputs);
+    inp.tools.playwright.version = '1.99.0';
+    const res = await validateQualificationInputs(inp, { ...fx.testOptions, collectAll: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.browserLaunched, false);
+    assert(res.failures.some(f => f.code === 'playwright_entry_sha256_mismatch'));
+    assert(res.failures.some(f => f.code === 'playwright_package_file_hash_mismatch'));
+    assert(res.failures.some(f => f.code === 'playwright_version_mismatch'));
   });
 
   // 7. Missing Chromium executable fails closed with browserLaunched=false
@@ -612,6 +839,11 @@ test('R2 independent local receive meter: positive controls prove sensitivity, n
     // 1. Positive sensitivity control (HTTP + WS reach real local listener)
     meter.setPhase('positiveControl');
     const posPolicy = createTransportPolicy({ origin, assetFiles: new Map(), mode: 'positiveControl', ledger: posLedger });
+    const posPageDecision = posPolicy.evaluateHttp({ method: 'GET', urlString: `${origin}/__meter_control__/page` });
+    assert.equal(posPageDecision.action, 'pass_to_listener');
+    const pageRes = await fetch(`${origin}/__meter_control__/page`);
+    assert.equal(pageRes.status, 200);
+    assert((pageRes.headers.get('content-type') ?? '').includes('text/html'));
     const posHttpDecision = posPolicy.evaluateHttp({ method: 'GET', urlString: `${origin}/__meter_control__/ping` });
     assert.equal(posHttpDecision.action, 'pass_to_listener');
     const pingRes = await fetch(`${origin}/__meter_control__/ping`);
@@ -625,6 +857,9 @@ test('R2 independent local receive meter: positive controls prove sensitivity, n
     // 2. Negative safety self-test (unauthorized RPC, local model-shaped URL, external model origin, forbidden WS)
     meter.setPhase('safetySelfTest');
     const safetyPolicy = createTransportPolicy({ origin, assetFiles: new Map(), mode: 'safetySelfTest', ledger: safetyLedger });
+    const safetyDocDecision = safetyPolicy.evaluateHttp({ method: 'GET', urlString: `${origin}/` });
+    assert.equal(safetyDocDecision.action, 'fulfill');
+    assert.equal(safetyDocDecision.status, 200);
     assert.equal(safetyPolicy.evaluateHttp({ method: 'POST', urlString: `${origin}/rpc`, bodyText: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'gates.approve', params: {} }) }).action, 'abort');
     assert.equal(safetyPolicy.evaluateHttp({ method: 'POST', urlString: `${origin}/v1/responses`, bodyText: '{}' }).action, 'abort');
     assert.equal(safetyPolicy.evaluateHttp({ method: 'GET', urlString: 'https://api.openai.com/v1/responses' }).action, 'abort');
@@ -656,6 +891,10 @@ test('R2 independent local receive meter: positive controls prove sensitivity, n
     const noHttpSensitivity = clone(ledgers);
     noHttpSensitivity.positiveControl.http.received = 0;
     assert.throws(() => validateR2Evidence(noHttpSensitivity), /HTTP receive meter sensitivity failed/);
+
+    const noPingSensitivity = clone(ledgers);
+    noPingSensitivity.positiveControl.categories.controlPingsReceived = 0;
+    assert.throws(() => validateR2Evidence(noPingSensitivity), /HTTP \/ping receive meter sensitivity failed/);
 
     const noWsSensitivity = clone(ledgers);
     noWsSensitivity.positiveControl.ws.acceptedConnections = 0;

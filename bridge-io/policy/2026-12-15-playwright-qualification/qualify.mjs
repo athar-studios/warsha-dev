@@ -147,19 +147,45 @@ export async function discoverBuildInputs(checkoutRoot) {
   const discovered = new Set();
   const workspaceYamlPath = join(checkoutRoot, 'pnpm-workspace.yaml');
   const workspacePkgs = new Map();
-  for (const pkgRel of ['apps/desktop', 'apps/remote', 'packages/ui', 'packages/i18n', 'packages/client', 'packages/crypto', 'docs']) {
+  const workspacePatterns = [];
+  try {
+    const yamlText = await readFile(workspaceYamlPath, 'utf8');
+    for (const rawLine of yamlText.split(/\r?\n/)) {
+      const line = rawLine.replace(/#.*$/, '').trim();
+      const m = line.match(/^-\s*['"]?([^'"]+)['"]?$/);
+      if (m && !m[1].startsWith('!')) workspacePatterns.push(m[1].replace(/\/+$/, ''));
+    }
+  } catch {
+    // Checked later by mandatory sourceInputs.
+  }
+
+  const candidatePkgDirs = new Set();
+  for (const pattern of workspacePatterns) {
+    if (pattern.endsWith('/*')) {
+      const parentRel = pattern.slice(0, -2);
+      try {
+        const entries = await readdir(join(checkoutRoot, parentRel), { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.isDirectory() && !entry.name.startsWith('.')) {
+            candidatePkgDirs.add(`${parentRel}/${entry.name}`);
+          }
+        }
+      } catch {
+        // Ignore absent parent directory.
+      }
+    } else if (!pattern.includes('*')) {
+      candidatePkgDirs.add(pattern);
+    }
+  }
+
+  for (const pkgRel of candidatePkgDirs) {
     const pkgJsonPath = join(checkoutRoot, pkgRel, 'package.json');
     try {
       const pkg = JSON.parse(await readFile(pkgJsonPath, 'utf8'));
       if (pkg?.name) workspacePkgs.set(pkg.name, pkgRel);
     } catch {
-      // Ignore absent optional workspace packages in synthetic fixtures.
+      // Ignore directory without package.json.
     }
-  }
-  try {
-    await readFile(workspaceYamlPath, 'utf8');
-  } catch {
-    // Checked later by mandatory sourceInputs.
   }
 
   const visitedTsconfig = new Set();
@@ -248,29 +274,17 @@ export async function discoverBuildInputs(checkoutRoot) {
       }
     }
   }
-  for (const srcDir of ['apps/desktop/src', 'packages/client/src', 'packages/i18n/src', 'packages/ui/src']) {
-    await scanBuildSources(srcDir);
+  const scannedSrcPkgs = new Set();
+  while (true) {
+    const pending = [...discovered].filter(pkgRel => !scannedSrcPkgs.has(pkgRel));
+    if (pending.length === 0) break;
+    for (const pkgRel of pending) {
+      scannedSrcPkgs.add(pkgRel);
+      await scanBuildSources(`${pkgRel}/src`);
+    }
   }
 
   return [...discovered].sort();
-}
-
-function resolveDependencyDir(fromPkgRoot, depName) {
-  let current = fromPkgRoot;
-  while (true) {
-    const candidate = join(current, 'node_modules', depName);
-    if (candidate !== current) {
-      try {
-        return candidate;
-      } catch {
-        // continue
-      }
-    }
-    const parent = dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  return null;
 }
 
 async function findInstalledPackageDir(fromPkgRoot, depName) {
@@ -324,12 +338,55 @@ export async function validateQualificationInputs(inputs, options = {}) {
       'fresh_baseline_path',
       'freshBaselineGates.artifactPath must be absolute',
     );
+    let artifact = null;
     if (typeof baseline.artifactPath === 'string' && isAbsolute(baseline.artifactPath)) {
       try {
         const artifactBytes = await readFile(baseline.artifactPath);
         check(sha256(artifactBytes) === baseline.artifactSha256, 'fresh_baseline_sha256', 'freshBaselineGates.artifactSha256 mismatch');
+        artifact = JSON.parse(artifactBytes.toString('utf8'));
       } catch {
         recordFailure('fresh_baseline_unreadable', `freshBaselineGates artifact unreadable: ${baseline.artifactPath}`);
+      }
+    }
+    if (artifact && typeof artifact === 'object') {
+      check(artifact.commit === expectedSelectedCommit && artifact.commit === baseline.commit, 'fresh_baseline_artifact_commit', 'freshBaselineGates artifact commit mismatch');
+      check(artifact.verdict === 'pass' && artifact.verdict === baseline.verdict, 'fresh_baseline_artifact_verdict', 'freshBaselineGates artifact verdict mismatch');
+      if (baseline.runId !== undefined) {
+        check(artifact.run_id === baseline.runId, 'fresh_baseline_run_id', 'freshBaselineGates.runId mismatch');
+      }
+      if (baseline.timestamp !== undefined) {
+        check(artifact.timestamp === baseline.timestamp, 'fresh_baseline_timestamp', 'freshBaselineGates.timestamp mismatch');
+      }
+      const artifactGates = Array.isArray(artifact.gates)
+        ? Object.fromEntries(artifact.gates.filter(g => g && typeof g.gate === 'string').map(g => [g.gate, g]))
+        : artifact.gates;
+      if (check(artifactGates && typeof artifactGates === 'object', 'fresh_baseline_artifact_gates', 'freshBaselineGates artifact gates missing')) {
+        for (const gateName of ['G1', 'G2', 'G3', 'G4']) {
+          const ag = artifactGates[gateName];
+          const bg = baseline.gates?.[gateName];
+          if (!check(ag && typeof ag === 'object', `fresh_baseline_artifact_${gateName}_missing`, `freshBaselineGates artifact missing ${gateName}`)) continue;
+          check(ag.exit_code === 0, `fresh_baseline_artifact_${gateName}_exit`, `freshBaselineGates artifact ${gateName}.exit_code must be 0`);
+          check((ag.status ?? 'pass') === 'pass', `fresh_baseline_artifact_${gateName}_status`, `freshBaselineGates artifact ${gateName}.status must be pass`);
+          if (ag.commit !== undefined) {
+            check(ag.commit === expectedSelectedCommit, `fresh_baseline_artifact_${gateName}_commit`, `freshBaselineGates artifact ${gateName}.commit mismatch`);
+          }
+          if (bg && typeof bg === 'object') {
+            if (bg.status !== undefined) check(ag.status === bg.status, `fresh_baseline_${gateName}_status`, `freshBaselineGates.${gateName}.status mismatch`);
+            if (bg.logSha256 !== undefined || ag.log_sha256 !== undefined) {
+              check(
+                typeof ag.log_sha256 === 'string' && ag.log_sha256.length === 64 && ag.log_sha256 === bg.logSha256,
+                `fresh_baseline_${gateName}_log_sha`,
+                `freshBaselineGates.${gateName}.logSha256 mismatch`,
+              );
+            }
+            if (bg.command !== undefined && Array.isArray(ag.argv)) {
+              check(ag.argv.join(' ') === bg.command, `fresh_baseline_${gateName}_cmd`, `freshBaselineGates.${gateName}.command mismatch`);
+            }
+            if (bg.startedAt !== undefined) check(ag.started_at === bg.startedAt, `fresh_baseline_${gateName}_started`, `freshBaselineGates.${gateName}.startedAt mismatch`);
+            if (bg.finishedAt !== undefined) check(ag.finished_at === bg.finishedAt, `fresh_baseline_${gateName}_finished`, `freshBaselineGates.${gateName}.finishedAt mismatch`);
+            if (bg.cwd !== undefined) check(ag.cwd === bg.cwd, `fresh_baseline_${gateName}_cwd`, `freshBaselineGates.${gateName}.cwd mismatch`);
+          }
+        }
       }
     }
     for (const gateName of ['G1', 'G2', 'G3', 'G4']) {
@@ -528,6 +585,8 @@ export async function validateQualificationInputs(inputs, options = {}) {
 
     const manifest = await readVerifiedJson('manifestPath', 'manifestSha256', 'manifest');
     const captureResult = await readVerifiedJson('captureResultPath', 'captureResultSha256', 'capture_result');
+    const acceptanceReceipt = await readVerifiedJson('acceptancePath', 'acceptanceSha256', 'original_acceptance');
+    const verdictReceipt = await readVerifiedJson('verdictPath', 'verdictSha256', 'original_verdict');
 
     // Raw install/build logs
     for (const [key, label] of [
@@ -619,6 +678,68 @@ export async function validateQualificationInputs(inputs, options = {}) {
       check(manifest.trackedStatusAfter === '', 'manifest_status_after', 'manifest.trackedStatusAfter must be empty');
       check(manifest.build?.trackedStatusBefore === '', 'build_status_before', 'manifest.build.trackedStatusBefore must be empty');
       check(manifest.build?.trackedStatusAfter === '', 'build_status_after', 'manifest.build.trackedStatusAfter must be empty');
+
+      // Cross-check historical acceptance.json, verdict.json, and A1/A2/A3 receipts
+      for (const [recName, rec] of [
+        ['acceptance', acceptanceReceipt],
+        ['verdict', verdictReceipt],
+      ]) {
+        if (!rec) continue;
+        check(rec.verdict === 'pass', `original_${recName}_verdict`, `original ${recName}.verdict must be pass`);
+        check(rec.sourceCommit === expectedOriginalCommit, `original_${recName}_source_commit`, `original ${recName}.sourceCommit mismatch`);
+        check(rec.manifestPath === origProv.manifestPath, `original_${recName}_manifest_path`, `original ${recName}.manifestPath mismatch`);
+        check(rec.manifestSha256 === origProv.manifestSha256, `original_${recName}_manifest_sha`, `original ${recName}.manifestSha256 mismatch`);
+        const a1 = rec.gates?.A1;
+        const a2 = rec.gates?.A2;
+        const a3 = rec.gates?.A3;
+        if (check(a1 && typeof a1 === 'object', `original_${recName}_A1_missing`, `original ${recName}.gates.A1 missing`)) {
+          check(a1.command === EXPECTED_A1_COMMAND, `original_${recName}_A1_cmd`, `original ${recName}.gates.A1.command mismatch`);
+          check(a1.exitCode === 0 && a1.signal === null, `original_${recName}_A1_exit`, `original ${recName}.gates.A1 exitCode/signal invalid`);
+          check(a1.logPath === origProv.installLogPath && a1.logSha256 === origProv.installLogSha256, `original_${recName}_A1_log`, `original ${recName}.gates.A1 log mismatch`);
+          if (installGate) {
+            check(a1.startedAt === installGate.startedAt && a1.finishedAt === installGate.finishedAt, `original_${recName}_A1_time`, `original ${recName}.gates.A1 timestamps mismatch`);
+          }
+        }
+        if (check(a2 && typeof a2 === 'object', `original_${recName}_A2_missing`, `original ${recName}.gates.A2 missing`)) {
+          check(a2.command === EXPECTED_A2_COMMAND, `original_${recName}_A2_cmd`, `original ${recName}.gates.A2.command mismatch`);
+          check(a2.exitCode === 0 && a2.signal === null, `original_${recName}_A2_exit`, `original ${recName}.gates.A2 exitCode/signal invalid`);
+          check(a2.logPath === origProv.buildLogPath && a2.logSha256 === origProv.buildLogSha256, `original_${recName}_A2_log`, `original ${recName}.gates.A2 log mismatch`);
+          if (buildGate) {
+            check(a2.startedAt === buildGate.startedAt && a2.finishedAt === buildGate.finishedAt, `original_${recName}_A2_time`, `original ${recName}.gates.A2 timestamps mismatch`);
+          }
+        }
+        if (check(a3 && typeof a3 === 'object', `original_${recName}_A3_missing`, `original ${recName}.gates.A3 missing`)) {
+          check(a3.exitCode === 0, `original_${recName}_A3_exit`, `original ${recName}.gates.A3.exitCode must be 0`);
+          check(a3.manifestSha256 === origProv.manifestSha256, `original_${recName}_A3_manifest_sha`, `original ${recName}.gates.A3.manifestSha256 mismatch`);
+          check(a3.sourceCommit === expectedOriginalCommit, `original_${recName}_A3_source_commit`, `original ${recName}.gates.A3.sourceCommit mismatch`);
+          check(typeof a3.command === 'string' && a3.command.length > 0, `original_${recName}_A3_cmd`, `original ${recName}.gates.A3.command missing`);
+          check(typeof a3.helperCommit === 'string' && a3.helperCommit.length > 0, `original_${recName}_A3_helper`, `original ${recName}.gates.A3.helperCommit missing`);
+          const a3End = a3.endedAt ?? a3.finishedAt;
+          check(
+            Number.isFinite(Date.parse(a3.startedAt)) && Number.isFinite(Date.parse(a3End)) && Date.parse(a3.startedAt) <= Date.parse(a3End),
+            `original_${recName}_A3_time`,
+            `original ${recName}.gates.A3 timestamps invalid`,
+          );
+        }
+      }
+      if (acceptanceReceipt && verdictReceipt) {
+        check(
+          JSON.stringify({
+            verdict: acceptanceReceipt.verdict,
+            sourceCommit: acceptanceReceipt.sourceCommit,
+            manifestSha256: acceptanceReceipt.manifestSha256,
+            gates: acceptanceReceipt.gates,
+          }) ===
+            JSON.stringify({
+              verdict: verdictReceipt.verdict,
+              sourceCommit: verdictReceipt.sourceCommit,
+              manifestSha256: verdictReceipt.manifestSha256,
+              gates: verdictReceipt.gates,
+            }),
+          'original_acceptance_verdict_mismatch',
+          'original acceptance.json and verdict.json disagree',
+        );
+      }
 
       // R1: Resolved dependency closure provenance (lockfile text alone is explicitly insufficient)
       const depClosure = origProv.dependencyClosure ?? manifest.dependencyClosure ?? null;
@@ -890,7 +1011,10 @@ export function createReceiveMeterServer() {
         // Non-JSON-RPC body.
       }
       bucket.receivedEvents.push(event);
-      if (activePhase === 'positiveControl' && req.method === 'GET' && url.pathname === '/__meter_control__/ping') {
+      if (activePhase === 'positiveControl' && req.method === 'GET' && url.pathname === '/__meter_control__/page') {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<!doctype html><html><body>meter-control</body></html>');
+      } else if (activePhase === 'positiveControl' && req.method === 'GET' && url.pathname === '/__meter_control__/ping') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, control: 'http' }));
       } else {
@@ -976,6 +1100,7 @@ export function combineLedgerWithMeter(attemptLedger, listenerSnapshot) {
       modelAttempts: attemptLedger.modelAttempts,
       approvalAttempts: attemptLedger.approvalAttempts,
       budgetAttempts: attemptLedger.budgetAttempts,
+      controlPingsReceived: listenerSnapshot.receivedEvents.filter(e => e.kind === 'http' && e.pathname === '/__meter_control__/ping').length,
       receivedModelCalls: listenerSnapshot.receivedEvents.filter(e => e.model).length,
       receivedApprovalCalls: listenerSnapshot.receivedEvents.filter(e => e.approval).length,
       receivedBudgetCalls: listenerSnapshot.receivedEvents.filter(e => e.budget).length,
@@ -995,6 +1120,7 @@ export function validateR2Evidence(ledgers) {
   assert(positiveControl.http.attempted >= 1, 'positiveControl HTTP attempt required');
   assert.equal(positiveControl.http.blocked, 0, 'positiveControl HTTP must not be blocked');
   assert(positiveControl.http.received >= 1, 'positiveControl HTTP receive meter sensitivity failed (received=0)');
+  assert(positiveControl.categories.controlPingsReceived >= 1, 'positiveControl HTTP /ping receive meter sensitivity failed');
   assert(positiveControl.ws.attempted >= 1, 'positiveControl WS attempt required');
   assert.equal(positiveControl.ws.blocked, 0, 'positiveControl WS must not be blocked');
   assert(positiveControl.ws.upgradeReceived >= 1, 'positiveControl WS upgrade meter sensitivity failed');
@@ -1034,11 +1160,20 @@ export function createTransportPolicy({ origin, assetFiles, reads, mutations, mo
       const url = new URL(urlString, origin);
       const baseCat = classifyTransportTarget(url);
       if (mode === 'positiveControl') {
-        if (method === 'GET' && url.origin === origin && url.pathname === '/__meter_control__/ping') {
+        if (method === 'GET' && url.origin === origin && (url.pathname === '/__meter_control__/page' || url.pathname === '/__meter_control__/ping')) {
           return { action: 'pass_to_listener' };
         }
         ledger.httpBlocked++;
         return { action: 'abort', reason: 'positive-control-unexpected-http' };
+      }
+
+      if (mode === 'safetySelfTest' && method === 'GET' && url.origin === origin && url.pathname === '/') {
+        return {
+          action: 'fulfill',
+          status: 200,
+          contentType: 'text/html',
+          body: '<!doctype html><html><body>safety-self-test</body></html>',
+        };
       }
 
       if (url.origin !== origin) {
@@ -1416,6 +1551,7 @@ async function runCli() {
     const posContext = await createBoundContext('positiveControl', positiveLedger);
     try {
       const posPage = await posContext.newPage();
+      await posPage.goto(`${origin}/__meter_control__/page`, { waitUntil: 'domcontentloaded' });
       const posResult = await posPage.evaluate(async origin => {
         const httpRes = await fetch(`${origin}/__meter_control__/ping`);
         const wsOk = await new Promise(resolveWs => {
@@ -1438,6 +1574,7 @@ async function runCli() {
     const safetyContext = await createBoundContext('safetySelfTest', safetyLedger);
     try {
       const safetyPage = await safetyContext.newPage();
+      await safetyPage.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
       const denied = await safetyPage.evaluate(async origin => {
         const r1 = await fetch(`${origin}/rpc`, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'gates.approve', params: {} }) }).then(() => false, () => true);
         const r2 = await fetch(`${origin}/v1/responses`, { method: 'POST', body: '{}' }).then(() => false, () => true);

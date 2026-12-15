@@ -10546,3 +10546,14 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
     3. Playwright `1.65.1` resolved Chromium executable `/home/moe/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome` is missing on disk (`ENOENT`).
 - `P3` (`--locale en`) and `P4` (`--locale ar`) were NOT run.
 
+### 2026-12-15-playwright-qualification — Bounded repair iteration 1 (`REVIEW-003` F1–F5)
+
+- Closed `REVIEW-003` findings `F1`–`F5` in `qualify.mjs` (SHA256 `cefd208068540794740beb45267b0dd199ef896ab289af1a8b6a9a69c0e5f959`) and `qualification.test.mjs` (SHA256 `84eec6765a9ff7e8c650d3040a468c39f5fc7bc13b9ece374256341b5716ddc3`); `inputs.json` untouched (`c6aec07b5dd7a5aa9b25666cd316ae5099643932eb4332bd00e961a6576a4227`):
+  - `F1`: `positiveControl` navigates to same-origin `${origin}/__meter_control__/page` (served HTML by local meter listener; `validateR2Evidence` separately requires `controlPingsReceived >= 1`) and `safetySelfTest` navigates to locally fulfilled same-origin `${origin}/` instead of `about:blank`.
+  - `F2`: `validateQualificationInputs` parses `freshBaselineGates.artifactPath` JSON and cross-checks `commit`, `verdict`, `run_id`, `timestamp`, and `G1`–`G4` `exit_code`, `status`, `commit`, `log_sha256`, `argv`, `started_at`, `finished_at`, `cwd`.
+  - `F3`: `validateQualificationInputs` verifies historical `acceptancePath`/`verdictPath` SHA256s and cross-checks `verdict`, `sourceCommit`, `manifestPath`, `manifestSha256`, and `gates.A1`/`A2`/`A3`.
+  - `F4`: Added all missing `R1` negative mutation controls to `qualification.test.mjs` (contradicting baseline `acceptance.json`, tampered `acceptance.json`/`A3`, `consumerTrees` mismatch, `manifest`/`captureResult`/`install.log` tampering, install/build order inversion, missing asset & missing `index.html`, source file mode mismatch, Playwright entry/packageFiles/version tampering).
+  - `F5`: Removed dead `resolveDependencyDir` and read workspace packages dynamically from `pnpm-workspace.yaml` in `discoverBuildInputs` with fixed-point source scanning.
+- Node-only `implementer-selfcheck` `P1` (`timeout --signal=TERM --kill-after=10s 120s env -i HOME=/home/moe PATH=/usr/bin:/bin /usr/bin/node --test bridge-io/policy/2026-12-15-playwright-qualification/qualification.test.mjs`): **4/4 passed** (exit `0`, log at `bridge-io/policy/2026-12-15-playwright-qualification/runs/implementer-selfcheck/p1-repair-iter1.log`, SHA256 `e7e8afed56dc1b60d572e987acd87edb6801dfe50a265562f9827483109b2486`). `P2`–`P4` were NOT run.
+
+
