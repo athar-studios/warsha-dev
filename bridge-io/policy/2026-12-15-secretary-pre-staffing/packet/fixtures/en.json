@@ -1,0 +1,33 @@
+{
+  "schema": "warsha-secretary-fixture/v1",
+  "locale": "en",
+  "topic_order": [
+    "audience",
+    "problem",
+    "status_quo_alternative",
+    "direction_and_scope",
+    "constraints",
+    "success_criteria",
+    "non_goals"
+  ],
+  "create_pending": {
+    "name": "Pomodoro Focus Timer",
+    "description": "Build a clean single-page Pomodoro focus timer with 25-minute countdown, start/pause/reset controls, and visual end alert.",
+    "language": "en",
+    "confinement": null,
+    "approval_mode": null,
+    "repo_path": null,
+    "repo_url": null
+  },
+  "budget_cents": 500,
+  "seed_idea": null,
+  "answers": [
+    "Students and remote developers who need a distraction-free browser study and work timer.",
+    "Existing timer tabs are cluttered with accounts, ads, and distracting notifications during deep focus blocks.",
+    "People currently use phone timers or noisy websites, which break concentration and lack a clean desktop visual cue.",
+    "A single-page web timer with a 25:00 countdown display, Start, Pause, and Reset buttons, and a clear visual alert when time reaches 00:00.",
+    "Plain local HTML, CSS, and JavaScript with zero external network dependencies, offline-capable, and responsive on desktop and mobile viewports.",
+    "A user can open the page, start a 25-minute session, pause and reset reliably, and immediately notice the completion alert at zero.",
+    "No user accounts, no cloud sync, no sound packs, no analytics tracking, and no multi-user workspaces in v1."
+  ]
+}

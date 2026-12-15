@@ -1,0 +1,16 @@
+{
+  "schema": "warsha-checkpoint/v1",
+  "seq": 2,
+  "phase": "implement",
+  "run_id": "2026-12-15-secretary-pre-staffing",
+  "source_commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
+  "worktree": {
+    "path": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-pre-staffing-impl",
+    "branch": "secretary-pre-staffing-impl",
+    "base_commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
+    "clean_before_packet_edits": true
+  },
+  "allowed_write_root": "bridge-io/policy/2026-12-15-secretary-pre-staffing/",
+  "summary": "Implementer begins packet implementation per PLAN.v4 literally, including M1 binary-manifest RO mount outside /packet, preflight exit-2 discipline, quoted agent_role usage key, frozen EN/AR fixtures, validate.mjs, 13 negative controls, packet inside/preflight/collector/proxy/run scripts and wrappers. No build, live daemon, bwrap run, network/model call, push, merge, source/config edit, or root doc edit in this phase.",
+  "permitted_test_execution": "node --test bridge-io/policy/2026-12-15-secretary-pre-staffing/negative-controls.mjs only"
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "warsha-checkpoint/v1",
+  "seq": 1,
+  "phase": "plan",
+  "run_id": "2026-12-15-secretary-pre-staffing",
+  "source_commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
+  "plan": {
+    "path": "bridge-io/policy/2026-12-15-real-project-intake/PLAN.v4.json",
+    "sha256": "519b31f55a22f50b56cd1e6f1afc1f5a9da3d853ed9f5324cd3c513e86e709d8",
+    "revision": 4
+  },
+  "independent_review_v3": {
+    "sha256": "4fdc3b69bd9d60ee7455e9fe80f977a1a47edf3d3a09079cef7c08677e136a0e",
+    "verdict": "CLEAR for implementation (subject to M1 bwrap RO-mount fix + preflight node/git/keyring checks + agent_role key note)"
+  },
+  "summary": "Frozen plan for a real loopback daemon Secretary interview to proposed staffing, zero runs, actual process restart preserving project/transcript/SpecKit/roster, then stop before owner staffing decision. No generated-code or full-objective claim.",
+  "executed_by_implementer": {
+    "build": false,
+    "live_daemon": false,
+    "acceptance_gates": false
+  }
+}

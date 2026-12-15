@@ -1,0 +1,15 @@
+{
+  "config": {
+    "role": "secretary",
+    "targets": [
+      {
+        "provider_id": "mock",
+        "model_id": "mock-model",
+        "weight": 100
+      }
+    ],
+    "fallback_enabled": false,
+    "budget_cents_per_run": null,
+    "daily_spend_cap_cents": null
+  }
+}

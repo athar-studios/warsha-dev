@@ -1,0 +1,29 @@
+{
+  "schema": "warsha-secretary-rootfs-spec/v1",
+  "run_id": "2026-12-15-secretary-pre-staffing",
+  "fresh_dir_bind": {
+    "source_placeholder": "<fresh-private-dir>",
+    "target": "/work",
+    "mode": "0700",
+    "recursive_copy": false
+  },
+  "directories": [
+    "/work/home",
+    "/work/config",
+    "/work/config/warsha",
+    "/work/data",
+    "/work/data/warsha",
+    "/work/evidence",
+    "/work/preflight"
+  ],
+  "runtime_dir": {
+    "target": "/run/user-private",
+    "mode": "0700",
+    "bus_socket_must_be_under": "/run/user-private"
+  },
+  "mount_notes": [
+    "The binary manifest is read-only mounted at /opt/warshad/binary-manifest.json (M1), never inside read-only /packet.",
+    "The packet directory is read-only mounted at /packet; evidence is written only under the bound fresh /work directory.",
+    "No host /home, host /run, or /sys bind is permitted."
+  ]
+}
