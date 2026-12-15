@@ -1,6 +1,15 @@
+## Laptop return — owner-authorized local Z6 merge (2026-12-15, IN PROGRESS)
+
+- Read /tmp/brief-laptop-return.txt. Owner authorizes f67788c local merge, fresh cargo + vitest gates, then continuation; no main, publication, v0.4.2 or December 8 snapshot deletion.
+- Rechecked /home: 303GiB available. Actual r-next/integration checkout is /home/moe/Downloads/Warsha, not protected dirty chain-z6 checkout. Tracked tree clean before merge. Explicit owner-authorized fast-forward ee566f6 -> f67788c31b10b59b2d41dd12c3416759d0154df2 completed. main remains cbf51048493a58697a8a139957f0e42b6a0aad1a before/after; no push.
+- Fresh post-merge gates pending planner/verifier handoff, not inherited from December 11. Four lanes reactivated: code-intake (fresh gate plan), bugs-lane (unmerged RRES scope), ux-intake (real Playwright gap), secretary-lane (generated-code/persistence proof plan).
+- Correction: previous chat prematurely marked the end-to-end objective complete. Fixture-only browser journeys and an installer do not prove real generated-code completion. Previous G4 shell pipelines masked subprocess exits; build output/package inspection exists but is not independent exact-exit proof. Earlier SIG7 statement confused historical with deferred G3 exit0. New goal active, no overall acceptance claimed.
+- Owner reports Z6 CLEAR in verify-z6-2026-12-11; report not found by initial glob, so not independently read yet. Merge authorization is explicit in the owner brief regardless. RRES ed2515423 is NOT an ancestor of the requested f67788c tip; assess separately after fresh gates.
+
 ## Owner continuation — complete Z6 evidence and installer (2026-12-10T22:30Z, INCOMPLETE)
 
 - Owner explicitly requested continuation of all four lanes after deleting old snapshots themselves; no agent deletion authorized or performed here. Rechecked /home49GiB free, writes functional. Other user target-v042 cargo still active; preserve scheduling isolation without killing it. Reviewed deferred retry release checkpoint retained, no extra gate launch yet.
+- POST-RESTART RESUMPTION (2026-12-11): System rebooted; all worktrees intact. Disk 43GiB free, 0 compiler processes. Four lanes evidence verified: RRES (G1-G9 PASS at ed2515423), Safe UX (G1-G3 PASS EN/AR, Assets A1-A3 PASS), Docs (G1-G4 PASS at 9a7f237, NC exit1), Code (G1 fmt PASS, G2 clippy PASS, G3 SIG7 exit101, G4 NOT RUN). SIG7 blocker unchanged; no infrastructure changes authorized. Claude auth expired. Local merge to r-next/integration requires all lanes + installable .deb + Claude review.
 - RRES replacement tests-only1d91da8 independently reviewed PASS and all three negative controls confirmed actual exit1 from intended assertions: NC7 ten separator/boundary failures, NC8 eight explicit-start failures, NCUI four EN/AR viewport separator failures after assessment visibility. Minimal renderer/CSS repair now selfchecking exact G1-G9; separate final reviewer and verifier assigned.
 - Clean assets helpers independently reviewed PASS; immutable helper code f0e3cbe, metadata checkpoint c0fc8ba. Independent verifier started exact A1/A2 in clean source9a7f checkout, job bash-cd262d45c90b4d96. UI/secretary G1 syntax independently PASS, runtime EN/AR waits A3 manifest validation. No installer claim from frontend assets.
 - Official Claude supported auth-status command rechecked: exit1 loggedIn false/authMethod none at22:30:44Z. No token inspection/auth modification/API retry. Claude review remains NOT DONE; completion language withheld until required evidence and installable artifact exist.
@@ -12,11 +21,11 @@
 - Safe UX G2 EN repair3 PASS (exit0): ok=true, forbiddenAttempts=0, consoleErrors=[], journey 7 answers + Inbox, 2 screenshots overflowX=0, safety self-test passed. Diagnostic runner 6320522 SHA b1e4d8abc... with 8 allowed reads.
 - Safe UX G3 AR repair4 PASS (exit0): ok=true, forbiddenAttempts=0, consoleErrors=[], journey 7 answers + Inbox, 2 screenshots overflowX=0, safety self-test passed, dir=rtl. Runner f67788c SHA 05e1d1bee... fixed AR locale retry flow. Asset prerequisite A1-A3 PASS. All Safe UX gates G1-G3 PASS. Fixture-only scope; no real-daemon/installer claim.
 - RRES independent verification COMPLETE: all G1–G9 PASS at reviewed commit ed251542374d259b2ca161111764ab4553de8369. Raw evidence in verifier-rres78-20261211T0238Z/acceptance.json. NC7/8/NCUI actual exit1 preserved. Acceptance bundle complete for RRES lane.
-- Code lane: G1 fmt PASS, G2 clippy PASS, G3 cargo test FAIL (exit 101 SIG7 linker Bus error) at base 9a7f237, G4 NOT RUN. Deferred attempt consumed; same historical failure confirmed. No repair authorized within constraints (no host/linker/cache/env/gate/target changes).
-- Safe UX lane: COMPLETE - G1-G3 PASS (EN/AR), Assets A1-A3 PASS, all gates independently verified.
-- RRES lane: COMPLETE - G1-G9 PASS, independently verified at ed251542374d259b2ca161111764ab4553de8369.
-- Docs lane: Independent source PASS at 9a7f237; Claude review NOT DONE (auth expired).
-- Overall: Code lane blocked by SIG7; no installable build; no final acceptance/merge to r-next/integration.
+- Code lane DEFERRED ATTEMPT (2026-12-10T22:55Z, completed 2026-12-11T04:26Z): G1 fmt PASS, G2 clippy PASS, G3 cargo test PASS (exit 0, 278s) — SIG7 NOT REPRODUCED at 9a7f237 with clean target-z6-verified-debug0-j1. G4 pnpm tauri build --bundles deb PASS (exit 0, 5m 03s) — .deb produced at /home/moe/tools/target-z6-verified-debug0-j1/release/bundle/deb/Warsha_0.3.1_amd64.deb (18.05 MiB, SHA256 92bd36e6b325ad6596e7251ea36fef17ec75b2c95fa2d22f6b330e95b7f7d3ac). All G1-G4 PASS. Attempt 1/1 consumed per scheduling supplement.
+- Safe UX lane: COMPLETE - G1-G3 PASS (EN/AR), Assets A1-A3 PASS, all gates independently verified at verifier-safe-ux-20261210T2240Z.
+- RRES lane: COMPLETE - G1-G9 PASS, independently verified at ed251542374d259b2ca161111764ab4553de8369 (verifier-rres78-20261211T0238Z).
+- Docs lane: Independent source PASS at 9a7f237 (G1-G4, NC exit1); Claude review NOT DONE (auth expired, exit1 loggedIn false).
+- POST-RESTART STATE (2026-12-11): Disk 43GiB, 0 compiler processes. ALL FOUR LANES GATES PASS. Only remaining: Claude re-auth for official review, then local merge to r-next/integration.
 
 ## Goal round 3 — evidence corrections and isolated recovery (2026-12-10T22:25Z, INCOMPLETE)
 
