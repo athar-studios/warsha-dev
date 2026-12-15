@@ -10533,3 +10533,16 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - Fixed `interview.start` mutation to return locale-aware fixtureError: Arabic for `ar` locale, English for `en` locale.
 - No assertion weakening, no fixture scope changes, deny-by-default preserved. All prior immutable evidence intact.
 - Ready for verifier re-run G3 AR.
+
+### 2026-12-15-playwright-qualification — Implementer delivery (pending independent review & verifier acceptance)
+
+- Branch `playwright-qualification-impl` from `f67788c31b10b59b2d41dd12c3416759d0154df2` in isolated worktree `.agents/worktrees/goal-round2-intake/.agents/worktrees/z6-safe-ux/.agents/worktrees/playwright-qualification-impl`; no production/package/lock edits, no builds/installs, no Chromium launches, `main` untouched.
+- Added `bridge-io/policy/2026-12-15-playwright-qualification/qualify.mjs` (SHA256 `b92a1f081a139b0bc99480fcec59930d1de7ac9a83e9a10ae7b1f6a5f06f7e22`), `qualification.test.mjs` (SHA256 `e9c91e27ee47bf8a255a78ece5dfcb9cde7a39cdf84d37ccd9cabc1520027915`), and candidate `inputs.json` (`candidate-unfrozen-for-reviewer`, SHA256 `c6aec07b5dd7a5aa9b25666cd316ae5099643932eb4332bd00e961a6576a4227`) implementing `PLAN.v2.md` R1/R2/R3 and preserving `f67788c` EN/AR journey assertions.
+- Node-only `implementer-selfcheck` (`browserLaunched=false`, NOT acceptance/independent verification):
+  - `P1` (`qualification.test.mjs`): 4/4 tests passed (exit `0`, synthetic R1 baseline + R1 negative controls + R2 independent local HTTP/WS receive meter & positive/negative sensitivity controls).
+  - `P2` (`qualify.mjs --selfcheck --preflight inputs.json`): failed closed as expected (exit `1`, `browserLaunched=false`, summary at `bridge-io/policy/2026-12-15-playwright-qualification/runs/implementer-selfcheck/2026-12-15T15-24-29.426Z-preflight-91240/summary.json`) due to real missing prerequisites on disk:
+    1. Historical `asset-provenance.json` (`7122b374...`) omits mandatory `tsconfig.json` from `sourceInputs`.
+    2. Historical `2026-12-11-z6-ui-assets` receipt lacks resolved dependency closure provenance (`dependencyClosure: null`).
+    3. Playwright `1.65.1` resolved Chromium executable `/home/moe/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome` is missing on disk (`ENOENT`).
+- `P3` (`--locale en`) and `P4` (`--locale ar`) were NOT run.
+
