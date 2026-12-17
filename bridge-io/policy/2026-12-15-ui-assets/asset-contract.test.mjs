@@ -17,6 +17,7 @@ import {
   SOURCE_COMMIT,
   SOURCE_ROOT_TREE,
   SOURCE_TREES,
+  STORE_DIR,
   WORKSPACE_IMPORTERS,
   expectedSourceInputs,
   git,
@@ -113,7 +114,7 @@ async function buildBaseManifest() {
     sourceInputs: expectedInputs,
     optionalConfigPresence: { '.npmrc': false, 'pnpmfile.cjs': false, '.pnpmfile.cjs': false, patches: false },
     dependencyClosure: {
-      storeDir: '/home/moe/.local/share/pnpm/store/v3',
+      storeDir: '/home/moe/.local/share/pnpm/store/v11',
       lockfileSha256: sha256(lockBytes),
       lockfileVersion: '9.0',
       importers: parsed.importers,
@@ -357,6 +358,18 @@ test('R5 bin normalization and real exec wrapper check reject spoofed comments a
     await writeFile(wrapper, originalWrapper);
     await writeFile(vitePkgPath, originalVitePkg);
   }
+});
+
+test('PLAN.v3 store/v11 contract pins offline store and rejects stale store/v3', async () => {
+  assert.equal(STORE_DIR, '/home/moe/.local/share/pnpm/store/v11');
+  assert(INSTALL_COMMAND.endsWith('--offline --frozen-lockfile --ignore-scripts --store-dir /home/moe/.local/share/pnpm/store/v11'));
+  const { manifest } = await buildBaseManifest();
+  const stale = clone(manifest);
+  stale.dependencyClosure.storeDir = '/home/moe/.local/share/pnpm/store/v3';
+  await assert.rejects(verifyManifest(stale, opts(stale)), /store v11/);
+  const staleCmd = clone(manifest);
+  staleCmd.install.command = INSTALL_COMMAND.replace('/store/v11', '/store/v3');
+  await assert.rejects(verifyManifest(staleCmd, opts(staleCmd)));
 });
 
 test('regression: exact source HEAD with dirty tracked bytes is rejected', async () => {

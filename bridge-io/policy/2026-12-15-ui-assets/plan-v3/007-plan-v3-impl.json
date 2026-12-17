@@ -1,0 +1,42 @@
+{
+  "schema": "warsha-run/v1",
+  "run_id": "2026-12-15-ui-assets",
+  "phase": "implement-plan-v3",
+  "seq": 7,
+  "updated_at": "2026-12-17T15:31:40.249Z",
+  "start_commit": "7fbe74808e795cd5b8fbf751f3cc192e4f7cad81",
+  "execution_authorized": false,
+  "plan": {
+    "version": 3,
+    "artifact": "/home/moe/Downloads/Warsha/.agents/worktrees/z6-ui-assets-next-plan/bridge-io/policy/2026-12-15-ui-assets/PLAN.v3.json",
+    "sha256": "59da36d0912fcb27b5285b97cd6c7353c28f65772b03e03b6dd1a18468453e28",
+    "target_store_dir": "/home/moe/.local/share/pnpm/store/v11",
+    "a1_command": "timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir /home/moe/.local/share/pnpm/store/v11"
+  },
+  "review_reference": {
+    "artifact": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/bridge-io/policy/2026-12-15-ui-assets/REVIEW-007.z6-review.20261217.json",
+    "sha256": "49160437f0b5911ba7885498868b952e8043f9e9b9d4a55809ad0a0cc974572c",
+    "verdict": "PASS_PLAN_V3_ONLY"
+  },
+  "prior_helper_pins_at_7fbe7480": {
+    "asset-contract.mjs": "916005fb8e5e054ef3564f74147ab44c0e272dd5721703f961e649b157a41331",
+    "asset-contract.test.mjs": "e7529bac6ff4c15165d56824bebbd46d773837d6b314f6c55249531b5078646a",
+    "assemble-provenance.mjs": "be32d6d9901369e741931f4e8f51d48d085bfee47c93a03c7a68598b051b4b80",
+    "verify-assets.mjs": "b0581965a541bff3357d179e07ad28a69c9c888193619e15075e585f4b90a845"
+  },
+  "scope": {
+    "allowed_edits": [
+      "bridge-io/policy/2026-12-15-ui-assets/asset-contract.mjs (STORE_DIR and INSTALL_COMMAND -> store/v11 only)",
+      "bridge-io/policy/2026-12-15-ui-assets/asset-contract.test.mjs (store/v11 alignment + v3 rejection control)",
+      "bridge-io/policy/2026-12-15-ui-assets/plan-v3/**"
+    ],
+    "unchanged_required": [
+      "repair1/**",
+      "repair2/**",
+      "repair3/**",
+      "assemble-provenance.mjs",
+      "verify-assets.mjs"
+    ]
+  },
+  "authorization": "lead bounded PLAN.v3 update after REVIEW-007 PASS_PLAN_V3_ONLY; A0 selfcheck + policy check only, no A1/A2/A2b/A3"
+}
