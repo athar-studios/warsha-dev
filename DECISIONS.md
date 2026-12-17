@@ -4477,3 +4477,17 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
   3. `scripts/verify-release-artifacts.mjs` is not changed (it already looks up by basename). The regression `scripts/test-release-checksums.mjs` runs the real step text extracted from the workflow, not a copy.
   4. The local v0.4.0 `dist/checksums.sha256` was regenerated from its 14 sibling assets (no self-entry), basenames only; the old file is kept as `/home/moe/tools/rel040/checksums-original.sha256` (outside `dist`). The 14 digests equal the original ones.
 - **Not run**: the GitHub workflow itself (no push/dispatch permitted).
+
+## D-RN-EXACT-CHROMIUM-1 — prerequisite planning boundary (2026-12-17)
+
+Freeze actual resolved Playwright1.49.1/core1.49.1 and tools1.65.1/core1.65.1, never unresolved core1.65.2. Lead explicitly expanded draft scope to mandatory CLI-injected FFmpeg1010/1013 only. No publisher checksum/size exists in local registry: preserve unknowns, distinguish observed TLS hash from publisher verification, require bounded reviewed fetch confinement before download. GC disabled in exclusive staging; no destructive rollback. RRES private cache preparation needs separate reviewed authority; host-cache creation alone cannot satisfy NCUI/G6. Planner does not execute this packet.
+
+D-RN-EXACT-CHROMIUM-2: Do not implement speculative CONNECT relay. Absolute Node/CLI entry excludes nested .bin wrappers but does not substitute for reachable closure audit. Native extractor lacks demonstrated hard aggregate quota. Record incompatibility; no silent safety weakening. Lead/owner must decide separate successor scope before any code/network.
+
+## D-RN-EXACT-CHROMIUM-3 — bounded HTTPS + offline extraction design (2026-12-17)
+
+Per explicit lead draft design authorization (not execution/network authorization), replace speculative native-CLI relay with pinned local CLI dry-run selection only, narrow bounded HTTPS fetch, and offline streamed ZIP extraction via python3 -I -S. Bounds govern application-admitted/written bytes, not kernel wire ingress; observed TLS SHA256 remains distinct from publisher checksums. RRES private HOME/XDG visibility stays separate unresolved.
+
+## D-RN-EXACT-CHROMIUM-4 — frozen dispatch-inputs.json pins (2026-12-17)
+
+Freeze exact dispatch-inputs.json (25d3fbca9b06159ee09ab36c951ce752ac32633b14b434d0bb6a018be639e106) binding PLAN.v3.json, original-pins.json, /usr/bin/node, /usr/bin/python3.14 -I -S 77-file closure, helpers at f16bc69e99ad4fc777d5b96618427e5231a04a24, expectedDryRunSha256, 6 selected primary URLs with empty preApprovedRedirects, observed-only trustAcceptance, RRES_UNRESOLVED_NOT_AUTHORIZED, and verifier-20261217T2000Z/stage path without creating stagingDir or executing B1-B3.

@@ -10533,3 +10533,13 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - Fixed `interview.start` mutation to return locale-aware fixtureError: Arabic for `ar` locale, English for `en` locale.
 - No assertion weakening, no fixture scope changes, deny-by-default preserved. All prior immutable evidence intact.
 - Ready for verifier re-run G3 AR.
+
+## 2026-12-17 exact Chromium prerequisite — planning only
+
+Isolated exact-chromium-prereq-plan at f67788c; PLAN.v1.json/state/checkpoint and actual local tool closure pins recorded under bridge-io/policy/2026-12-17-exact-chromium-prerequisite. Local CLI dry-runs only; no network downloads, browser launch, installs or consumer gates. Host-cache provisioning is separate from unresolved RRES private HOME/XDG visibility; execution withheld pending review and bounded network enforcement. UI-assets repair remains separate.
+
+2026-12-17 prerequisite v2: native CLI body-cap relay and DURING-extraction aggregate cap architecture not proven compatible. PLAN.v2 records concrete source evidence and stops implementation/network; smallest proposed successor replaces native download/extract with bounded HTTPS/offline extraction, requiring explicit scope decision first. Original plan/pins/checkpoint preserved; RRES visibility unresolved.
+
+2026-12-17 Chromium v3 draft: lead authorized draft-only switch to pinned CLI selection only + narrow bounded HTTPS downloader and offline bounded ZIP extractor. PLAN.v3 freezes 6 exact registry URL sets, TLS verification, pre-write application-byte/path/entry limits, and no-overwrite staging/promotion. Native downloader/relay withdrawn; execution/network remain withheld pending independent review; RRES visibility separate.
+
+2026-12-17 Chromium dispatch-inputs frozen (planning only): dispatch-inputs.json (25d3fbca9b06159ee09ab36c951ce752ac32633b14b434d0bb6a018be639e106) created and validated read-only against cache-prereq.mjs validateDispatchInputs at helpers commit f16bc69e99ad4fc777d5b96618427e5231a04a24 with 77-file python3 -I -S closure, dry-run SHA256 pins, 6 selected target URLs (preApprovedRedirects: []), trustAcceptance, and stagingDir path. B1/B2/B3 not executed; network and cache untouched.
