@@ -1,0 +1,9 @@
+{
+  "schema": "warsha-commissioning-checkpoint/v1",
+  "seq": 7,
+  "state_path": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v5-commissioning/state.json",
+  "state_sha256": "8c1f5d4e99a272f2a2d6fb24c491e621544b16a89f328b73e16e4b3ef472f044",
+  "manifest_sha256": "6e66df57b913e226e4f1953a1b148bcca7bc0e8ac768c6ae971789adbf56c01e",
+  "used_cycles": 0,
+  "runtime_executed": false
+}
