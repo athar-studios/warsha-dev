@@ -1,0 +1,47 @@
+{
+  "schema": "warsha-checkpoint/v1",
+  "seq": 6,
+  "phase": "implementation-v5",
+  "run_id": "2026-12-15-secretary-pre-staffing",
+  "timestamp": "2026-12-17T19:45:00Z",
+  "implementer": "agent:z6-doc-impl",
+  "reviewed_base_commit": "1cab391934122d873b53f2d6f3d83a0bff137852",
+  "plan_v5_sha256": "5d837d1bb1d754e04fac80d553d8d3fe5510203791a33031fad9f349c16d92ce",
+  "review_v5_sha256": "c3887233553491b8e454ebee7738bb9a206b5b3ceb687a5d8d4fa375bce50da9",
+  "authorization_v4_sha256": "520d5cca54852cff9d165ea5076f586325eff2b5df1b1f322f1f802394a795ef",
+  "authorization_v5_sha256": "b7698fe58078823e9cfbd04272e7a8d0a2d37ed55c6b6d11dbf02097e907354c",
+  "implementation_manifest_sha256": "de9e72226bcd745031bd27df803b6bb897acd119bb357496656fb6a98c09a75a",
+  "static_checks": {
+    "bash_inside_sh": "pass",
+    "bash_preflight_sh": "pass",
+    "bash_p1_preflight_sh": "pass",
+    "bash_l_en_sh": "pass",
+    "bash_l_ar_sh": "pass",
+    "node_negative_controls_mjs": "pass",
+    "node_validate_mjs": "pass",
+    "node_check_engineering_policy": "pass",
+    "git_diff_check": "pass"
+  },
+  "file_hashes": {
+    "packet/inside.sh": "83f15a27225583fb135ba52f2986d9a30bbfeca3da78835a1f74e13625425693",
+    "packet/preflight.sh": "2c14ffb801cae0cce4cb0e83b61cd0a242da3fd72ce407a75ba99cbd488fc777",
+    "packet/wrappers/P1_PREFLIGHT.sh": "d0a8d773c6cbdb02e6a0980ceaf9c4f0b81958c986e841ddad1043f0f16f4718",
+    "packet/wrappers/L_EN.sh": "9b81fee4bcdba480d3cba6544aeb6949a0a5d0f230e04d34e6bcd7ebde8a68b7",
+    "packet/wrappers/L_AR.sh": "91f0dde534ae8f9d85cc603f70aa0bc15009ba196bcd4b7c333fb47c1e360c7a",
+    "negative-controls.mjs": "ad7a05b4857154029346a5786d66b1ad84fa36b64818906e108e9aca2bfc4a25",
+    "packet/manifest.json": "de9e72226bcd745031bd27df803b6bb897acd119bb357496656fb6a98c09a75a"
+  },
+  "changes_summary": [
+    "Removed /usr/bin/dbus-run-session -- from P1_PREFLIGHT.sh, L_EN.sh, L_AR.sh bwrap argv",
+    "inside.sh: creates /run/user-private mode 0700 first, then launches dbus-daemon --session --fork --nopidfile --print-address=1 --print-pid=3 --address=unix:dir=/run/user-private 3>/run/user-private/dbus.pid, exports DBUS_SESSION_BUS_ADDRESS, registers EXIT INT TERM trap with DBUS_PID validation, then starts gnome-keyring-daemon --foreground --unlock --components=secrets",
+    "preflight.sh: lo_up now requires ifname=='lo', flags contains 'UP', operstate in {'UP','UNKNOWN'}; lo_addr parses ip -j addr JSON for local=='127.0.0.1' and prefixlen==8 with zero non-loopback addresses; added dbus_daemon_ok check for /usr/bin/dbus-daemon; added run_private_mode check for 0700; added dbus_addr_ok check for unix:path=/run/user-private/; tools key changed from dbus_run_session to dbus_daemon",
+    "negative-controls.mjs: mock fixture tools.dbus_run_session -> tools.dbus_daemon",
+    "packet/manifest.json: updated plan to PLAN.v5, added REVIEW.v5-plan.md, updated all modified file hashes"
+  ],
+  "option_b_clean_cycle": 1,
+  "used_cycles": 0,
+  "historical_budget_preserved_exhausted": true,
+  "runtime_executed": false,
+  "tests_executed": [],
+  "next_step": "Independent code-intake review of implementation diff + packet/manifest.json hashes before any verification commissioning. Root PROGRESS/DECISIONS recording remains with lead under packet-only write scope."
+}

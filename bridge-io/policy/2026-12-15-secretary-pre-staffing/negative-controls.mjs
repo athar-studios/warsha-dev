@@ -169,7 +169,7 @@ function buildPositiveEvidence(locale) {
       },
       tools: {
         bwrap: true,
-        dbus_run_session: true,
+        dbus_daemon: true,
         gnome_keyring_daemon: true,
         node: true,
         git: true,

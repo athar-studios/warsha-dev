@@ -33,5 +33,4 @@ exec /usr/bin/bwrap \
   WARSHA_REMOTE_BIND=localhost \
   PATH=/usr/bin:/bin \
   LANG=C.UTF-8 \
-  /usr/bin/dbus-run-session -- \
   /bin/sh /packet/inside.sh --preflight-only --out /work/preflight

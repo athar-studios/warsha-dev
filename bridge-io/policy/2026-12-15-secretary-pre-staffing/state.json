@@ -1,10 +1,10 @@
 {
   "schema": "warsha-run/v1",
   "run_id": "2026-12-15-secretary-pre-staffing",
-  "task": "Implement Secretary Real-Daemon Pre-Staffing packet per PLAN.v4 in an isolated clean worktree. This implementer phase writes only the packet and runs only the N1 validator self-check; it does not build warshad, launch a daemon, or execute P0/P1/L_EN/V_EN/L_AR/V_AR acceptance gates.",
-  "phase": "blocked",
-  "seq": 5,
-  "updated_at": "2026-12-17T15:12:00Z",
+  "task": "Implement Secretary Real-Daemon Pre-Staffing packet per PLAN.v5 in an isolated clean worktree. This implementer phase writes only the packet and runs only the N1 validator self-check; it does not build warshad, launch a daemon, or execute P0/P1/L_EN/V_EN/L_AR/V_AR acceptance gates.",
+  "phase": "implementation-v5",
+  "seq": 6,
+  "updated_at": "2026-12-17T19:45:00Z",
   "roles": {
     "planner": "agent:secretary-lane",
     "implementer": "agent:z6-doc-impl",
@@ -13,14 +13,27 @@
   },
   "source_commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
   "plan": {
-    "path": "bridge-io/policy/2026-12-15-real-project-intake/PLAN.v4.json",
-    "sha256": "519b31f55a22f50b56cd1e6f1afc1f5a9da3d853ed9f5324cd3c513e86e709d8",
-    "revision": 4
+    "path": "bridge-io/policy/2026-12-15-real-project-intake/PLAN.v5.json",
+    "sha256": "5d837d1bb1d754e04fac80d553d8d3fe5510203791a33031fad9f349c16d92ce",
+    "revision": 5
   },
-  "independent_review_v3": {
-    "path": "bridge-io/policy/2026-12-15-secretary-independent-review/REVIEW.v3.md",
-    "sha256": "4fdc3b69bd9d60ee7455e9fe80f977a1a47edf3d3a09079cef7c08677e136a0e",
-    "verdict": "CLEAR for implementation (subject to M1 bwrap RO-mount fix + preflight node/git/keyring checks + agent_role key note)"
+  "independent_review_v5": {
+    "path": "bridge-io/policy/2026-12-15-secretary-independent-review/REVIEW.v5-plan.md",
+    "sha256": "c3887233553491b8e454ebee7738bb9a206b5b3ceb687a5d8d4fa375bce50da9",
+    "verdict": "PASS_PLAN_V5 (authorizes bounded Option B implementation only; NOT runtime or P0-P5 verification authorization)"
+  },
+  "owner_authorization": {
+    "path": "bridge-io/policy/2026-12-17-secretary-process-incident/OWNER-AUTHORIZATION.004.json",
+    "sha256": "b7698fe58078823e9cfbd04272e7a8d0a2d37ed55c6b6d11dbf02097e907354c",
+    "option_b_clean_cycle": 1,
+    "used_cycles": 0,
+    "runtime_authorized": false,
+    "conditions": [
+      "Independent review PASS on PLAN.v5.json before implementation",
+      "Separate implementer modifies only authorized packet files",
+      "Independent review PASS on implementation diff before verification",
+      "Separate verifier executes 1 clean bounded cycle"
+    ]
   },
   "scope": {
     "allowed_files": [
@@ -39,9 +52,9 @@
     ]
   },
   "worktree": {
-    "path": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-pre-staffing-impl",
-    "branch": "secretary-pre-staffing-impl",
-    "base_commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
+    "path": "/home/moe/Downloads/Warsha/.agents/worktrees/z6-secretary-impl",
+    "branch": "z6-secretary-impl",
+    "base_commit": "1cab391934122d873b53f2d6f3d83a0bff137852",
     "mode": "git-worktree"
   },
   "binary_prerequisite": {
@@ -51,9 +64,10 @@
     "expected_effect": "P0_BINARY must exit 2 until a separate clean build supplies a provenance-verified manifest and binary."
   },
   "budget": {
-    "max_repair_iterations": 3,
-    "live_runs_planned": 2,
-    "live_runs_executed_by_implementer": 0,
+    "option_b_clean_cycle": 1,
+    "used_cycles": 0,
+    "historical_budget_preserved_exhausted": true,
+    "live_runs": 2,
     "vendor_spend": 0
   },
   "gates": [
@@ -106,7 +120,7 @@
   "handoff": {
     "to": ["agent:lead", "agent:code-intake"],
     "packet_path": "bridge-io/policy/2026-12-15-secretary-pre-staffing/",
-    "implementation_manifest_sha256": "a1376b1587bc53f813b9c5bff5e5186e89b3f905e0bdc2bb2239bc3303d13b7f",
+    "implementation_manifest_sha256": "de9e72226bcd745031bd27df803b6bb897acd119bb357496656fb6a98c09a75a",
     "live_acceptance_executed_by_implementer": false,
     "binary_prerequisite": "pending-separate-clean-build"
   },
@@ -125,9 +139,5 @@
     "runtime_or_tests_executed_this_attempt": false,
     "current_binary_manifest_sha256_static_only": "e5793398c531c9225b81f2ff55355fa2f9e486d9b5d9b51a6cc78131c182f8dd"
   },
-  "blocker": {
-    "kind": "out-of-scope",
-    "reason": "Frozen launcher starts dbus-run-session with XDG_RUNTIME_DIR=/run/user-private before inside.sh can create that directory. PLAN.v4 also requires the retained private bus address under that directory. Fixing bus bootstrap ordering requires a frozen launcher/command change or bus relaunch, neither authorized. The original log proves the missing-directory warning and subsequent SystemPrompter failure, not that the warning alone is fatal. No speculative keyring-only change is claimed as a fix.",
-    "needs": "Separate owner decision on frozen bus bootstrap/launcher ordering before any further implementation or verifier commissioning; independent review of this stop checkpoint."
-  }
+  "blocker": null
 }

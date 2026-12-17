@@ -37,5 +37,4 @@ exec timeout --signal=TERM --kill-after=10s 240s /usr/bin/bwrap \
   WARSHA_REMOTE_BIND=localhost \
   PATH=/usr/bin:/bin \
   LANG=C.UTF-8 \
-  /usr/bin/dbus-run-session -- \
   /bin/sh /packet/inside.sh --locale en --manifest /opt/warshad/binary-manifest.json --out /work/evidence

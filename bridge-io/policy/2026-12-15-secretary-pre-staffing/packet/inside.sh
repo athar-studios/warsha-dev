@@ -54,6 +54,7 @@ if [ "$mode" = "full" ]; then
   fi
 fi
 
+# Step 1: Create and chmod 0700 /run/user-private and work directories BEFORE any D-Bus or keyring startup
 mkdir -p \
   /run/user-private \
   /work/home \
@@ -69,6 +70,56 @@ chmod 0700 \
   /work/data/warsha \
   "$out_dir"
 
+# Verify /run/user-private mode is 0700
+run_private_mode=$(stat -c %a /run/user-private 2>/dev/null || printf '0')
+if [ "$run_private_mode" != "700" ]; then
+  echo "inside.sh: /run/user-private mode is not 0700" >&2
+  exit 2
+fi
+
+# Step 2: Start dbus-daemon, export DBUS_SESSION_BUS_ADDRESS, retain DBUS_PID for cleanup trap
+dbus_stderr="$out_dir/dbus-daemon.stderr"
+DBUS_SESSION_BUS_ADDRESS=$(/usr/bin/dbus-daemon --session --fork --nopidfile --print-address=1 --print-pid=3 --address=unix:dir=/run/user-private 3>/run/user-private/dbus.pid 2>"$dbus_stderr")
+dbus_start_status=$?
+
+# Validate DBUS_SESSION_BUS_ADDRESS
+if [ "$dbus_start_status" -ne 0 ] || [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
+  cat "$dbus_stderr" >&2
+  echo "inside.sh: dbus-daemon failed to start or produced empty address" >&2
+  exit 2
+fi
+
+case "$DBUS_SESSION_BUS_ADDRESS" in
+  unix:path=/run/user-private/*) ;;
+  *)
+    cat "$dbus_stderr" >&2
+    echo "inside.sh: DBUS_SESSION_BUS_ADDRESS does not begin with unix:path=/run/user-private/" >&2
+    exit 2
+    ;;
+esac
+
+export DBUS_SESSION_BUS_ADDRESS
+
+# Read DBUS_PID from /run/user-private/dbus.pid (written by --print-pid=3)
+DBUS_PID=""
+if [ -r /run/user-private/dbus.pid ]; then
+  DBUS_PID=$(cat /run/user-private/dbus.pid 2>/dev/null | tr -cd '0-9' || true)
+fi
+if [ -z "$DBUS_PID" ]; then
+  echo "inside.sh: DBUS_PID not available from /run/user-private/dbus.pid" >&2
+  exit 2
+fi
+
+# Register cleanup trap immediately upon starting dbus-daemon
+cleanup_dbus() {
+  if [ -n "$DBUS_PID" ]; then
+    kill "$DBUS_PID" 2>/dev/null || true
+    wait "$DBUS_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup_dbus EXIT INT TERM
+
+# Step 3: Start gnome-keyring-daemon --foreground --unlock --components=secrets fed via private pipe
 keyring_log="$out_dir/gnome-keyring.log"
 unlock_value=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 
@@ -83,14 +134,20 @@ unset unlock_value
 
 KEYRING_PID=""
 keyring_cleanup_pid=""
-cleanup_keyring() {
+
+# Update cleanup trap to include keyring cleanup
+cleanup_all() {
   if [ -n "$keyring_cleanup_pid" ]; then
     kill "$keyring_cleanup_pid" 2>/dev/null || true
   fi
   kill "$keyring_job_pid" 2>/dev/null || true
   wait "$keyring_job_pid" 2>/dev/null || true
+  if [ -n "$DBUS_PID" ]; then
+    kill "$DBUS_PID" 2>/dev/null || true
+    wait "$DBUS_PID" 2>/dev/null || true
+  fi
 }
-trap cleanup_keyring EXIT INT TERM
+trap cleanup_all EXIT INT TERM
 
 attempt=0
 while [ "$attempt" -lt 50 ]; do
@@ -106,9 +163,12 @@ done
 keyring_cleanup_pid=$KEYRING_PID
 export KEYRING_PID
 
-# Give the private bus a moment to publish the Secret Service names before the
-# read-only preflight probes them. Failure is still reported honestly by
-# preflight.sh as exit 2.
+# Update trap with KEYRING_PID
+trap cleanup_all EXIT INT TERM
+
+# Step 4: Give the private bus a moment to publish the Secret Service names
+# before the read-only preflight probes them. Failure is still reported honestly
+# by preflight.sh as exit 2.
 sleep 1
 
 /bin/sh /packet/preflight.sh "$out_dir/preflight.json"

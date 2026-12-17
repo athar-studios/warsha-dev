@@ -3,35 +3,36 @@
   "run_id": "2026-12-15-secretary-pre-staffing",
   "source_commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
   "plan": {
-    "path": "bridge-io/policy/2026-12-15-real-project-intake/PLAN.v4.json",
-    "sha256": "519b31f55a22f50b56cd1e6f1afc1f5a9da3d853ed9f5324cd3c513e86e709d8",
-    "revision": 4
+    "path": "bridge-io/policy/2026-12-15-real-project-intake/PLAN.v5.json",
+    "sha256": "5d837d1bb1d754e04fac80d553d8d3fe5510203791a33031fad9f349c16d92ce",
+    "revision": 5
   },
-  "independent_review_v3": {
-    "path": "bridge-io/policy/2026-12-15-secretary-independent-review/REVIEW.v3.md",
-    "sha256": "4fdc3b69bd9d60ee7455e9fe80f977a1a47edf3d3a09079cef7c08677e136a0e"
+  "independent_review_v5": {
+    "path": "bridge-io/policy/2026-12-15-secretary-independent-review/REVIEW.v5-plan.md",
+    "sha256": "c3887233553491b8e454ebee7738bb9a206b5b3ceb687a5d8d4fa375bce50da9"
   },
   "notes": [
     "M1: binary manifest is read-only mounted at /opt/warshad/binary-manifest.json outside /packet.",
     "packet/proxy.mjs is the audit proxy named proxy in PLAN.v4 frozen_paths; lead alias audit-proxy.mjs refers to this same file and is not duplicated.",
-    "prerequisites/binary-manifest.json is intentionally absent pending a separate clean build; P0 must exit 2 until supplied."
+    "prerequisites/binary-manifest.json is intentionally absent pending a separate clean build; P0 must exit 2 until supplied.",
+    "PLAN.v5 changes: removed /usr/bin/dbus-run-session from bwrap argv; inside.sh now launches dbus-daemon --session --address=unix:dir=/run/user-private after creating mode 0700 /run/user-private; preflight.sh fixes lo operstate/flags and ip -j addr prefixlen checks; tools key changed from dbus_run_session to dbus_daemon."
   ],
   "files": {
-    "negative-controls.mjs": "2079a3e98cabe6a2d58e77a18968073dc15e06a6c2992597e58fde4206272a5c",
+    "negative-controls.mjs": "ad7a05b4857154029346a5786d66b1ad84fa36b64818906e108e9aca2bfc4a25",
     "validate.mjs": "dc6620b245b9b0f2fd61953f687dc9762c7eaab3873bbe3460b00a5086510e84",
     "prerequisites/README.md": "74a05c10cdf327b3789f5f56a8561e239e91226ab3cb35e7768df7133dede9b5",
     "packet/collector.mjs": "d9032c1676998e2bb7923ff5afffd4a349d30b8b4ac158c10b0a9f00cbef7246",
     "packet/fixtures/ar.json": "614f34ea66bd70a191f56cdf412df4b18474bd05dd128fc580a5ac94cab1bb46",
     "packet/fixtures/en.json": "89c548779aa4260f369a80bb8be079531d58a975641a1d9a3b8b8e23f247db55",
     "packet/fixtures/roles-set.json": "09e51a5a30c4244bad1bbfcf13df5c17157400ee7e575cd2cd3b1315ad68f162",
-    "packet/inside.sh": "becc234b67236791ca155c5064b01f7fc56cd8d42cdaee4f2a13f88158797b39",
-    "packet/preflight.sh": "835b4988bdbcfed653c600657d3ff257f791a9801bf0c9c9c486b6776f0ed12d",
+    "packet/inside.sh": "83f15a27225583fb135ba52f2986d9a30bbfeca3da78835a1f74e13625425693",
+    "packet/preflight.sh": "2c14ffb801cae0cce4cb0e83b61cd0a242da3fd72ce407a75ba99cbd488fc777",
     "packet/prepare-rootfs.sh": "70e57c27ea9cc1c496dc7dd13a8c9c62dd017b37b8bffb315ee42582963e2518",
     "packet/proxy.mjs": "51919bc31debc03087d56d368deb45c8e0758bb24a14082f908f12c539cd1a59",
     "packet/rootfs-spec.json": "2ebc37754db988d695397bd910a79b91096d3e5cf0ad722f31f99863a34d40a2",
     "packet/run.mjs": "e8425f3ca785131e39254dc9b86ef50f69fe27d6c4c0f97d5d1aacec611fdac1",
-    "packet/wrappers/L_AR.sh": "78541dc83d306f6c3c78b77467ba7325a406f1467c523fd24396ae23fcbf7d9b",
-    "packet/wrappers/L_EN.sh": "94ac8d8fa38aea6ca25934b95acee3e37bb4c4ab27482b612be2dc8c76e9503f",
-    "packet/wrappers/P1_PREFLIGHT.sh": "a54915417f63bbdfb26babf587bd96d017e4ae5f332b74019de9d56b5a9a8152"
+    "packet/wrappers/L_AR.sh": "91f0dde534ae8f9d85cc603f70aa0bc15009ba196bcd4b7c333fb47c1e360c7a",
+    "packet/wrappers/L_EN.sh": "9b81fee4bcdba480d3cba6544aeb6949a0a5d0f230e04d34e6bcd7ebde8a68b7",
+    "packet/wrappers/P1_PREFLIGHT.sh": "d0a8d773c6cbdb02e6a0980ceaf9c4f0b81958c986e841ddad1043f0f16f4718"
   }
 }
