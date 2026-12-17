@@ -400,6 +400,7 @@ def verify_ancestor_and_realpath_dir(dest_real, rel_parts):
             except FileExistsError:
                 st = os.lstat(cur)
             else:
+                os.chmod(cur, 0o755)
                 st = os.lstat(cur)
         if stat.S_ISLNK(st.st_mode):
             raise ExtractError("SYMLINK_ANCESTOR", f"Symlink detected at directory component: {cur}")

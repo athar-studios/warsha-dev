@@ -424,13 +424,35 @@ export function validateDispatchInputs(inputsPath, overrides = null) {
     throw new HelperError('INVALID_PYTHON_ARGS', 'runtime.python.args must be ["-I", "-S"]');
   }
 
-  if (rt.pythonClosure !== undefined) {
-    if (typeof rt.pythonClosure !== 'object' || rt.pythonClosure === null || Array.isArray(rt.pythonClosure)) {
-      throw new HelperError('INVALID_PYTHON_CLOSURE', 'runtime.pythonClosure must be a map of path -> sha256');
+  const requireClosurePins = !overrides?.allowNonStandardPlanAndPins || overrides?.requireClosurePins !== false;
+  const sha256HexRe = /^[0-9a-f]{64}$/;
+  if (rt.pythonClosure === undefined || rt.pythonClosure === null) {
+    if (requireClosurePins) {
+      throw new HelperError('MISSING_PYTHON_CLOSURE', 'runtime.pythonClosure is required in production mode');
     }
-    for (const [modPath, modSha] of Object.entries(rt.pythonClosure)) {
+  } else if (Array.isArray(rt.pythonClosure)) {
+    if (rt.pythonClosure.length === 0) {
+      throw new HelperError('EMPTY_PYTHON_CLOSURE', 'runtime.pythonClosure must not be empty');
+    }
+    for (const item of rt.pythonClosure) {
+      if (!item || typeof item !== 'object' || typeof item.path !== 'string' || typeof item.sha256 !== 'string' || !sha256HexRe.test(item.sha256)) {
+        throw new HelperError('INVALID_PYTHON_CLOSURE', 'runtime.pythonClosure array entries must contain path and 64-hex sha256');
+      }
+      verifyPinnedFile({ path: item.path, sha256: item.sha256 }, `pythonClosure:${item.path}`);
+    }
+  } else if (typeof rt.pythonClosure === 'object') {
+    const entries = Object.entries(rt.pythonClosure);
+    if (entries.length === 0) {
+      throw new HelperError('EMPTY_PYTHON_CLOSURE', 'runtime.pythonClosure must not be empty');
+    }
+    for (const [modPath, modSha] of entries) {
+      if (typeof modSha !== 'string' || !sha256HexRe.test(modSha)) {
+        throw new HelperError('INVALID_PYTHON_CLOSURE', `runtime.pythonClosure[${modPath}] must be a 64-hex sha256`);
+      }
       verifyPinnedFile({ path: modPath, sha256: modSha }, `pythonClosure:${modPath}`);
     }
+  } else {
+    throw new HelperError('INVALID_PYTHON_CLOSURE', 'runtime.pythonClosure must be a non-empty object map or array');
   }
 
   const requiredHelpers = ['cachePrereqMjs', 'extractBoundedPy', 'renameNoreplaceC', 'renameNoreplace'];
@@ -470,6 +492,14 @@ export function validateDispatchInputs(inputsPath, overrides = null) {
     verifyPinnedFile({ path: pSet.browsersJsonPath, sha256: pSet.browsersJsonSha256 }, `browsers.json:${pSet.version}`);
     if (origSet.browsersJson?.sha256 && pSet.browsersJsonSha256 !== origSet.browsersJson.sha256) {
       throw new HelperError('PIN_DRIFT', `browsers.json SHA256 mismatch with original-pins for ${pSet.version}`);
+    }
+    if (requireClosurePins) {
+      if (typeof pSet.expectedDryRunSha256 !== 'string' || !sha256HexRe.test(pSet.expectedDryRunSha256)) {
+        throw new HelperError(
+          'MISSING_EXPECTED_DRY_RUN_SHA256',
+          `playwrightSets[${pSet.version}].expectedDryRunSha256 must be a 64-hex SHA256`
+        );
+      }
     }
     // Verify entire original-pins packageClosure (regular files, bytes, SHA256)
     for (const pkg of origSet.packageClosure || []) {
@@ -606,9 +636,9 @@ function saveLedger(evidenceDir, ledger) {
   atomicWriteJson(ledgerPathFor(evidenceDir), ledger);
 }
 
-function assertWatchdogsRemaining(ledger, budget, runStartMs) {
-  const elapsedSec = (Date.now() - runStartMs) / 1000;
-  if (Number(ledger.activeSecondsTotal || 0) + elapsedSec > budget.total_active_seconds) {
+function assertWatchdogsRemaining(priorRunActiveSeconds, budget, runStartMs) {
+  const currentRunElapsedSeconds = (Date.now() - runStartMs) / 1000;
+  if (Number(priorRunActiveSeconds || 0) + currentRunElapsedSeconds > budget.total_active_seconds) {
     throw new HelperError(
       'OUTER_WATCHDOG_EXHAUSTED',
       `Shared outer watchdog (${budget.total_active_seconds}s) exhausted`
@@ -761,6 +791,13 @@ function runDryRunCheck(ctx, ledger, overrides = null) {
       );
     }
     const stdoutSha256 = crypto.createHash('sha256').update(proc.stdout || '', 'utf8').digest('hex');
+    const requireDryRunPin = !overrides?.allowNonStandardPlanAndPins || overrides?.requireClosurePins !== false;
+    if (requireDryRunPin && !pSet.expectedDryRunSha256) {
+      throw new HelperError(
+        'MISSING_EXPECTED_DRY_RUN_SHA256',
+        `playwrightSets[${pSet.version}].expectedDryRunSha256 is required`
+      );
+    }
     if (pSet.expectedDryRunSha256 && stdoutSha256 !== pSet.expectedDryRunSha256) {
       throw new HelperError(
         'CLI_DRY_RUN_DRIFT',
@@ -787,7 +824,8 @@ export async function runPreflight({ inputsPath, evidenceDir }, overrides = null
 
   const ctx = validateDispatchInputs(inputsPath, overrides);
   const ledger = loadOrInitLedger(absEvidence);
-  assertWatchdogsRemaining(ledger, ctx.budget, runStartMs);
+  const priorRunActiveSeconds = Number(ledger.activeSecondsTotal || 0);
+  assertWatchdogsRemaining(priorRunActiveSeconds, ctx.budget, runStartMs);
 
   // Verify Python -I -S works with extract-bounded.py
   const pyCheck = childProcess.spawnSync(
@@ -813,7 +851,7 @@ export async function runPreflight({ inputsPath, evidenceDir }, overrides = null
   const dryRuns = runDryRunCheck(ctx, ledger, overrides);
 
   const elapsedSec = (Date.now() - runStartMs) / 1000;
-  ledger.activeSecondsTotal = Number(((ledger.activeSecondsTotal || 0) + elapsedSec).toFixed(6));
+  ledger.activeSecondsTotal = Number((priorRunActiveSeconds + elapsedSec).toFixed(6));
   saveLedger(absEvidence, ledger);
 
   const receipt = {
@@ -1268,7 +1306,8 @@ export async function runFetchExtract({ inputsPath, evidenceDir }, overrides = n
   }
 
   const ledger = loadOrInitLedger(absEvidence);
-  assertWatchdogsRemaining(ledger, ctx.budget, runStartMs);
+  const priorRunActiveSeconds = Number(ledger.activeSecondsTotal || 0);
+  assertWatchdogsRemaining(priorRunActiveSeconds, ctx.budget, runStartMs);
 
   // Stage must start empty
   ensureRealDir(ctx.stagingDir, 0o700);
@@ -1286,7 +1325,7 @@ export async function runFetchExtract({ inputsPath, evidenceDir }, overrides = n
   const targetResults = [];
 
   for (const target of ctx.targets) {
-    assertWatchdogsRemaining(ledger, ctx.budget, runStartMs);
+    assertWatchdogsRemaining(priorRunActiveSeconds, ctx.budget, runStartMs);
 
     const prevAttempts = Number(ledger.attemptsPerTarget?.[target.id] || 0);
     if (prevAttempts >= ctx.budget.max_attempts_per_archive) {
@@ -1522,7 +1561,8 @@ export async function runVerifyPromote({ inputsPath, evidenceDir }, overrides = 
   }
 
   const ledger = loadOrInitLedger(absEvidence);
-  assertWatchdogsRemaining(ledger, ctx.budget, runStartMs);
+  const priorRunActiveSeconds = Number(ledger.activeSecondsTotal || 0);
+  assertWatchdogsRemaining(priorRunActiveSeconds, ctx.budget, runStartMs);
 
   // Check caps
   if (
@@ -1574,12 +1614,29 @@ export async function runVerifyPromote({ inputsPath, evidenceDir }, overrides = 
       throw new HelperError('INVALID_MARKER_PROVENANCE', `Invalid INSTALLATION_COMPLETE provenance for ${target.id}`);
     }
 
-    // Verify manifest file hashes match independent walk
-    for (const mf of manifest.files || []) {
+    // Verify manifest file hashes match independent walk AND no extra unmanifested files exist
+    const manifestFiles = manifest.files || [];
+    const expectedPaths = new Set(['INSTALLATION_COMPLETE']);
+    for (const mf of manifestFiles) {
+      expectedPaths.add(mf.path);
       const walked = tree.files[mf.path];
       if (!walked || walked.sha256 !== mf.sha256 || walked.bytes !== mf.bytes) {
         throw new HelperError('STAGED_HASH_MISMATCH', `Staged file ${mf.path} drifted from extraction manifest`);
       }
+    }
+    for (const walkedPath of Object.keys(tree.files)) {
+      if (!expectedPaths.has(walkedPath)) {
+        throw new HelperError(
+          'UNMANIFESTED_STAGED_FILE',
+          `Extra unmanifested file found in staged distribution ${tLedger.stageDest}: ${walkedPath}`
+        );
+      }
+    }
+    if (Object.keys(tree.files).length !== expectedPaths.size) {
+      throw new HelperError(
+        'STAGED_FILE_COUNT_MISMATCH',
+        `Staged file count (${Object.keys(tree.files).length}) != expected (${expectedPaths.size}) in ${tLedger.stageDest}`
+      );
     }
 
     // Verify required executables exist with mode 0755
@@ -1618,7 +1675,7 @@ export async function runVerifyPromote({ inputsPath, evidenceDir }, overrides = 
   const renameBin = ctx.runtime.helpers.renameNoreplace.path;
 
   for (const dist of verifiedDists) {
-    assertWatchdogsRemaining(ledger, ctx.budget, runStartMs);
+    assertWatchdogsRemaining(priorRunActiveSeconds, ctx.budget, runStartMs);
 
     const res = childProcess.spawnSync(renameBin, [dist.stageDest, dist.destination], {
       env: {},
@@ -1696,7 +1753,7 @@ export async function runVerifyPromote({ inputsPath, evidenceDir }, overrides = 
   validateDispatchInputs(inputsPath, overrides);
 
   const elapsedSec = (Date.now() - runStartMs) / 1000;
-  ledger.activeSecondsTotal = Number((Number(ledger.activeSecondsTotal || 0) + elapsedSec).toFixed(6));
+  ledger.activeSecondsTotal = Number((priorRunActiveSeconds + elapsedSec).toFixed(6));
   saveLedger(absEvidence, ledger);
 
   const evidenceBytes = assertEvidenceBudget(absEvidence, ctx.stagingDir, ctx.budget);

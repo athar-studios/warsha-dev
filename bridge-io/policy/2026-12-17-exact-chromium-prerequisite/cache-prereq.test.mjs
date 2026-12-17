@@ -112,9 +112,11 @@ function createSyntheticFixture(rootDir, serverBaseUrl, opts = {}) {
 
   const cliPath = path.join(mockPkgDir, 'cli.js');
   const browsersJsonPath = path.join(mockPkgDir, 'browsers.json');
+  const cliStdout = `browser: chromium version 131.0.6778.33\n  Install location: ${cacheRoot}/chromium-1148\n`;
+  const expectedDryRunSha256 = crypto.createHash('sha256').update(cliStdout, 'utf8').digest('hex');
   fs.writeFileSync(
     cliPath,
-    `#!/usr/bin/env node\nconsole.log('browser: chromium version 131.0.6778.33\\n  Install location: ${cacheRoot}/chromium-1148');\n`,
+    `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(cliStdout)});\n`,
     { mode: 0o755 }
   );
   fs.writeFileSync(browsersJsonPath, JSON.stringify({ browsers: [{ name: 'chromium', revision: '1148' }] }, null, 2));
@@ -170,6 +172,14 @@ function createSyntheticFixture(rootDir, serverBaseUrl, opts = {}) {
   const nodeHash = sha256File('/usr/bin/node');
   const pythonRealPath = fs.realpathSync('/usr/bin/python3');
   const pythonHash = sha256File(pythonRealPath);
+  const pythonClosure = {};
+  for (const modPath of [
+    '/usr/lib/python3.14/os.py',
+    '/usr/lib/python3.14/json/__init__.py',
+    '/usr/lib/python3.14/zipfile/__init__.py',
+  ]) {
+    pythonClosure[modPath] = sha256File(modPath).sha256;
+  }
 
   const originalPinsPath = path.join(rootDir, 'original-pins.fixture.json');
   fs.writeFileSync(
@@ -210,6 +220,7 @@ function createSyntheticFixture(rootDir, serverBaseUrl, opts = {}) {
     runtime: {
       node: { path: '/usr/bin/node', sha256: nodeHash.sha256 },
       python: { path: '/usr/bin/python3', realpath: pythonRealPath, sha256: pythonHash.sha256, args: ['-I', '-S'] },
+      pythonClosure,
       helpers: {
         cachePrereqMjs: { path: CACHE_PREREQ_MJS, sha256: sha256File(CACHE_PREREQ_MJS).sha256 },
         extractBoundedPy: { path: EXTRACT_BOUNDED_PY, sha256: sha256File(EXTRACT_BOUNDED_PY).sha256 },
@@ -234,6 +245,7 @@ function createSyntheticFixture(rootDir, serverBaseUrl, opts = {}) {
         cliSha256: cliHash.sha256,
         browsersJsonPath,
         browsersJsonSha256: browsersHash.sha256,
+        expectedDryRunSha256,
       },
     ],
     targets,
@@ -907,4 +919,158 @@ test('RENAME_NOREPLACE EEXIST collision & partial promotion marks NOT_READY with
   assert.deepEqual(verdict.promotedPaths, [path.join(fx.cacheRoot, 'chromium-1148')]);
   // Target 1 MUST remain in place (no destructive rollback)
   assert.equal(fs.existsSync(path.join(fx.cacheRoot, 'chromium-1148', 'chrome-linux', 'chrome')), true);
+});
+
+test('Repair regressions (F-01..F-04): watchdog non-double-count, unmanifested staged file, strict pythonClosure/dryRun pins, and umask 0077 dirs', async (t) => {
+  const tmp = mkTempDir('prereq-repairs-');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  // F-04: implicit nested directories under restrictive umask 0077 must be chmod 0755
+  const umaskZip = path.join(tmp, 'implicit-dirs.zip');
+  buildZipViaPython(umaskZip, [
+    { name: 'chrome-linux/chrome', hex: Buffer.from('elf').toString('hex'), mode: 0o755 },
+    { name: 'chrome-linux/sub/nested/data.pak', hex: Buffer.from('pak').toString('hex'), mode: 0o644 },
+  ]);
+  const umaskFx = createSyntheticFixture(path.join(tmp, 'umask-fx'), 'https://127.0.0.1');
+  const umaskLedger = path.join(tmp, 'umask-ledger.json');
+  const umaskDest = path.join(tmp, 'umask-dest');
+  const umaskManifest = path.join(tmp, 'umask-manifest.json');
+  const pyUmaskRes = childProcess.spawnSync(
+    '/bin/sh',
+    [
+      '-c',
+      'umask 077 && exec /usr/bin/python3 -I -S "$1" --archive "$2" --dest "$3" --ledger "$4" --inputs "$5" --target "$6" --manifest "$7"',
+      'sh',
+      EXTRACT_BOUNDED_PY,
+      umaskZip,
+      umaskDest,
+      umaskLedger,
+      umaskFx.inputsPath,
+      '1.49.1:chromium:1148',
+      umaskManifest,
+    ],
+    { env: { PATH: '/usr/bin:/bin' }, encoding: 'utf8' }
+  );
+  assert.equal(pyUmaskRes.status, 0, pyUmaskRes.stderr);
+  assert.equal(fs.lstatSync(umaskDest).mode & 0o777, 0o755);
+  assert.equal(fs.lstatSync(path.join(umaskDest, 'chrome-linux')).mode & 0o777, 0o755);
+  assert.equal(fs.lstatSync(path.join(umaskDest, 'chrome-linux', 'sub')).mode & 0o777, 0o755);
+  assert.equal(fs.lstatSync(path.join(umaskDest, 'chrome-linux', 'sub', 'nested')).mode & 0o777, 0o755);
+
+  // F-03: strict closure & expectedDryRunSha256 validation
+  const badClosure1 = path.join(tmp, 'missing-pyclosure.json');
+  const i1 = JSON.parse(fs.readFileSync(umaskFx.inputsPath, 'utf8'));
+  delete i1.runtime.pythonClosure;
+  fs.writeFileSync(badClosure1, JSON.stringify(i1));
+  assert.throws(
+    () => validateDispatchInputs(badClosure1, { allowNonStandardPlanAndPins: true, allowLoopbackPorts: true, cacheRootOverride: umaskFx.cacheRoot }),
+    (e) => e.code === 'MISSING_PYTHON_CLOSURE'
+  );
+
+  const badClosure2 = path.join(tmp, 'empty-pyclosure.json');
+  const i2 = JSON.parse(fs.readFileSync(umaskFx.inputsPath, 'utf8'));
+  i2.runtime.pythonClosure = {};
+  fs.writeFileSync(badClosure2, JSON.stringify(i2));
+  assert.throws(
+    () => validateDispatchInputs(badClosure2, { allowNonStandardPlanAndPins: true, allowLoopbackPorts: true, cacheRootOverride: umaskFx.cacheRoot }),
+    (e) => e.code === 'EMPTY_PYTHON_CLOSURE'
+  );
+
+  const badClosureArr = path.join(tmp, 'empty-arr-pyclosure.json');
+  const i2b = JSON.parse(fs.readFileSync(umaskFx.inputsPath, 'utf8'));
+  i2b.runtime.pythonClosure = [];
+  fs.writeFileSync(badClosureArr, JSON.stringify(i2b));
+  assert.throws(
+    () => validateDispatchInputs(badClosureArr, { allowNonStandardPlanAndPins: true, allowLoopbackPorts: true, cacheRootOverride: umaskFx.cacheRoot }),
+    (e) => e.code === 'EMPTY_PYTHON_CLOSURE'
+  );
+
+  const badClosure3 = path.join(tmp, 'drift-pyclosure.json');
+  const i3 = JSON.parse(fs.readFileSync(umaskFx.inputsPath, 'utf8'));
+  i3.runtime.pythonClosure['/usr/lib/python3.14/os.py'] = 'f'.repeat(64);
+  fs.writeFileSync(badClosure3, JSON.stringify(i3));
+  assert.throws(
+    () => validateDispatchInputs(badClosure3, { allowNonStandardPlanAndPins: true, allowLoopbackPorts: true, cacheRootOverride: umaskFx.cacheRoot }),
+    (e) => e.code === 'PIN_DRIFT'
+  );
+
+  const badDryRunPin = path.join(tmp, 'missing-dryrun-pin.json');
+  const i4 = JSON.parse(fs.readFileSync(umaskFx.inputsPath, 'utf8'));
+  delete i4.playwrightSets[0].expectedDryRunSha256;
+  fs.writeFileSync(badDryRunPin, JSON.stringify(i4));
+  assert.throws(
+    () => validateDispatchInputs(badDryRunPin, { allowNonStandardPlanAndPins: true, allowLoopbackPorts: true, cacheRootOverride: umaskFx.cacheRoot }),
+    (e) => e.code === 'MISSING_EXPECTED_DRY_RUN_SHA256'
+  );
+
+  const driftDryRunFx = createSyntheticFixture(path.join(tmp, 'drift-dryrun-fx'), 'https://127.0.0.1');
+  const i5 = JSON.parse(fs.readFileSync(driftDryRunFx.inputsPath, 'utf8'));
+  i5.playwrightSets[0].expectedDryRunSha256 = 'a'.repeat(64);
+  fs.writeFileSync(driftDryRunFx.inputsPath, JSON.stringify(i5));
+  await assert.rejects(
+    runPreflight(
+      { inputsPath: driftDryRunFx.inputsPath, evidenceDir: driftDryRunFx.evidenceDir },
+      { allowNonStandardPlanAndPins: true, allowLoopbackPorts: true, cacheRootOverride: driftDryRunFx.cacheRoot, homeDirOverride: driftDryRunFx.homeDir }
+    ),
+    (e) => e.code === 'CLI_DRY_RUN_DRIFT'
+  );
+
+  // F-01 & F-02: Multi-target fetch-extract with tight outer watchdog (0.9s) and 350ms target1 delay must NOT double-count,
+  // and extra unmanifested file in staged dir must fail runVerifyPromote with UNMANIFESTED_STAGED_FILE.
+  const certs = generateLocalTlsCerts(tmp);
+  const zip1 = path.join(tmp, 'c1.zip');
+  const zip2 = path.join(tmp, 'f2.zip');
+  buildZipViaPython(zip1, [
+    { name: 'chrome-linux/chrome', hex: Buffer.from('chrome').toString('hex'), mode: 0o755 },
+  ]);
+  buildZipViaPython(zip2, [
+    { name: 'ffmpeg-linux', hex: Buffer.from('ffmpeg').toString('hex'), mode: 0o755 },
+  ]);
+  const b1 = fs.readFileSync(zip1);
+  const b2 = fs.readFileSync(zip2);
+
+  const srv = await startHttpsServer(certs, (req, res) => {
+    if (req.url.includes('chromium')) {
+      setTimeout(() => {
+        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': String(b1.length) });
+        res.end(b1);
+      }, 350);
+    } else {
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': String(b2.length) });
+      res.end(b2);
+    }
+  });
+  t.after(() => srv.close());
+
+  const fx = createSyntheticFixture(path.join(tmp, 'watchdog-fx'), srv.baseUrl, {
+    budget: { total_active_seconds: 1.5 },
+  });
+  const overrides = {
+    allowNonStandardPlanAndPins: true,
+    allowLoopbackPorts: true,
+    tlsCaPem: certs.caPem,
+    cacheRootOverride: fx.cacheRoot,
+    homeDirOverride: fx.homeDir,
+  };
+  await runPreflight({ inputsPath: fx.inputsPath, evidenceDir: fx.evidenceDir }, overrides);
+  // Pre-seed ledger activeSecondsTotal to 0.7s so remaining budget is 0.8s;
+  // Target 1 takes ~0.4s -> under the old double-counting bug (0.7 + 0.4 + 0.4 = 1.5+) Target 2 would fail,
+  // whereas non-double-counted elapsed (~0.7 + 0.5 = 1.2 <= 1.5) succeeds!
+  const ledgerPath = path.join(fx.evidenceDir, 'counters.json');
+  const preLedger = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
+  preLedger.activeSecondsTotal = 0.7;
+  fs.writeFileSync(ledgerPath, JSON.stringify(preLedger, null, 2));
+
+  const fetchRes = await runFetchExtract({ inputsPath: fx.inputsPath, evidenceDir: fx.evidenceDir }, overrides);
+  assert.equal(fetchRes.ok, true);
+
+  // F-02: Drop an unmanifested file into staged dir before runVerifyPromote
+  const rogueFile = path.join(fx.stagingDir, 'extracted', 'ffmpeg-1010', 'rogue-extra.txt');
+  fs.writeFileSync(rogueFile, 'unexpected', { mode: 0o644 });
+  await assert.rejects(
+    runVerifyPromote({ inputsPath: fx.inputsPath, evidenceDir: fx.evidenceDir }, overrides),
+    (e) => e.code === 'UNMANIFESTED_STAGED_FILE'
+  );
+  assert.equal(fs.existsSync(path.join(fx.cacheRoot, 'chromium-1148')), false);
+  assert.equal(fs.existsSync(path.join(fx.cacheRoot, 'ffmpeg-1010')), false);
 });
