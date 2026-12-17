@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lstat, readdir, readFile, readlink, realpath } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 
 export const SOURCE_COMMIT = 'f67788c31b10b59b2d41dd12c3416759d0154df2';
 export const SOURCE_ROOT_TREE = 'b779f2b6e1356cc8a7eda08b429f8829da38e338';
@@ -291,10 +291,32 @@ export async function toolchainMetadata(root) {
       const lock = parsePnpmLock(gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`));
       const locked = lock.importers['apps/desktop'].devDependencies[pkgName].version.split('(')[0];
       assert.equal(pkg.version, locked, `${tool} package version differs from desktop lock`);
-      const bin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin[tool];
-      const targetPath = await realpath(join(pkgRoot, bin));
-      const wrapper = await readFile(resolvedPath, 'utf8');
-      assert(resolvedPath === targetPath || wrapper.includes(`/${pkgName}/${bin}`), `${tool} wrapper misroutes desktop executable`);
+      const rawBin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[tool];
+      assert(typeof rawBin === 'string' && rawBin.length > 0 && !rawBin.startsWith('/') && !rawBin.includes('\\') && !rawBin.includes('\0'), `${tool} package.json missing valid relative bin`);
+      const normBin = posix.normalize(rawBin);
+      assert(normBin !== '.' && normBin !== '..' && !normBin.startsWith('../') && !normBin.startsWith('/'), `${tool} bin escapes package root: ${rawBin}`);
+      const targetPath = await realpath(join(pkgRoot, normBin));
+      assert(targetPath.startsWith(pkgRoot + sep), `${tool} target escapes package root`);
+      if (resolvedPath !== targetPath) {
+        const wrapper = await readFile(resolvedPath, 'utf8');
+        const codeLines = wrapper.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+        const execLines = codeLines.filter(l => /^exec\s+/.test(l));
+        assert(execLines.length > 0, `${tool} wrapper missing exec invocation`);
+        const expectedSuffix = `/${pkgName}/${normBin}`;
+        for (const line of execLines) {
+          const m = /^exec\s+(?:"\$basedir\/node"|"\$\{basedir\}\/node"|\$basedir\/node|"(?:\/usr\/bin\/)?node"|(?:\/usr\/bin\/)?node)\s+(?:"([^"]+)"|'([^']+)'|([^\s#;"']+))(?:\s+"?\$@"?)?$/.exec(line);
+          assert(m, `${tool} wrapper misroutes desktop executable`);
+          const targetArg = m[1] ?? m[2] ?? m[3];
+          const argNorm = posix.normalize(targetArg.replace(/^\$\{?basedir\}?\//, '../'));
+          assert(argNorm.endsWith(expectedSuffix), `${tool} wrapper misroutes desktop executable`);
+          const candidate = targetArg.startsWith('$basedir/')
+            ? resolve(dirname(resolvedPath), targetArg.slice('$basedir/'.length))
+            : targetArg.startsWith('${basedir}/')
+              ? resolve(dirname(resolvedPath), targetArg.slice('${basedir}/'.length))
+              : resolve(dirname(resolvedPath), targetArg);
+          assert.equal(await realpath(candidate), targetPath, `${tool} wrapper misroutes desktop executable`);
+        }
+      }
       entry.targetPath = targetPath;
       entry.targetSha256 = sha256(await readFile(targetPath));
       entry.packageSha256 = sha256(pkgBytes);

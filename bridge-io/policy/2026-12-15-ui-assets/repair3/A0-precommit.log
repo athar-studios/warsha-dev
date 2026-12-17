@@ -1,0 +1,168 @@
+TAP version 13
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: p2son: positive synthetic manifest passes strict contract
+ok 1 - p2son: positive synthetic manifest passes strict contract
+  ---
+  duration_ms: 9472.021609
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: missing tsconfig.json in sourceInputs
+ok 2 - negative: missing tsconfig.json in sourceInputs
+  ---
+  duration_ms: 1042.159638
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: sourceInput mode mismatch
+ok 3 - negative: sourceInput mode mismatch
+  ---
+  duration_ms: 989.826017
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: dependencyClosure tampering (package version)
+ok 4 - negative: dependencyClosure tampering (package version)
+  ---
+  duration_ms: 1013.39608
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: lockfile hash tampering
+ok 5 - negative: lockfile hash tampering
+  ---
+  duration_ms: 1049.806057
+  type: 'test'
+  ...
+# Subtest: negative: escaping node_modules symlink
+ok 6 - negative: escaping node_modules symlink
+  ---
+  duration_ms: 3.059491
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: missing dist file entry
+ok 7 - negative: missing dist file entry
+  ---
+  duration_ms: 1001.825233
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: extra dist file on disk
+ok 8 - negative: extra dist file on disk
+  ---
+  duration_ms: 997.670305
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: symlink dist file
+ok 9 - negative: symlink dist file
+  ---
+  duration_ms: 652.601251
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: wrong tool hash
+ok 10 - negative: wrong tool hash
+  ---
+  duration_ms: 1681.801514
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: nonzero build exit
+ok 11 - negative: nonzero build exit
+  ---
+  duration_ms: 990.978343
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: forbidden installer key
+ok 12 - negative: forbidden installer key
+  ---
+  duration_ms: 1657.131513
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: negative: non-clean / non-source checkout rejected
+ok 13 - negative: non-clean / non-source checkout rejected
+  ---
+  duration_ms: 695.640982
+  type: 'test'
+  ...
+# Subtest: R1 realistic generated roots accepted but unexpected source rejected
+ok 14 - R1 realistic generated roots accepted but unexpected source rejected
+  ---
+  duration_ms: 513.463891
+  type: 'test'
+  ...
+# Subtest: R2 real lockfile known nested versions and inline integrity are preserved
+ok 15 - R2 real lockfile known nested versions and inline integrity are preserved
+  ---
+  duration_ms: 27.599382
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: R2 manifest integrity deletion and replacement are rejected
+ok 16 - R2 manifest integrity deletion and replacement are rejected
+  ---
+  duration_ms: 1401.266572
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: R3 workspace link omission and arbitrary desktop tool routing are rejected
+ok 17 - R3 workspace link omission and arbitrary desktop tool routing are rejected
+  ---
+  duration_ms: 4985.418514
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: R4 both gate receipts require explicit clean statuses and ordered times
+ok 18 - R4 both gate receipts require explicit clean statuses and ordered times
+  ---
+  duration_ms: 799.49134
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: R3 on-disk workspace link replacement and wrapper misrouting are detected
+ok 19 - R3 on-disk workspace link replacement and wrapper misrouting are detected
+  ---
+  duration_ms: 1702.18074
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: R5 bin normalization and real exec wrapper check reject spoofed comments and escaping bins
+ok 20 - R5 bin normalization and real exec wrapper check reject spoofed comments and escaping bins
+  ---
+  duration_ms: 4520.660433
+  type: 'test'
+  ...
+# [WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides". See https://pnpm.io/settings for the new home of each setting.
+# Subtest: regression: exact source HEAD with dirty tracked bytes is rejected
+ok 21 - regression: exact source HEAD with dirty tracked bytes is rejected
+  ---
+  duration_ms: 721.691397
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 36054.983805

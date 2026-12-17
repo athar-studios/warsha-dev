@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   BUILD_COMMAND,
@@ -51,14 +51,18 @@ function sourceFixtureRoot() {
     const lock = parsePnpmLock(gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`));
     for (const ws of WORKSPACE_IMPORTERS) await mkdir(join(root, ws, 'node_modules/.bin'), { recursive: true });
     await mkdir(join(root, 'node_modules/.pnpm'), { recursive: true });
-    for (const [tool, pkg, bin] of [['tsc', 'typescript', 'bin/tsc'], ['vite', 'vite', 'bin/vite.js']]) {
+    for (const [tool, pkg, rawBin] of [['tsc', 'typescript', './bin/tsc'], ['vite', 'vite', './bin/vite.js']]) {
+      const normBin = posix.normalize(rawBin);
       const version = lock.importers['apps/desktop'].devDependencies[pkg].version.split('(')[0];
       const pkgRoot = join(root, 'node_modules/.pnpm', `${pkg}@${version}`, 'node_modules', pkg);
       await mkdir(join(pkgRoot, 'bin'), { recursive: true });
-      await writeFile(join(pkgRoot, 'package.json'), JSON.stringify({ name: pkg, version, bin: { [tool]: bin } }));
-      await writeFile(join(pkgRoot, bin), '// fixture executable bytes; never executed\n');
+      await writeFile(join(pkgRoot, 'package.json'), JSON.stringify({ name: pkg, version, bin: { [tool]: rawBin } }));
+      await writeFile(join(pkgRoot, normBin), '// fixture executable bytes; never executed\n');
       await symlink(pkgRoot, join(root, 'apps/desktop/node_modules', pkg));
-      await writeFile(join(root, 'apps/desktop/node_modules/.bin', tool), `#!/bin/sh\nexec node "${pkgRoot}/${bin}" "$@"\n`);
+      await writeFile(
+        join(root, 'apps/desktop/node_modules/.bin', tool),
+        `#!/bin/sh\nbasedir=$(dirname "$0")\nif [ -x "$basedir/node" ]; then\n  exec "$basedir/node"  "$basedir/../${pkg}/${normBin}" "$@"\nelse\n  exec node  "$basedir/../${pkg}/${normBin}" "$@"\nfi\n`,
+      );
     }
     await symlink(join(root, 'packages/client'), join(root, 'apps/desktop/node_modules/client-fixture'));
     await mkdir(join(root, 'apps/desktop/dist'), { recursive: true });
@@ -310,6 +314,49 @@ test('R3 on-disk workspace link replacement and wrapper misrouting are detected'
   await writeFile(wrapper, '#!/bin/sh\nexec /usr/bin/node --version\n');
   await assert.rejects(toolchainMetadata(root), /misroutes/);
   await writeFile(wrapper, original);
+});
+
+test('R5 bin normalization and real exec wrapper check reject spoofed comments and escaping bins', async () => {
+  const { root } = await buildBaseManifest();
+  const wrapper = join(root, 'apps/desktop/node_modules/.bin/vite');
+  const originalWrapper = await readFile(wrapper);
+  const vitePkgPath = join(root, 'apps/desktop/node_modules/vite/package.json');
+  const originalVitePkg = await readFile(vitePkgPath);
+  try {
+    // Plain relative bin ("bin/vite.js", matching vite@5.4.21) also passes alongside "./bin/tsc".
+    const vitePkg = JSON.parse(originalVitePkg);
+    vitePkg.bin.vite = 'bin/vite.js';
+    await writeFile(vitePkgPath, JSON.stringify(vitePkg));
+    const tc = await toolchainMetadata(root);
+    assert.equal(tc.tsc.version, '5.9.3');
+
+    // Comment spoof with exec pointing to wrong target (tsc instead of vite) must fail.
+    await writeFile(
+      wrapper,
+      '#!/bin/sh\n# exec "$basedir/node" "$basedir/../vite/bin/vite.js" "$@"\nexec node "$basedir/../typescript/bin/tsc" "$@"\n',
+    );
+    await assert.rejects(toolchainMetadata(root), /misroutes/);
+
+    // Inline comment on wrong exec target must fail.
+    await writeFile(wrapper, '#!/bin/sh\nexec /usr/bin/node "$basedir/../typescript/bin/tsc" # /vite/bin/vite.js\n');
+    await assert.rejects(toolchainMetadata(root), /misroutes/);
+
+    // Comment-only wrapper without exec must fail.
+    await writeFile(wrapper, '#!/bin/sh\n# /vite/bin/vite.js\n');
+    await assert.rejects(toolchainMetadata(root), /missing exec/);
+
+    // Escaping or absolute package.json bin values must fail.
+    await writeFile(wrapper, originalWrapper);
+    for (const badBin of ['../evil.js', '/tmp/evil.js']) {
+      const badPkg = JSON.parse(originalVitePkg);
+      badPkg.bin.vite = badBin;
+      await writeFile(vitePkgPath, JSON.stringify(badPkg));
+      await assert.rejects(toolchainMetadata(root), /relative bin|escapes package root/);
+    }
+  } finally {
+    await writeFile(wrapper, originalWrapper);
+    await writeFile(vitePkgPath, originalVitePkg);
+  }
 });
 
 test('regression: exact source HEAD with dirty tracked bytes is rejected', async () => {
