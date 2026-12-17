@@ -54,6 +54,7 @@ export function lsTree(cwd, ref, pathSpec) {
   });
 }
 function modeOf(st) { return Number(st.mode & 0o111) ? '100755' : '100644'; }
+const GENERATED_ROOTS = new Set([...WORKSPACE_IMPORTERS.map(p => `${p}/node_modules`), 'apps/desktop/dist']);
 
 export async function walkDisk(root, baseRel) {
   const base = resolve(root, baseRel);
@@ -67,6 +68,11 @@ export async function walkDisk(root, baseRel) {
     const entries = (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const abs = join(dir, entry.name);
+      const rel = relative(root, abs).split(sep).join('/');
+      if (GENERATED_ROOTS.has(rel)) {
+        assert(entry.isDirectory() && !entry.isSymbolicLink(), `generated root must be real directory: ${rel}`);
+        continue; // These exact roots are verified separately as dependencies/dist.
+      }
       assert(!entry.isSymbolicLink(), `symlink forbidden in source tree: ${entry.name}`);
       if (entry.isDirectory()) await walk(abs);
       else {
@@ -117,13 +123,7 @@ async function computeExpectedSourceInputs(root) {
 }
 
 export async function liveSourceInputs(root) {
-  const cached = inputsCache.get(`live:${root}`);
-  if (cached) return cached;
-  const promise = computeLiveSourceInputs(root);
-  inputsCache.set(`live:${root}`, promise);
-  const result = await promise;
-  inputsCache.set(`live:${root}`, result);
-  return result;
+  return computeLiveSourceInputs(root); // Live bytes must never be cached across validations.
 }
 async function computeLiveSourceInputs(root) {
   const expected = await expectedSourceInputs(root);
@@ -171,90 +171,57 @@ export async function distHashMap(distRoot) {
   return sorted(files);
 }
 
-function parseScalar(line) {
-  const idx = line.indexOf(':');
-  assert(idx > 0, `unparsable lockfile line: ${line}`);
-  const key = line.slice(0, idx).trim();
-  let val = line.slice(idx + 1).trim();
-  if (val.startsWith("'") && val.endsWith("'") && val.length >= 2) val = val.slice(1, -1);
-  return [key, val];
-}
-
+// Deliberately restricted YAML parser for the pinned pnpm9 lockfile: mappings,
+// scalar lists, quoted keys, and inline mappings. Unknown syntax fails closed.
 export function parsePnpmLock(lockBytes) {
-  const lines = lockBytes.toString('utf8').split(/\r?\n/);
-  const out = { lockfileVersion: null, importers: {}, packages: {}, snapshots: {} };
-  let mode = null;
-  let importer = null;
-  let bucket = null;
-  let entry = null;
-  let subEntry = null;
-  let resolutionDepth = false;
-  for (const raw of lines) {
-    if (!raw.trim() || raw.trimStart().startsWith('#')) continue;
-    const indent = raw.length - raw.trimStart().length;
-    const t = raw.trimEnd();
-    if (indent === 0) {
-      const km = /^([^:\s]+):\s*(.*)$/.exec(t);
-      assert(km, `unparsable lockfile top-level line: ${t}`);
-      mode = km[1];
-      if (mode === 'lockfileVersion') out.lockfileVersion = km[2].replace(/^['"]|['"]$/g, '');
-      importer = null; bucket = null; entry = null; subEntry = null; resolutionDepth = false;
-      continue;
+  const lines = lockBytes.toString('utf8').split(/\r?\n/).filter(l => l.trim() && !l.trimStart().startsWith('#'));
+  const unquote = s => /^(['"]).*\1$/.test(s) ? s.slice(1, -1) : s;
+  function scalar(s) {
+    if (s.startsWith('{')) {
+      assert(s.endsWith('}'), 'unterminated inline map');
+      if (s === '{}') return {};
+      return Object.fromEntries(s.slice(1, -1).split(/,\s+/).map(part => {
+        const m = /^(.+?):\s+(.*)$/.exec(part.trim());
+        assert(m, `invalid inline mapping ${part}`);
+        return [unquote(m[1]), scalar(m[2])];
+      }));
     }
-    if (mode === 'lockfileVersion' || mode === 'settings' || mode === 'overrides') continue;
-    assert(['importers', 'packages', 'snapshots'].includes(mode), `unsupported lockfile section: ${mode}`);
-    const bareKey = t.endsWith(':') ? t.slice(0, -1).trim() : null;
-    if (mode === 'importers') {
-      if (bareKey && indent <= 2) { importer = bareKey.replace(/^['"]|['"]$/g, ''); out.importers[importer] = {}; bucket = null; subEntry = null; continue; }
-      assert(importer, 'importer entry without importer key');
-      if (bareKey && indent === 4) { bucket = bareKey; out.importers[importer][bucket] = {}; subEntry = null; continue; }
-      if (bucket) {
-        const kv = parseScalar(t);
-        assert(kv, `unsupported importer line: ${t}`);
-        const [depName, kind] = kv;
-        const dep = depName.replace(/^['"]|['"]$/g, '');
-        const cur = out.importers[importer][bucket][dep] ?? {};
-        cur[kind] = kv[1] ?? '';
-        out.importers[importer][bucket][dep] = cur;
-        continue;
-      }
-      const kv = parseScalar(t);
-      if (kv) { const [k, v] = kv; out.importers[importer][k] = v; }
-      continue;
-    }
-    if (indent === 2) {
-      entry = bareKey ? bareKey.replace(/^['"]|['"]$/g, '') : t.replace(/:$/, '').trim();
-      out[mode][entry] = {};
-      subEntry = null; resolutionDepth = false;
-      continue;
-    }
-    assert(entry, `${mode} field without entry`);
-    if (indent === 4) {
-      if (bareKey) { subEntry = bareKey.replace(/^['"]|['"]$/g, ''); resolutionDepth = false; out[mode][entry][subEntry] = {}; continue; }
-      const [k, v] = parseScalar(t);
-      if (k === 'resolution') { resolutionDepth = true; continue; }
-      if (k === 'dependencies' || k === 'optionalDependencies' || k === 'peerDependenciesMeta' || k === 'engines') { subEntry = k; out[mode][entry][subEntry] = {}; continue; }
-      out[mode][entry][k] = v;
-      subEntry = null; resolutionDepth = false;
-      continue;
-    }
-    assert(indent >= 6, `unsupported lockfile indentation ${indent}: ${t}`);
-    const trimmed = t.trim();
-    if (trimmed.startsWith('- ')) {
-      assert(subEntry, `list item without parent: ${t}`);
-      const item = trimmed.slice(2).trim();
-      const existing = out[mode][entry][subEntry];
-      if (Array.isArray(existing)) existing.push(item);
-      else { out[mode][entry][subEntry] = [item, ...Object.values(existing ?? {})]; }
-      continue;
-    }
-    const [k, v] = parseScalar(t);
-    if (resolutionDepth) { out[mode][entry].resolution = out[mode][entry].resolution ?? {}; out[mode][entry].resolution[k] = v; continue; }
-    assert(subEntry, `nested ${mode} field without parent`);
-    out[mode][entry][subEntry][k.replace(/^['"]|['"]$/g, '')] = v;
+    return unquote(s);
   }
-  for (const imp of Object.keys(out.importers)) assert(typeof imp === 'string' && imp.length > 0, `empty importer key`);
-  return out;
+  function block(start, indent) {
+    const list = lines[start].trimStart().startsWith('- ');
+    const out = list ? [] : {};
+    let i = start;
+    while (i < lines.length) {
+      const line = lines[i];
+      const n = line.length - line.trimStart().length;
+      if (n < indent) break;
+      assert.equal(n, indent, `unexpected YAML indentation: ${line}`);
+      const text = line.trim();
+      if (list) { assert(text.startsWith('- ')); out.push(scalar(text.slice(2))); i++; continue; }
+      const m = /^(.*?):(?:\s+(.*)|$)/.exec(text);
+      assert(m, `invalid YAML mapping: ${text}`);
+      const key = unquote(m[1]);
+      assert(!Object.hasOwn(out, key), `duplicate YAML key ${key}`);
+      if (m[2] !== undefined) { out[key] = scalar(m[2]); i++; }
+      else {
+        i++;
+        const nextIndent = i < lines.length ? lines[i].length - lines[i].trimStart().length : 0;
+        if (nextIndent > indent) { const parsed = block(i, nextIndent); out[key] = parsed.value; i = parsed.next; }
+        else out[key] = {};
+      }
+    }
+    return { value: out, next: i };
+  }
+  const parsed = block(0, 0).value;
+  assert.equal(parsed.lockfileVersion, '9.0');
+  for (const [key, pkg] of Object.entries(parsed.packages)) assert(pkg.resolution?.integrity, `missing integrity for ${key}`);
+  for (const importer of Object.values(parsed.importers)) {
+    for (const bucket of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+      for (const dep of Object.values(importer[bucket] ?? {})) assert(dep.specifier && dep.version, 'importer requires nested specifier/version');
+    }
+  }
+  return { lockfileVersion: parsed.lockfileVersion, importers: parsed.importers, packages: parsed.packages, snapshots: parsed.snapshots };
 }
 
 export async function nodeModulesMap(buildRoot) {
@@ -288,7 +255,56 @@ export async function nodeModulesMap(buildRoot) {
     }
   }
   try { await walk(nm, ''); } catch (e) { if (e.code === 'ENOENT') throw new Error('node_modules missing after A1'); throw e; }
+  for (const workspace of WORKSPACE_IMPORTERS) {
+    const path = resolve(buildRoot, workspace, 'node_modules');
+    // All declared workspace dependency directories must exist after A1.
+    await walk(path, `${workspace}/node_modules`);
+  }
   return { files: sorted(files), symlinks: sorted(symlinks), rootLinks: sorted(rootLinks), workspaceLinks: sorted(workspaceLinks) };
+}
+
+export function validateGateRecords(install, build) {
+  for (const [name, gate] of [['install', install], ['build', build]]) {
+    assert(gate && typeof gate === 'object', `${name} gate required`);
+    assert.equal(gate.command, name === 'install' ? INSTALL_COMMAND : BUILD_COMMAND);
+    assert.equal(gate.exitCode, 0);
+    assert.equal(gate.trackedStatusBefore, '', `${name} trackedStatusBefore required clean`);
+    assert.equal(gate.trackedStatusAfter, '', `${name} trackedStatusAfter required clean`);
+    assert(isISO(gate.startedAt) && isISO(gate.finishedAt), `${name} timestamps required`);
+    assert(Date.parse(gate.startedAt) <= Date.parse(gate.finishedAt), `${name} reversed timestamps`);
+  }
+  assert(Date.parse(install.finishedAt) <= Date.parse(build.startedAt), 'install must finish before build starts');
+}
+
+export async function toolchainMetadata(root) {
+  const out = {};
+  for (const [tool, path] of [['node', '/usr/bin/node'], ['pnpm', '/home/moe/.local/bin/pnpm'], ['tsc', resolve(root, 'apps/desktop/node_modules/.bin/tsc')], ['vite', resolve(root, 'apps/desktop/node_modules/.bin/vite')]]) {
+    const resolvedPath = await realpath(path);
+    const entry = { path, resolvedPath, sha256: sha256(await readFile(resolvedPath)) };
+    if (tool === 'tsc' || tool === 'vite') {
+      const pkgName = tool === 'tsc' ? 'typescript' : 'vite';
+      const pkgRoot = await realpath(resolve(root, 'apps/desktop/node_modules', pkgName));
+      assert(pkgRoot.startsWith(resolve(root, 'node_modules/.pnpm') + sep), `${tool} package must resolve into .pnpm`);
+      const pkgBytes = await readFile(join(pkgRoot, 'package.json'));
+      const pkg = JSON.parse(pkgBytes);
+      assert.equal(pkg.name, pkgName);
+      const lock = parsePnpmLock(gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`));
+      const locked = lock.importers['apps/desktop'].devDependencies[pkgName].version.split('(')[0];
+      assert.equal(pkg.version, locked, `${tool} package version differs from desktop lock`);
+      const bin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin[tool];
+      const targetPath = await realpath(join(pkgRoot, bin));
+      const wrapper = await readFile(resolvedPath, 'utf8');
+      assert(resolvedPath === targetPath || wrapper.includes(`/${pkgName}/${bin}`), `${tool} wrapper misroutes desktop executable`);
+      entry.targetPath = targetPath;
+      entry.targetSha256 = sha256(await readFile(targetPath));
+      entry.packageSha256 = sha256(pkgBytes);
+      entry.version = pkg.version;
+    } else {
+      entry.version = execFileSync(path, ['--version'], { encoding: 'utf8', env: ENV, timeout: 30000 }).trim();
+    }
+    out[tool] = entry;
+  }
+  return out;
 }
 
 function forbiddenClaimKeys(obj) {
@@ -370,6 +386,7 @@ export async function verifyManifest(manifest, opts = {}) {
     assert.equal(g.logSha256, sha256(logBytes), `${name} logSha256 mismatch`);
     assert(isISO(g.startedAt) && isISO(g.finishedAt), `${name} gate timestamps ISO required`);
   }
+  validateGateRecords(manifest.install, manifest.build);
   assert(Date.parse(manifest.install.finishedAt) <= Date.parse(manifest.build.startedAt), 'install must finish before build starts');
   assert.equal(manifest.build.trackedStatusBefore, '', 'build trackedStatusBefore empty');
   assert.equal(manifest.build.trackedStatusAfter, '', 'build trackedStatusAfter empty');
@@ -384,15 +401,7 @@ export async function verifyManifest(manifest, opts = {}) {
   assert.equal(parsedCR.sourceCommit, SOURCE_COMMIT, 'capture receipt sourceCommit mismatch');
   assert.equal(parsedCR.ok, true, 'capture receipt ok must be true');
 
-  const tc = manifest.toolchain;
-  assert(tc && typeof tc === 'object', 'toolchain required');
-  for (const tool of ['node', 'pnpm', 'tsc', 'vite']) {
-    const e = tc[tool];
-    assert(e, `toolchain missing ${tool}`);
-    for (const f of ['path', 'resolvedPath', 'version', 'sha256']) assert(typeof e[f] === 'string' && e[f].length > 0, `toolchain ${tool}.${f} required`);
-    assert.equal(await realpath(e.path), e.resolvedPath, `toolchain ${tool} resolvedPath mismatch`);
-    assert.equal(sha256(await readFile(await realpath(e.resolvedPath))), e.sha256, `toolchain ${tool} executable hash mismatch`);
-  }
+  assert.deepEqual(manifest.toolchain, await toolchainMetadata(root), 'toolchain must bind exact desktop tools, versions, wrappers and targets');
   assert(!forbiddenClaimKeys(manifest), 'forbidden installer/product claim keys present');
   return { sourceCommit: SOURCE_COMMIT, fileCount: Object.keys(manifest.files).length, manifestSha256: sha256(Buffer.from(JSON.stringify(manifest))) };
 }

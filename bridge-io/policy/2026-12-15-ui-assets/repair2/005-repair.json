@@ -1,0 +1,150 @@
+{
+  "schema": "warsha-run/v1",
+  "run_id": "2026-12-15-ui-assets",
+  "task": "Plan and qualify clean offline desktop static frontend asset build at exact integrated commit f67788c31b10b59b2d41dd12c3416759d0154df2 with full tsconfig.json, sourceInputs, dependencyClosure, dist hashes, and raw logs; no Cargo/Tauri/installer/product acceptance.",
+  "phase": "repair",
+  "seq": 5,
+  "updated_at": "2026-12-17T15:06:38.813Z",
+  "roles": {
+    "planner": "agent:ux-intake",
+    "implementer": "agent:ui-assets-impl",
+    "reviewer": "agent:z6-review",
+    "verifier": "agent:z6-doc-verify"
+  },
+  "scope": {
+    "allowed_files": [
+      "bridge-io/policy/2026-12-15-ui-assets/**",
+      "dedicated-build-worktree ignored node_modules, apps/desktop/dist, and ordinary TS build cache only"
+    ],
+    "out_of_scope": [
+      "tracked source/package/lock edits",
+      "Cargo or Tauri builds",
+      "installer/.deb claims",
+      "Playwright browser runs",
+      "online package install or enabling dependency scripts",
+      "daemon launch, live RPC, or model/provider calls",
+      "product gate approvals",
+      "changing prior code/G3 gate statuses",
+      "main branch edits, push, merge, publish, or release",
+      "modifying 2026-12-11-z6-ui-assets or 2026-12-15-playwright-qualification frozen artifacts"
+    ]
+  },
+  "worktree": {
+    "path": "/home/moe/Downloads/Warsha/.agents/worktrees/z6-ui-assets-impl",
+    "branch": "z6-ui-assets-impl",
+    "base_commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
+    "mode": "git-worktree"
+  },
+  "target_source": {
+    "commit": "f67788c31b10b59b2d41dd12c3416759d0154df2",
+    "root_tree": "b779f2b6e1356cc8a7eda08b429f8829da38e338",
+    "store_dir": "/home/moe/.local/share/pnpm/store/v3"
+  },
+  "plan": {
+    "version": 2,
+    "artifact": "PLAN.v2.json",
+    "sha256": "997d8ef5a3f0c00a3470e211d5ae89333b8b0d81478c5beb854b111891c95540",
+    "supersedes": {
+      "artifact": "PLAN.json",
+      "sha256": "08dc7b65a53adfa247f3231411b5025581df7fd959b06f752682d86d1dc0fa36"
+    },
+    "steps": [
+      "1. Independent reviewer (z6-review) reviews PLAN.v2.json and state.json (seq 2) before implementation dispatch.",
+      "2. Implementer (ui-assets-impl) creates Node-builtin-only helper scripts (asset-contract.mjs, asset-contract.test.mjs, assemble-provenance.mjs, verify-assets.mjs) in dedicated <IMPL_DIR> branched from f67788c, runs A0 as implementer-selfcheck only, and commits + records exact SHA256 hashes of all four scripts.",
+      "3. Independent reviewer (z6-review) reviews the full <IMPL_DIR> commit/diff, SHA256 script pins, and A0 selfcheck output before verifier execution.",
+      "4. Independent verifier (z6-doc-verify) confirms <IMPL_DIR> helper script SHA256 hashes match the reviewed values, creates a NEW clean <BUILD_DIR> at exact f67788c (empty tracked status, no pre-existing dist/node_modules, no helper scripts inside <BUILD_DIR>), creates exclusive <EVIDENCE_DIR>, and executes A0 (in <IMPL_DIR>) -> A1 (in <BUILD_DIR>, raw stdout/stderr to <EVIDENCE_DIR>/install.log + <EVIDENCE_DIR>/gate-records.json) -> A2 (in <BUILD_DIR>, raw stdout/stderr to <EVIDENCE_DIR>/build.log + <EVIDENCE_DIR>/gate-records.json) -> A2b (in <IMPL_DIR>, writes <EVIDENCE_DIR>/capture-result.json + <EVIDENCE_DIR>/asset-provenance.json) -> A3 (in <IMPL_DIR>, verifies <EVIDENCE_DIR>/asset-provenance.json) strictly sequentially, stopping on first nonzero result.",
+      "5. Verifier writes acceptance.json and verdict.json with actual exit codes, raw log hashes, manifest SHA256, and reviewed <IMPL_DIR> script SHA256 hashes; downstream 2026-12-15-playwright-qualification consumes the verified manifest without modifying original bytes."
+    ],
+    "acceptance_gates": [
+      {
+        "id": "A0",
+        "cwd": "<IMPL_DIR>",
+        "timeout_seconds": 60,
+        "check": "timeout --signal=TERM --kill-after=10s 60s env -i HOME=/home/moe PATH=/usr/bin:/bin /usr/bin/node --test <IMPL_DIR>/bridge-io/policy/2026-12-15-ui-assets/asset-contract.test.mjs",
+        "expect": "exit 0; negative controls reject missing tsconfig.json, sourceInput mismatch, dependencyClosure tampering/escaping symlink, missing/extra/symlink dist file, wrong tool hash, dirty git status, nonzero gate exit, or forbidden installer/product keys"
+      },
+      {
+        "id": "A1",
+        "cwd": "<BUILD_DIR>",
+        "timeout_seconds": 300,
+        "check": "timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir /home/moe/.local/share/pnpm/store/v3",
+        "expect": "exit 0; raw stdout/stderr directly in immutable <EVIDENCE_DIR>/install.log; tracked status empty before and after; gate record saved to <EVIDENCE_DIR>/gate-records.json"
+      },
+      {
+        "id": "A2",
+        "cwd": "<BUILD_DIR>",
+        "timeout_seconds": 300,
+        "check": "timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm --filter warsha-desktop build",
+        "expect": "exit 0 after A1; raw stdout/stderr directly in immutable <EVIDENCE_DIR>/build.log; <BUILD_DIR>/apps/desktop/dist/index.html emitted; tracked status empty after; gate record updated in <EVIDENCE_DIR>/gate-records.json"
+      },
+      {
+        "id": "A2b",
+        "cwd": "<IMPL_DIR>",
+        "timeout_seconds": 180,
+        "check": "timeout --signal=TERM --kill-after=10s 180s env -i HOME=/home/moe PATH=/usr/bin:/bin /usr/bin/node <IMPL_DIR>/bridge-io/policy/2026-12-15-ui-assets/assemble-provenance.mjs --build-root <BUILD_DIR> --evidence-dir <EVIDENCE_DIR>",
+        "expect": "exit 0 after A2; reads <BUILD_DIR> read-only + <EVIDENCE_DIR>/{install.log,build.log,gate-records.json} and emits immutable <EVIDENCE_DIR>/capture-result.json and <EVIDENCE_DIR>/asset-provenance.json (flag wx) without dirtying <BUILD_DIR>"
+      },
+      {
+        "id": "A3",
+        "cwd": "<IMPL_DIR>",
+        "timeout_seconds": 120,
+        "check": "timeout --signal=TERM --kill-after=10s 120s env -i HOME=/home/moe PATH=/usr/bin:/bin /usr/bin/node <IMPL_DIR>/bridge-io/policy/2026-12-15-ui-assets/verify-assets.mjs <EVIDENCE_DIR>/asset-provenance.json",
+        "expect": "exit 0 after A2b; machine-readable pass confirming sourceCommit f67788c, clean source bytes, tsconfig.json + all sourceInputs, complete dependencyClosure (node_modules/.pnpm + lockfile resolution), complete dist SHA256 map, matching log/receipt/tool hashes, and no installer/product claim"
+      }
+    ]
+  },
+  "execution_authorized": true,
+  "plan_review": "PASS_PLAN_ONLY; PASS_IMPL_HELPERS",
+  "repair": {
+    "iteration": 2,
+    "max_repair_iterations": 3,
+    "open_findings": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ]
+  },
+  "budget": {
+    "wall_seconds_per_build_gate": 300,
+    "per_gate_seconds_breakdown": {
+      "A0": 60,
+      "A1": 300,
+      "A2": 300,
+      "A2b": 180,
+      "A3": 120
+    },
+    "total_gate_seconds_cap": 960,
+    "max_repair_iterations": 3,
+    "network_calls": 0,
+    "model_calls": 0
+  },
+  "blocker": null,
+  "evidence": {
+    "dir": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/bridge-io/policy/2026-12-15-ui-assets/verifier-20261217T1458Z",
+    "gates": [
+      "A0",
+      "A1",
+      "A2",
+      "A2b",
+      "A3"
+    ],
+    "logs": [
+      "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/bridge-io/policy/2026-12-15-ui-assets/verifier-20261217T1458Z/A0.log"
+    ]
+  },
+  "review_findings_addressed": [
+    "F1: swapped tree IDs fixed via direct git ls-tree f67788c verification",
+    "F2: explicit <IMPL_DIR> helper resolution + SHA256 pinning, unconditional implementer helpers, frozen A2b provenance assembly gate between A2 and A3 with 960s budget cap, and removed non-existent apps/desktop/public"
+  ],
+  "review_reference": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/bridge-io/policy/2026-12-15-ui-assets/REVIEW-003.z6-review.20261215.json",
+  "helper_pins": {
+    "asset-contract.mjs": "189a7b2396632d0bd15a9b372a1d60065eca0fe4d86520d991dc22975fc218c2",
+    "asset-contract.test.mjs": "354b17523dbee91f5345cc756d1780442014561adbdd1bdcef69819019962fc4",
+    "assemble-provenance.mjs": "75b489b9bdc1a375377215f44ded14a265817b188c895eee29b34df286193212",
+    "verify-assets.mjs": "b0581965a541bff3357d179e07ad28a69c9c888193619e15075e585f4b90a845"
+  },
+  "authorization": "lead bounded repair2 after REVIEW-004; selfchecks only, no acceptance retry",
+  "verification_verdict": "fail",
+  "start_commit": "affbb436b7e959406a3cfe43edf774cf58a0e2a8"
+}

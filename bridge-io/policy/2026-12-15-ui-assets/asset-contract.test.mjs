@@ -26,6 +26,9 @@ import {
   parsePnpmLock,
   sha256,
   verifyManifest,
+  liveSourceInputs,
+  toolchainMetadata,
+  validateGateRecords,
 } from './asset-contract.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -43,6 +46,23 @@ function sourceFixtureRoot() {
     execFileSync('/usr/bin/git', ['checkout', '--quiet', '--detach', SOURCE_COMMIT], { cwd: root, env });
     assert.equal(git(root, 'rev-parse', 'HEAD'), SOURCE_COMMIT);
     assert.equal(git(root, 'status', '--porcelain', '--untracked-files=no'), '');
+    // Reproduce pnpm's generated workspace links and desktop-local .bin layout,
+    // without invoking pnpm/install/build or copying stale node_modules.
+    const lock = parsePnpmLock(gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`));
+    for (const ws of WORKSPACE_IMPORTERS) await mkdir(join(root, ws, 'node_modules/.bin'), { recursive: true });
+    await mkdir(join(root, 'node_modules/.pnpm'), { recursive: true });
+    for (const [tool, pkg, bin] of [['tsc', 'typescript', 'bin/tsc'], ['vite', 'vite', 'bin/vite.js']]) {
+      const version = lock.importers['apps/desktop'].devDependencies[pkg].version.split('(')[0];
+      const pkgRoot = join(root, 'node_modules/.pnpm', `${pkg}@${version}`, 'node_modules', pkg);
+      await mkdir(join(pkgRoot, 'bin'), { recursive: true });
+      await writeFile(join(pkgRoot, 'package.json'), JSON.stringify({ name: pkg, version, bin: { [tool]: bin } }));
+      await writeFile(join(pkgRoot, bin), '// fixture executable bytes; never executed\n');
+      await symlink(pkgRoot, join(root, 'apps/desktop/node_modules', pkg));
+      await writeFile(join(root, 'apps/desktop/node_modules/.bin', tool), `#!/bin/sh\nexec node "${pkgRoot}/${bin}" "$@"\n`);
+    }
+    await symlink(join(root, 'packages/client'), join(root, 'apps/desktop/node_modules/client-fixture'));
+    await mkdir(join(root, 'apps/desktop/dist'), { recursive: true });
+    await writeFile(join(root, 'apps/desktop/dist/index.html'), 'generated fixture');
     return realpath(root);
   })();
   return sourceFixture;
@@ -76,8 +96,7 @@ async function buildBaseManifest() {
   const capture = { run_id: RUN_ID, sourceCommit: SOURCE_COMMIT, ok: true, createdAt: iso(Date.now()) };
   const captureBytes = Buffer.from(`${JSON.stringify(capture, null, 2)}\n`);
   await writeFile(capturePath, captureBytes);
-  const node = await toolEntry('/usr/bin/node');
-  const pnpm = await toolEntry('/home/moe/.local/bin/pnpm');
+  const toolchain = await toolchainMetadata(root);
   const t0 = Date.now();
   const manifest = {
     schema: SCHEMA,
@@ -96,20 +115,20 @@ async function buildBaseManifest() {
       importers: parsed.importers,
       packages: parsed.packages,
       snapshots: parsed.snapshots,
-      nodeModules: { files: {}, symlinks: {}, rootLinks: {}, workspaceLinks: {} },
+      nodeModules: await nodeModulesMap(root),
     },
     assetRoot: resolve(distDir),
     files: await distHashMap(distDir),
     trackedStatusBefore: '',
     trackedStatusAfter: '',
-    toolchain: { node, pnpm, tsc: node, vite: node },
+    toolchain,
     install: { command: INSTALL_COMMAND, logPath: resolve(installLog), logSha256: sha256(await readFile(installLog)), exitCode: 0, startedAt: iso(t0), finishedAt: iso(t0 + 1000), trackedStatusBefore: '', trackedStatusAfter: '' },
     build: { command: BUILD_COMMAND, logPath: resolve(buildLog), logSha256: sha256(await readFile(buildLog)), exitCode: 0, startedAt: iso(t0 + 2000), finishedAt: iso(t0 + 3000), trackedStatusBefore: '', trackedStatusAfter: '' },
     captureResult: { path: resolve(capturePath), sha256: sha256(captureBytes) },
   };
   return { manifest, tmp, distDir, root };
 }
-const opts = m => ({ allowMissingNodeModules: true, assetRoot: m.assetRoot });
+const opts = m => ({ assetRoot: m.assetRoot });
 const clone = o => JSON.parse(JSON.stringify(o));
 
 test('p2son: positive synthetic manifest passes strict contract', async () => {
@@ -212,6 +231,85 @@ test('negative: non-clean / non-source checkout rejected', async () => {
     m.sourceRoot = resolve(tmp);
     await assert.rejects(verifyManifest(m, opts(m)));
   } finally { await rm(tmp, { recursive: true, force: true }); }
+});
+
+test('R1 realistic generated roots accepted but unexpected source rejected', async () => {
+  const root = await sourceFixtureRoot();
+  assert.deepEqual(await liveSourceInputs(root), await expectedSourceInputs(root));
+  const extra = join(root, 'apps/desktop/unexpected-source.ts');
+  await writeFile(extra, 'unexpected');
+  await assert.rejects(liveSourceInputs(root), /file set differs/);
+  // Only this known disposable-fixture file is removed.
+  await rm(extra);
+});
+
+test('R2 real lockfile known nested versions and inline integrity are preserved', () => {
+  const bytes = gitBytes(repoRoot, `${SOURCE_COMMIT}:pnpm-lock.yaml`);
+  const parsed = parsePnpmLock(bytes);
+  assert.deepEqual(parsed.importers['packages/client'].dependencies['openapi-typescript-fetch'], { specifier: '^2.2.1', version: '2.2.1' });
+  assert.equal(parsed.importers['apps/desktop'].devDependencies.typescript.version, '5.9.3');
+  const integrity = /'@adobe\/css-tools@4\.5\.0':\n    resolution: \{integrity: ([^}]+)\}/.exec(bytes.toString())[1];
+  assert(integrity.startsWith('sha512-'));
+  assert.equal(parsed.packages['@adobe/css-tools@4.5.0'].resolution.integrity, integrity);
+  assert.throws(() => parsePnpmLock(Buffer.from(bytes.toString().replace(`integrity: ${integrity}`, 'removed: true'))), /missing integrity/);
+});
+
+test('R2 manifest integrity deletion and replacement are rejected', async () => {
+  const { manifest } = await buildBaseManifest();
+  for (const value of [undefined, 'sha512-tampered']) {
+    const m = clone(manifest);
+    m.dependencyClosure.packages['@adobe/css-tools@4.5.0'].resolution.integrity = value;
+    await assert.rejects(verifyManifest(m, opts(m)), /packages must equal/);
+  }
+});
+
+test('R3 workspace link omission and arbitrary desktop tool routing are rejected', async () => {
+  const { manifest } = await buildBaseManifest();
+  assert(Object.keys(manifest.dependencyClosure.nodeModules.workspaceLinks).some(k => k.startsWith('apps/desktop/node_modules/')));
+  const m = clone(manifest);
+  m.dependencyClosure.nodeModules.workspaceLinks = {};
+  await assert.rejects(verifyManifest(m, opts(m)), /nodeModules map mismatch/);
+  for (const tool of ['tsc', 'vite']) {
+    const changed = clone(manifest);
+    changed.toolchain[tool] = changed.toolchain.node;
+    await assert.rejects(verifyManifest(changed, opts(changed)), /exact desktop tools/);
+    const version = clone(manifest);
+    version.toolchain[tool].version = 'invented';
+    await assert.rejects(verifyManifest(version, opts(version)), /exact desktop tools/);
+  }
+});
+
+test('R4 both gate receipts require explicit clean statuses and ordered times', async () => {
+  const { manifest } = await buildBaseManifest();
+  validateGateRecords(manifest.install, manifest.build);
+  for (const gate of ['install', 'build']) {
+    for (const status of ['trackedStatusBefore', 'trackedStatusAfter']) {
+      for (const bad of [undefined, ' M tsconfig.json']) {
+        const m = clone(manifest);
+        m[gate][status] = bad;
+        assert.throws(() => validateGateRecords(m.install, m.build), /required clean/);
+      }
+    }
+    const m = clone(manifest);
+    m[gate].startedAt = m[gate].finishedAt;
+    m[gate].finishedAt = manifest[gate].startedAt;
+    assert.throws(() => validateGateRecords(m.install, m.build), /reversed/);
+  }
+});
+
+test('R3 on-disk workspace link replacement and wrapper misrouting are detected', async () => {
+  const { manifest, root } = await buildBaseManifest();
+  const link = join(root, 'apps/desktop/node_modules/client-fixture');
+  await rm(link); // exact fixture-owned symlink, not a source file
+  await symlink(join(root, 'packages/ui'), link);
+  await assert.rejects(verifyManifest(manifest, opts(manifest)), /nodeModules map mismatch/);
+  await rm(link);
+  await symlink(join(root, 'packages/client'), link);
+  const wrapper = join(root, 'apps/desktop/node_modules/.bin/vite');
+  const original = await readFile(wrapper);
+  await writeFile(wrapper, '#!/bin/sh\nexec /usr/bin/node --version\n');
+  await assert.rejects(toolchainMetadata(root), /misroutes/);
+  await writeFile(wrapper, original);
 });
 
 test('regression: exact source HEAD with dirty tracked bytes is rejected', async () => {

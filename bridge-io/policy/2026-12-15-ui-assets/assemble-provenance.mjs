@@ -4,7 +4,6 @@
 // already-written partial evidence and stops without dirtying the build root.
 // Builtin-only imports; no network, no installs, no builds of its own.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { lstat, mkdir, open, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
@@ -26,6 +25,8 @@ import {
   OPTIONAL_ROOT_CONFIGS,
   parsePnpmLock,
   sha256,
+  toolchainMetadata,
+  validateGateRecords,
 } from './asset-contract.mjs';
 
 const args = process.argv.slice(2);
@@ -49,6 +50,7 @@ try {
   const evidenceDir = await realpath(evidenceDirArg);
   await mkdir(evidenceDir, { recursive: true });
   const gateRecords = JSON.parse(await readFile(join(evidenceDir, 'gate-records.json'), 'utf8'));
+  validateGateRecords(gateRecords.install, gateRecords.build);
   const gates = {};
   for (const name of ['install', 'build']) {
     const g = gateRecords[name];
@@ -59,7 +61,7 @@ try {
     assert(g.logPath.length > 0, `${name} gate record logPath required`);
     const logBytes = await readFile(await realpath(g.logPath));
     assert.equal(g.logSha256, sha256(logBytes), `${name} gate record logSha256 mismatch`);
-    gates[name] = { command: g.command, logPath: await realpath(g.logPath), logSha256: sha256(logBytes), exitCode: g.exitCode, startedAt: g.startedAt, finishedAt: g.finishedAt, trackedStatusBefore: g.trackedStatusBefore ?? '', trackedStatusAfter: g.trackedStatusAfter ?? '' };
+    gates[name] = { command: g.command, logPath: await realpath(g.logPath), logSha256: sha256(logBytes), exitCode: g.exitCode, startedAt: g.startedAt, finishedAt: g.finishedAt, trackedStatusBefore: g.trackedStatusBefore, trackedStatusAfter: g.trackedStatusAfter };
   }
   assert(Date.parse(gates.install.finishedAt) <= Date.parse(gates.build.startedAt), 'install must finish before build starts');
   const expectedInputs = await expectedSourceInputs(buildRoot);
@@ -79,18 +81,7 @@ try {
     snapshots: parsed.snapshots,
     nodeModules,
   };
-  const toolchain = {};
-  const toolDefs = [
-    ['node', '/usr/bin/node'],
-    ['pnpm', '/home/moe/.local/bin/pnpm'],
-    ['tsc', resolve(buildRoot, 'node_modules/.bin/tsc')],
-    ['vite', resolve(buildRoot, 'node_modules/.bin/vite')],
-  ];
-  for (const [tool, path] of toolDefs) {
-    const resolvedPath = await realpath(path);
-    const versionOut = execFileSync(resolvedPath, ['--version'], { encoding: 'utf8', env: { HOME: '/home/moe', PATH: '/usr/bin:/bin' }, timeout: 30000 }).trim();
-    toolchain[tool] = { path, resolvedPath, version: versionOut, sha256: sha256(await readFile(resolvedPath)) };
-  }
+  const toolchain = await toolchainMetadata(buildRoot);
   const assetRoot = resolve(buildRoot, 'apps/desktop/dist');
   const files = await distHashMap(await realpath(assetRoot));
   manifestPath = join(evidenceDir, 'asset-provenance.json');
@@ -124,8 +115,8 @@ try {
     dependencyClosure,
     assetRoot: await realpath(assetRoot),
     files,
-    trackedStatusBefore: gates.install.trackedStatusBefore ?? '',
-    trackedStatusAfter: gates.build.trackedStatusAfter ?? '',
+    trackedStatusBefore: gates.install.trackedStatusBefore,
+    trackedStatusAfter: gates.build.trackedStatusAfter,
     toolchain,
     install: gates.install,
     build: gates.build,
