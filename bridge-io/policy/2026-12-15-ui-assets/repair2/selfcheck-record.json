@@ -1,0 +1,25 @@
+{
+  "run_id": "2026-12-15-ui-assets",
+  "repair_iteration": 2,
+  "max_repair_iterations": 3,
+  "kind": "implementer-selfcheck-only",
+  "timestamp": "2026-12-17T15:12:06.392Z",
+  "testedCommit": "ecbff09516a668597c8b48500aa2133b4be43b2f",
+  "exitCode": 0,
+  "tests": 20,
+  "pass": 20,
+  "logSha256": "60e1d5f5d60f26c23e2b81f21f6e2de5b4b60eda43856f6edafeb54ef98353ee",
+  "helperPins": {
+    "asset-contract.mjs": "d2d2d9b5683c7b893a29bd97cab3d290cbdae409f93d90e2d3dc5886d594ebb8",
+    "asset-contract.test.mjs": "3ac7aca140ec5c630c03c71935e78c4743e0192a2cac6dfc86f04c3563722f80",
+    "assemble-provenance.mjs": "be32d6d9901369e741931f4e8f51d48d085bfee47c93a03c7a68598b051b4b80",
+    "verify-assets.mjs": "b0581965a541bff3357d179e07ad28a69c9c888193619e15075e585f4b90a845"
+  },
+  "findings_addressed": [
+    "R1",
+    "R2",
+    "R3",
+    "R4"
+  ],
+  "laterGates": "not-run; independent rereview required"
+}
