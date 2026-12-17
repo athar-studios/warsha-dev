@@ -1,6 +1,7 @@
 // A0 implementer selfcheck: negative controls + positive synthetic-manifest pass.
 // No install, no build, no network. Synthetic dist/logs/toolchain live in a temp dir;
-// source-side assertions use the real clean f67788c checkout (impl worktree).
+// Source assertions use a separate local-only fixture checkout at exact f67788c,
+// never the implementation HEAD (which necessarily changes when helpers commit).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -30,6 +31,22 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
 const iso = d => new Date(d).toISOString();
+let sourceFixture;
+
+function sourceFixtureRoot() {
+  sourceFixture ??= (async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'warsha-source-fixture-'));
+    const root = join(parent, 'source');
+    const env = { HOME: '/home/moe', PATH: '/usr/bin:/bin' };
+    // Local shared objects only: no remote, install, build, or implementation edits.
+    execFileSync('/usr/bin/git', ['clone', '--shared', '--no-checkout', '--quiet', repoRoot, root], { env });
+    execFileSync('/usr/bin/git', ['checkout', '--quiet', '--detach', SOURCE_COMMIT], { cwd: root, env });
+    assert.equal(git(root, 'rev-parse', 'HEAD'), SOURCE_COMMIT);
+    assert.equal(git(root, 'status', '--porcelain', '--untracked-files=no'), '');
+    return realpath(root);
+  })();
+  return sourceFixture;
+}
 
 async function toolEntry(path) {
   const resolvedPath = await realpath(path);
@@ -38,7 +55,7 @@ async function toolEntry(path) {
 }
 
 async function buildBaseManifest() {
-  const root = await realpath(repoRoot);
+  const root = await sourceFixtureRoot();
   assert.equal(git(root, 'rev-parse', 'HEAD'), SOURCE_COMMIT);
   const tmp = await mkdtemp(join(tmpdir(), 'warsha-ui-assets-test-'));
   const distDir = join(tmp, 'apps/desktop/dist');
@@ -195,4 +212,13 @@ test('negative: non-clean / non-source checkout rejected', async () => {
     m.sourceRoot = resolve(tmp);
     await assert.rejects(verifyManifest(m, opts(m)));
   } finally { await rm(tmp, { recursive: true, force: true }); }
+});
+
+test('regression: exact source HEAD with dirty tracked bytes is rejected', async () => {
+  const { manifest, root } = await buildBaseManifest();
+  assert.equal(git(root, 'rev-parse', 'HEAD'), SOURCE_COMMIT);
+  // Last test mutates only the disposable fixture, never <IMPL_DIR>.
+  await writeFile(join(root, 'tsconfig.json'), 'dirty fixture bytes\n');
+  assert.notEqual(git(root, 'status', '--porcelain', '--untracked-files=no'), '');
+  await assert.rejects(verifyManifest(manifest, opts(manifest)), /tracked status must be empty/);
 });
