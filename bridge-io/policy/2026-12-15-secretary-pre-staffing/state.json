@@ -2,9 +2,9 @@
   "schema": "warsha-run/v1",
   "run_id": "2026-12-15-secretary-pre-staffing",
   "task": "Implement Secretary Real-Daemon Pre-Staffing packet per PLAN.v4 in an isolated clean worktree. This implementer phase writes only the packet and runs only the N1 validator self-check; it does not build warshad, launch a daemon, or execute P0/P1/L_EN/V_EN/L_AR/V_AR acceptance gates.",
-  "phase": "review-handoff",
-  "seq": 3,
-  "updated_at": "2026-12-15T20:02:00+04:00",
+  "phase": "blocked",
+  "seq": 5,
+  "updated_at": "2026-12-17T15:12:00Z",
   "roles": {
     "planner": "agent:secretary-lane",
     "implementer": "agent:z6-doc-impl",
@@ -114,5 +114,20 @@
     "Proves only the packet implementation and validator self-check in this phase; no live daemon persistence claim is made by the implementer.",
     "Root PROGRESS.md/DECISIONS.md recording is left to lead/commissioning because this task is explicitly packet-directory-only."
   ],
-  "blocker": null
+  "repair": {
+    "additional_budget": 1,
+    "consumed": 1,
+    "historical_exact_iteration": null,
+    "historical_budget_reset": false,
+    "authorization_sha256": "520d5cca54852cff9d165ea5076f586325eff2b5df1b1f322f1f802394a795ef",
+    "gate_set_sha256": "4b3fa7b51258871c324e8e52eedb0b409f260ec76c2a4a0a2b8a66c73ea5f352",
+    "runtime_changes": false,
+    "runtime_or_tests_executed_this_attempt": false,
+    "current_binary_manifest_sha256_static_only": "e5793398c531c9225b81f2ff55355fa2f9e486d9b5d9b51a6cc78131c182f8dd"
+  },
+  "blocker": {
+    "kind": "out-of-scope",
+    "reason": "Frozen launcher starts dbus-run-session with XDG_RUNTIME_DIR=/run/user-private before inside.sh can create that directory. PLAN.v4 also requires the retained private bus address under that directory. Fixing bus bootstrap ordering requires a frozen launcher/command change or bus relaunch, neither authorized. The original log proves the missing-directory warning and subsequent SystemPrompter failure, not that the warning alone is fatal. No speculative keyring-only change is claimed as a fix.",
+    "needs": "Separate owner decision on frozen bus bootstrap/launcher ordering before any further implementation or verifier commissioning; independent review of this stop checkpoint."
+  }
 }

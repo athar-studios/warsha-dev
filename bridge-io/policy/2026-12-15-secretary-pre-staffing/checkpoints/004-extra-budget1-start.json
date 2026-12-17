@@ -1,0 +1,23 @@
+{
+  "schema": "warsha-checkpoint/v1",
+  "seq": 4,
+  "phase": "repair",
+  "run_id": "2026-12-15-secretary-pre-staffing",
+  "timestamp": "2026-12-17T15:10:00Z",
+  "implementer": "agent:z6-doc-impl",
+  "reviewed_base_commit": "cfbe0dbac35959594d06f803a2efd128b7d036bd",
+  "authorization_sha256": "520d5cca54852cff9d165ea5076f586325eff2b5df1b1f322f1f802394a795ef",
+  "authorization_checkpoint_sha256": "b141ae9c42fa951b06fa29bfb3660f6c3ab5b941ca1f14eda8ab9424bbddb3f6",
+  "extra_budget1": { "additional_budget": 1, "consumed": 1 },
+  "historical_budget": { "exact_iteration": null, "reset": false },
+  "gate_set_sha256": "4b3fa7b51258871c324e8e52eedb0b409f260ec76c2a4a0a2b8a66c73ea5f352",
+  "current_binary_manifest_sha256_static_only": "e5793398c531c9225b81f2ff55355fa2f9e486d9b5d9b51a6cc78131c182f8dd",
+  "constraints": [
+    "No gate/test/launcher command changes; stop if required.",
+    "No fixed2 launcher, --login, keychain bypass, user service, shared checkout writes or publication.",
+    "No P1/bwrap/live daemon/cargo acceptance execution; node-only self-checks allowed.",
+    "Historical checkpoints, runtime evidence and reviews are preserved."
+  ],
+  "runtime_executed": false,
+  "scope": "Static incident and frozen-launch-order assessment before any implementation change."
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "warsha-checkpoint/v1",
+  "seq": 5,
+  "phase": "blocked",
+  "run_id": "2026-12-15-secretary-pre-staffing",
+  "timestamp": "2026-12-17T15:12:00Z",
+  "reviewed_base_commit": "cfbe0dbac35959594d06f803a2efd128b7d036bd",
+  "extra_budget1": { "additional_budget": 1, "consumed": 1 },
+  "historical_budget_reset": false,
+  "finding": "PLAN.v4 launches dbus-run-session before inside.sh, but only inside.sh creates XDG_RUNTIME_DIR=/run/user-private. The original P1 log records the bus transient-directory warning before the keyring service is activated and SystemPrompter cannot open display. The warning alone is not independently proven fatal. PLAN.v4 additionally requires retaining a bus address under /run/user-private. Creating the directory before the existing bus or replacing/relaunching the bus would change the frozen launcher/bootstrap sequence.",
+  "decision": "Stop without runtime code edits rather than change a frozen command, adopt fixed2/--login, bypass the keychain, or claim an untested keyring fix.",
+  "runtime_scripts_manifest_and_tests_unchanged": true,
+  "implementation_manifest_sha256": "a1376b1587bc53f813b9c5bff5e5186e89b3f905e0bdc2bb2239bc3303d13b7f",
+  "authorization_sha256": "520d5cca54852cff9d165ea5076f586325eff2b5df1b1f322f1f802394a795ef",
+  "authorization_checkpoint_sha256": "b141ae9c42fa951b06fa29bfb3660f6c3ab5b941ca1f14eda8ab9424bbddb3f6",
+  "gate_set_sha256": "4b3fa7b51258871c324e8e52eedb0b409f260ec76c2a4a0a2b8a66c73ea5f352",
+  "current_binary_manifest_sha256_static_only": "e5793398c531c9225b81f2ff55355fa2f9e486d9b5d9b51a6cc78131c182f8dd",
+  "tests_executed_this_attempt": [],
+  "runtime_executed": false,
+  "historical_evidence_modified": false,
+  "next_step": "Independent code-intake review of the stop finding, then separate owner decision if a frozen launcher change is needed. No verifier replay is commissioned by this checkpoint. Root PROGRESS/DECISIONS recording remains with lead under the packet-only write scope."
+}
