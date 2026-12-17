@@ -1,0 +1,28 @@
+{
+  "run_id": "2026-12-15-ui-assets",
+  "phase": "implement-plan-v3",
+  "kind": "implementer-selfcheck-only",
+  "timestamp": "2026-12-17T15:34:03.382Z",
+  "testedCommit": "5e3be00caf109d5d0c08246a64eee7c4fd256411",
+  "command": "timeout --signal=TERM --kill-after=10s 60s env -i HOME=/home/moe PATH=/usr/bin:/bin /usr/bin/node --test /home/moe/Downloads/Warsha/.agents/worktrees/z6-ui-assets-impl/bridge-io/policy/2026-12-15-ui-assets/asset-contract.test.mjs",
+  "exitCode": 0,
+  "tests": 22,
+  "pass": 22,
+  "logSha256": "92ef7511a892dc103a53910e131749efa16245ecd3fd65cafccfbcb66f17cce4",
+  "policyCheck": "policy: 8 checks, 0 failures",
+  "helperPins": {
+    "asset-contract.mjs": "f574dfd882fa5ca9f0fa119282bf5720da21c746994a9217f13589ebb1a1c6a6",
+    "asset-contract.test.mjs": "bbd3d502e4538a0b3973e62395e559d47be5824feabc39a52c4fe1e861c75ee0",
+    "assemble-provenance.mjs": "be32d6d9901369e741931f4e8f51d48d085bfee47c93a03c7a68598b051b4b80",
+    "verify-assets.mjs": "b0581965a541bff3357d179e07ad28a69c9c888193619e15075e585f4b90a845"
+  },
+  "plan_reference": {
+    "artifact": "/home/moe/Downloads/Warsha/.agents/worktrees/z6-ui-assets-next-plan/bridge-io/policy/2026-12-15-ui-assets/PLAN.v3.json",
+    "sha256": "59da36d0912fcb27b5285b97cd6c7353c28f65772b03e03b6dd1a18468453e28"
+  },
+  "review_reference": {
+    "artifact": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/bridge-io/policy/2026-12-15-ui-assets/REVIEW-007.z6-review.20261217.json",
+    "sha256": "49160437f0b5911ba7885498868b952e8043f9e9b9d4a55809ad0a0cc974572c"
+  },
+  "laterGates": "not-run; independent rereview required"
+}
