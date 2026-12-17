@@ -1,3 +1,10 @@
+## Laptop return 2 — 2026-12-17 (IN PROGRESS)
+
+- Read `/tmp/brief-laptop-return2.txt`; resumed persisted goal after outage. Rechecked integration `f67788c31b10b59b2d41dd12c3416759d0154df2`, main unchanged `cbf51048493a58697a8a139957f0e42b6a0aad1a`, coordinator tracked-clean before this entry; /home has 300GiB free. Existing user service warshad on 8765/8766 is unrelated and must not be touched.
+- Fresh Cargo/Vitest rerun assigned to independent `rres78-verify` under previously reviewed baseline plan, new isolated checkout and dated evidence; no 2026-12-17 PASS claimed yet. UI-assets A0/A1/A2/A2b/A3 assigned to separate `z6-doc-verify` after helper review PASS, no new asset PASS claimed yet.
+- Secretary prerequisite audit assigned to `z6-code-verify`; transport timeout before completion triggered separate `secretary-verify-fallback` using explicit `Tester` route. It must inspect latest durable evidence and repair budget before any replay. Earlier lead manifest overwrites and an uncomputed chat hash are not fresh verification; require actual hashes and reviewer reconciliation before runtime. No locale runtime or generated-code proof claimed.
+- Read-only browser prerequisite audit assigned separately; no browser substitution/download authorized by that audit, no main/publication/release.
+
 ## Laptop return — owner-authorized local Z6 merge (2026-12-15, IN PROGRESS)
 
 - Read /tmp/brief-laptop-return.txt. Owner authorizes f67788c local merge, fresh cargo + vitest gates, then continuation; no main, publication, v0.4.2 or December 8 snapshot deletion.
