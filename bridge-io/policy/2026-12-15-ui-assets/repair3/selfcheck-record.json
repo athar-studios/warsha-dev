@@ -1,0 +1,24 @@
+{
+  "run_id": "2026-12-15-ui-assets",
+  "repair_iteration": 3,
+  "max_repair_iterations": 3,
+  "kind": "implementer-selfcheck-only",
+  "timestamp": "2026-12-17T15:18:04.010Z",
+  "testedCommit": "fe2f1459440e86cb8d1b5b314d331036d56c3d3b",
+  "command": "timeout --signal=TERM --kill-after=10s 60s env -i HOME=/home/moe PATH=/usr/bin:/bin /usr/bin/node --test /home/moe/Downloads/Warsha/.agents/worktrees/z6-ui-assets-impl/bridge-io/policy/2026-12-15-ui-assets/asset-contract.test.mjs",
+  "exitCode": 0,
+  "tests": 21,
+  "pass": 21,
+  "logSha256": "f75564202bf383b473e07918a1e17a99f276f6c455a5a2ff72fcc1501c0a5c6a",
+  "helperPins": {
+    "asset-contract.mjs": "916005fb8e5e054ef3564f74147ab44c0e272dd5721703f961e649b157a41331",
+    "asset-contract.test.mjs": "e7529bac6ff4c15165d56824bebbd46d773837d6b314f6c55249531b5078646a",
+    "assemble-provenance.mjs": "be32d6d9901369e741931f4e8f51d48d085bfee47c93a03c7a68598b051b4b80",
+    "verify-assets.mjs": "b0581965a541bff3357d179e07ad28a69c9c888193619e15075e585f4b90a845"
+  },
+  "findings_addressed": [
+    "R5"
+  ],
+  "review_reference": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/bridge-io/policy/2026-12-15-ui-assets/REVIEW-005.z6-review.20261217.json",
+  "laterGates": "not-run; independent rereview required"
+}
