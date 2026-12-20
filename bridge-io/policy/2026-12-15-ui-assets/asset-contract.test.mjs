@@ -79,9 +79,53 @@ async function toolEntry(path) {
   return { path, resolvedPath, version, sha256: sha256(await readFile(resolvedPath)) };
 }
 
+const opts = m => ({ assetRoot: m.assetRoot });
+const clone = o => JSON.parse(JSON.stringify(o));
+let baseTemplate;
+
+function getBaseTemplate() {
+  baseTemplate ??= (async () => {
+    const root = await sourceFixtureRoot();
+    assert.equal(git(root, 'rev-parse', 'HEAD'), SOURCE_COMMIT);
+    const expectedInputs = await expectedSourceInputs(root);
+    const lockBytes = gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`);
+    const parsed = parsePnpmLock(lockBytes);
+    assert.equal(parsed.lockfileVersion, '9.0');
+    for (const imp of WORKSPACE_IMPORTERS) assert(parsed.importers[imp], `importer missing: ${imp}`);
+    assert(Object.keys(parsed.packages).length > 50, 'expected many parsed packages');
+    const toolchain = await toolchainMetadata(root);
+    const nodeModules = await nodeModulesMap(root);
+    return {
+      root,
+      manifestTemplate: {
+        schema: SCHEMA,
+        run_id: RUN_ID,
+        sourceCommit: SOURCE_COMMIT,
+        sourceRoot: resolve(root),
+        sourceRootTree: SOURCE_ROOT_TREE,
+        sourceTrees: { ...SOURCE_TREES },
+        sourceInputs: expectedInputs,
+        optionalConfigPresence: { '.npmrc': false, 'pnpmfile.cjs': false, '.pnpmfile.cjs': false, patches: false },
+        dependencyClosure: {
+          storeDir: '/home/moe/.local/share/pnpm/store/warsha-ui-assets-f67788c',
+          lockfileSha256: sha256(lockBytes),
+          lockfileVersion: '9.0',
+          importers: parsed.importers,
+          packages: parsed.packages,
+          snapshots: parsed.snapshots,
+          nodeModules,
+        },
+        trackedStatusBefore: '',
+        trackedStatusAfter: '',
+        toolchain,
+      },
+    };
+  })();
+  return baseTemplate;
+}
+
 async function buildBaseManifest() {
-  const root = await sourceFixtureRoot();
-  assert.equal(git(root, 'rev-parse', 'HEAD'), SOURCE_COMMIT);
+  const { root, manifestTemplate } = await getBaseTemplate();
   const tmp = await mkdtemp(join(tmpdir(), 'warsha-ui-assets-test-'));
   const distDir = join(tmp, 'apps/desktop/dist');
   await mkdir(join(distDir, 'assets'), { recursive: true });
@@ -91,50 +135,22 @@ async function buildBaseManifest() {
   const buildLog = join(tmp, 'build.log');
   await writeFile(installLog, 'install fixture\n');
   await writeFile(buildLog, 'build fixture\n');
-  const expectedInputs = await expectedSourceInputs(root);
-  const lockBytes = gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`);
-  const parsed = parsePnpmLock(lockBytes);
-  assert.equal(parsed.lockfileVersion, '9.0');
-  for (const imp of WORKSPACE_IMPORTERS) assert(parsed.importers[imp], `importer missing: ${imp}`);
-  assert(Object.keys(parsed.packages).length > 50, 'expected many parsed packages');
   const capturePath = join(tmp, 'capture-result.json');
   const capture = { run_id: RUN_ID, sourceCommit: SOURCE_COMMIT, ok: true, createdAt: iso(Date.now()) };
   const captureBytes = Buffer.from(`${JSON.stringify(capture, null, 2)}\n`);
   await writeFile(capturePath, captureBytes);
-  const toolchain = await toolchainMetadata(root);
   const t0 = Date.now();
   const manifest = {
-    schema: SCHEMA,
-    run_id: RUN_ID,
+    ...structuredClone(manifestTemplate),
     createdAt: iso(t0),
-    sourceCommit: SOURCE_COMMIT,
-    sourceRoot: resolve(root),
-    sourceRootTree: SOURCE_ROOT_TREE,
-    sourceTrees: { ...SOURCE_TREES },
-    sourceInputs: expectedInputs,
-    optionalConfigPresence: { '.npmrc': false, 'pnpmfile.cjs': false, '.pnpmfile.cjs': false, patches: false },
-    dependencyClosure: {
-      storeDir: '/home/moe/.local/share/pnpm/store/warsha-ui-assets-f67788c',
-      lockfileSha256: sha256(lockBytes),
-      lockfileVersion: '9.0',
-      importers: parsed.importers,
-      packages: parsed.packages,
-      snapshots: parsed.snapshots,
-      nodeModules: await nodeModulesMap(root),
-    },
     assetRoot: resolve(distDir),
     files: await distHashMap(distDir),
-    trackedStatusBefore: '',
-    trackedStatusAfter: '',
-    toolchain,
     install: { command: INSTALL_COMMAND, logPath: resolve(installLog), logSha256: sha256(await readFile(installLog)), exitCode: 0, startedAt: iso(t0), finishedAt: iso(t0 + 1000), trackedStatusBefore: '', trackedStatusAfter: '' },
     build: { command: BUILD_COMMAND, logPath: resolve(buildLog), logSha256: sha256(await readFile(buildLog)), exitCode: 0, startedAt: iso(t0 + 2000), finishedAt: iso(t0 + 3000), trackedStatusBefore: '', trackedStatusAfter: '' },
     captureResult: { path: resolve(capturePath), sha256: sha256(captureBytes) },
   };
   return { manifest, tmp, distDir, root };
 }
-const opts = m => ({ assetRoot: m.assetRoot });
-const clone = o => JSON.parse(JSON.stringify(o));
 
 test('p2son: positive synthetic manifest passes strict contract', async () => {
   const { manifest } = await buildBaseManifest();
