@@ -2,6 +2,8 @@
 set -u
 umask 077
 
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
 mode=full
 locale=""
 manifest_path=""
@@ -54,7 +56,15 @@ if [ "$mode" = "full" ]; then
   fi
 fi
 
-# Step 1: Create and chmod 0700 /run/user-private and work directories BEFORE any D-Bus or keyring startup
+# Step 1: Verify private XDG_RUNTIME_DIR, create and chmod 0700 /run/user-private
+# and work directories BEFORE any D-Bus or keyring startup.
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ "$XDG_RUNTIME_DIR" != "/run/user-private" ]; then
+  echo "inside.sh: XDG_RUNTIME_DIR must be /run/user-private" >&2
+  exit 2
+fi
+XDG_RUNTIME_DIR=/run/user-private
+export XDG_RUNTIME_DIR
+
 mkdir -p \
   /run/user-private \
   /work/home \
@@ -70,19 +80,48 @@ chmod 0700 \
   /work/data/warsha \
   "$out_dir"
 
-# Verify /run/user-private mode is 0700
+# Verify /run/user-private exists as directory, owned by current uid, mode 0700
 run_private_mode=$(stat -c %a /run/user-private 2>/dev/null || printf '0')
-if [ "$run_private_mode" != "700" ]; then
-  echo "inside.sh: /run/user-private mode is not 0700" >&2
+run_private_uid=$(stat -c %u /run/user-private 2>/dev/null || printf '-1')
+if [ ! -d /run/user-private ] || [ "$run_private_mode" != "700" ] || [ "$run_private_uid" != "$(id -u)" ]; then
+  echo "inside.sh: /run/user-private must be an owned 0700 directory" >&2
   exit 2
 fi
 
-# Step 2: Start dbus-daemon, export DBUS_SESSION_BUS_ADDRESS, retain DBUS_PID for cleanup trap
+if [ ! -r "$script_dir/private-cleanup.sh" ]; then
+  echo "inside.sh: missing private-cleanup.sh" >&2
+  exit 2
+fi
+. "$script_dir/private-cleanup.sh"
+
+on_exit_cleanup() {
+  private_cleanup_all || true
+}
+on_signal_int() {
+  private_cleanup_all || true
+  trap - EXIT INT TERM
+  exit 130
+}
+on_signal_term() {
+  private_cleanup_all || true
+  trap - EXIT INT TERM
+  exit 143
+}
+trap on_exit_cleanup EXIT
+trap on_signal_int INT
+trap on_signal_term TERM
+
+# Step 2: Start dbus-daemon, export DBUS_SESSION_BUS_ADDRESS, retain DBUS_PID for bounded cleanup
 dbus_stderr="$out_dir/dbus-daemon.stderr"
 DBUS_SESSION_BUS_ADDRESS=$(/usr/bin/dbus-daemon --session --fork --nopidfile --print-address=1 --print-pid=3 --address=unix:dir=/run/user-private 3>/run/user-private/dbus.pid 2>"$dbus_stderr")
 dbus_start_status=$?
 
-# Validate DBUS_SESSION_BUS_ADDRESS
+DBUS_PID=""
+if [ -r /run/user-private/dbus.pid ]; then
+  DBUS_PID=$(cat /run/user-private/dbus.pid 2>/dev/null | tr -cd '0-9' || true)
+  private_register_dbus_pid "$DBUS_PID"
+fi
+
 if [ "$dbus_start_status" -ne 0 ] || [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
   cat "$dbus_stderr" >&2
   echo "inside.sh: dbus-daemon failed to start or produced empty address" >&2
@@ -100,78 +139,42 @@ esac
 
 export DBUS_SESSION_BUS_ADDRESS
 
-# Read DBUS_PID from /run/user-private/dbus.pid (written by --print-pid=3)
-DBUS_PID=""
-if [ -r /run/user-private/dbus.pid ]; then
-  DBUS_PID=$(cat /run/user-private/dbus.pid 2>/dev/null | tr -cd '0-9' || true)
-fi
 if [ -z "$DBUS_PID" ]; then
   echo "inside.sh: DBUS_PID not available from /run/user-private/dbus.pid" >&2
   exit 2
 fi
 
-# Register cleanup trap immediately upon starting dbus-daemon
-cleanup_dbus() {
-  if [ -n "$DBUS_PID" ]; then
-    kill "$DBUS_PID" 2>/dev/null || true
-    wait "$DBUS_PID" 2>/dev/null || true
-  fi
-}
-trap cleanup_dbus EXIT INT TERM
-
-# Step 3: Start gnome-keyring-daemon --foreground --unlock --components=secrets fed via private pipe
+# Step 3: Start gnome-keyring-daemon --foreground --unlock --components=secrets
+# via private FIFO feeder tracked with explicit consumer & feeder PIDs (no sleep 600, no pgrep).
 keyring_log="$out_dir/gnome-keyring.log"
 unlock_value=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 
-# Feed the disposable unlock value through a private pipe. The value is never
-# written to a file, command-line argument, or log. The trailing sleep keeps
-# the daemon stdin pipe open after the unlock line has been consumed.
-(printf '%s\n' "$unlock_value"; exec sleep 600) | \
-  /usr/bin/gnome-keyring-daemon --foreground --unlock --components=secrets \
-  >"$keyring_log" 2>&1 &
-keyring_job_pid=$!
+if ! private_start_keyring_feeder \
+    /run/user-private \
+    "$keyring_log" \
+    unlock_value \
+    /usr/bin/gnome-keyring-daemon --foreground --unlock --components=secrets; then
+  unset unlock_value
+  echo "inside.sh: failed to launch gnome-keyring-daemon" >&2
+  exit 2
+fi
 unset unlock_value
 
-KEYRING_PID=""
-keyring_cleanup_pid=""
-
-# Update cleanup trap to include keyring cleanup
-cleanup_all() {
-  if [ -n "$keyring_cleanup_pid" ]; then
-    kill "$keyring_cleanup_pid" 2>/dev/null || true
-  fi
-  kill "$keyring_job_pid" 2>/dev/null || true
-  wait "$keyring_job_pid" 2>/dev/null || true
-  if [ -n "$DBUS_PID" ]; then
-    kill "$DBUS_PID" 2>/dev/null || true
-    wait "$DBUS_PID" 2>/dev/null || true
-  fi
-}
-trap cleanup_all EXIT INT TERM
-
-attempt=0
-while [ "$attempt" -lt 50 ]; do
-  if command -v pgrep >/dev/null 2>&1; then
-    KEYRING_PID=$(pgrep -f '^/usr/bin/gnome-keyring-daemon' 2>/dev/null | head -n 1 || true)
-  fi
-  if [ -n "$KEYRING_PID" ]; then
-    break
-  fi
-  attempt=$((attempt + 1))
-  sleep 0.1 2>/dev/null || sleep 1
-done
-keyring_cleanup_pid=$KEYRING_PID
+KEYRING_PID=$PRIVATE_CONSUMER_PID
 export KEYRING_PID
 
-# Update trap with KEYRING_PID
-trap cleanup_all EXIT INT TERM
+# Step 4: Give the private bus a brief bounded window to publish Secret Service
+# names while the tracked keyring consumer remains alive; exit wait early if consumer exits.
+wait_step=0
+while [ "$wait_step" -lt 10 ]; do
+  if ! private_is_pid_alive "$KEYRING_PID"; then
+    break
+  fi
+  private_sleep_tenth
+  wait_step=$((wait_step + 1))
+done
 
-# Step 4: Give the private bus a moment to publish the Secret Service names
-# before the read-only preflight probes them. Failure is still reported honestly
-# by preflight.sh as exit 2.
-sleep 1
-
-/bin/sh /packet/preflight.sh "$out_dir/preflight.json"
+/bin/sh "$script_dir/preflight.sh" "$out_dir/preflight.json"
 preflight_status=$?
 if [ "$preflight_status" -ne 0 ]; then
   exit 2
@@ -181,7 +184,7 @@ if [ "$mode" = "preflight" ]; then
   exit 0
 fi
 
-/usr/bin/node /packet/collector.mjs \
+/usr/bin/node "$script_dir/collector.mjs" \
   --locale "$locale" \
   --manifest "$manifest_path" \
   --out "$out_dir" \
