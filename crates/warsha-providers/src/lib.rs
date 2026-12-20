@@ -72,6 +72,35 @@ pub enum ProviderError {
 }
 
 impl ProviderError {
+    /// Stable machine-readable error kind for structured JSON-RPC `error.data.kind`
+    /// responses (R-RES-5), aligned with the frontend `rpcErrors.ts` `provider_*` kinds.
+    pub fn error_kind(&self) -> &'static str {
+        match self {
+            ProviderError::ModelNotFound(_) => "provider_model_not_found",
+            ProviderError::Auth(msg) => {
+                if msg.to_ascii_lowercase().contains("no active credentials") {
+                    "provider_no_credentials"
+                } else {
+                    "provider_auth"
+                }
+            }
+            ProviderError::StoredKeyUnreadable => "provider_auth",
+            ProviderError::RateLimited(_) => "provider_rate_limited",
+            ProviderError::QuotaExhausted(_) => "provider_quota_exhausted",
+            ProviderError::Timeout(_) => "provider_timeout",
+            ProviderError::BudgetExceeded => "provider_budget_exceeded",
+            ProviderError::Http(code, _) => match code {
+                401 | 403 => "provider_auth",
+                402 => "provider_quota_exhausted",
+                404 => "provider_model_not_found",
+                429 => "provider_rate_limited",
+                408 | 504 => "provider_timeout",
+                _ => "provider_unavailable",
+            },
+            ProviderError::NotFound(_) | ProviderError::Other(_) => "provider_unavailable",
+        }
+    }
+
     /// True when re-issuing the *same* paid request could plausibly succeed: a
     /// rate limit, an exhausted-quota throttle that later refills, a timeout, or
     /// a server/transport error (5xx and the transport errors the adapters fold
@@ -2657,5 +2686,85 @@ mod tests {
         first.await.unwrap().expect("first call settles cleanly");
         assert_eq!(router.get_spent("proj-toctou"), 2);
         assert_eq!(router.remaining_budget("proj-toctou"), Some(0));
+    }
+
+    #[test]
+    fn provider_error_kind_covers_all_variants() {
+        assert_eq!(
+            ProviderError::ModelNotFound("gpt-nope".into()).error_kind(),
+            "provider_model_not_found"
+        );
+        assert_eq!(
+            ProviderError::Auth("No active credentials for provider openai".into()).error_kind(),
+            "provider_no_credentials"
+        );
+        assert_eq!(
+            ProviderError::Auth("invalid api key".into()).error_kind(),
+            "provider_auth"
+        );
+        assert_eq!(
+            ProviderError::StoredKeyUnreadable.error_kind(),
+            "provider_auth"
+        );
+        assert_eq!(
+            ProviderError::RateLimited("slow down".into()).error_kind(),
+            "provider_rate_limited"
+        );
+        assert_eq!(
+            ProviderError::QuotaExhausted("empty".into()).error_kind(),
+            "provider_quota_exhausted"
+        );
+        assert_eq!(
+            ProviderError::Timeout("30s".into()).error_kind(),
+            "provider_timeout"
+        );
+        assert_eq!(
+            ProviderError::BudgetExceeded.error_kind(),
+            "provider_budget_exceeded"
+        );
+        assert_eq!(
+            ProviderError::Http(401, "unauthorized".into()).error_kind(),
+            "provider_auth"
+        );
+        assert_eq!(
+            ProviderError::Http(403, "forbidden".into()).error_kind(),
+            "provider_auth"
+        );
+        assert_eq!(
+            ProviderError::Http(402, "payment required".into()).error_kind(),
+            "provider_quota_exhausted"
+        );
+        assert_eq!(
+            ProviderError::Http(404, "not found".into()).error_kind(),
+            "provider_model_not_found"
+        );
+        assert_eq!(
+            ProviderError::Http(429, "too many requests".into()).error_kind(),
+            "provider_rate_limited"
+        );
+        assert_eq!(
+            ProviderError::Http(408, "request timeout".into()).error_kind(),
+            "provider_timeout"
+        );
+        assert_eq!(
+            ProviderError::Http(504, "gateway timeout".into()).error_kind(),
+            "provider_timeout"
+        );
+        assert_eq!(
+            ProviderError::Http(503, "service unavailable".into()).error_kind(),
+            "provider_unavailable"
+        );
+        assert_eq!(
+            ProviderError::Http(400, "bad request".into()).error_kind(),
+            "provider_unavailable"
+        );
+        assert_eq!(
+            ProviderError::NotFound("openai".into()).error_kind(),
+            "provider_unavailable"
+        );
+        assert_eq!(
+            ProviderError::Other("connection reset".into()).error_kind(),
+            "provider_unavailable"
+        );
     }
 }

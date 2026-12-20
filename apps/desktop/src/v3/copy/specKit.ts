@@ -122,7 +122,7 @@ function isBulletSectionHeading(body: string, label: string, at: number, limit: 
 
 /** Parse the daemon's Spec Kit text, or `null` when it is not in that shape. */
 export function parseSpecKit(text: string): ParsedSpecKit | null {
-  let body = text;
+  let body = text.replace(/\r\n/g, '\n');
   let restaffRequests: string[] = [];
   const restaffAt = body.indexOf(RESTAFF_MARKER);
   if (restaffAt >= 0) {
@@ -142,7 +142,9 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
 
   const dirCandidates = findLineLabelPositions(body, LABELS[6], LABELS[0].length, body.length).filter((at) => {
     const nl = body.indexOf('\n', at);
-    if (nl < 0) return false;
+    if (nl < 0) {
+      return body.slice(at + LABELS[6].length).trim().length === 0;
+    }
     if (body.slice(at + LABELS[6].length, nl).trim().length > 0) return false;
     const nextNl = body.indexOf('\n', nl + 1);
     const firstTopic = body.slice(nl + 1, nextNl < 0 ? body.length : nextNl).trim();
@@ -227,7 +229,7 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
         chosenS1 = cand;
       }
     }
-    if (bestTargetScore > 0) matchedCount += 1;
+    matchedCount += bestTargetScore;
 
     let chosenS3 = constraintsCandidates[0];
     if (topicConstraints !== undefined) {
@@ -245,7 +247,7 @@ export function parseSpecKit(text: string): ParsedSpecKit | null {
       s2 = candidateS2;
       s1 = chosenS1;
       s3 = chosenS3;
-      if (matchedCount === 2) break;
+      if (matchedCount === 3) break;
     }
   }
   if (s1 < 0 || s2 < 0 || s3 < 0) return null;

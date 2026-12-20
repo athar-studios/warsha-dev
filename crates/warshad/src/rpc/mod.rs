@@ -37,6 +37,19 @@ pub(crate) fn provider_refusal(message: impl Into<String>) -> ErrorObjectOwned {
     ErrorObject::owned(-32000, message.into(), None::<()>)
 }
 
+/// Structured JSON-RPC error for provider failures, carrying `data.kind`
+/// so clients can classify errors without fragile message matching (R-RES-5).
+pub(crate) fn provider_rpc_error(
+    message: impl std::fmt::Display,
+    err: &warsha_providers::ProviderError,
+) -> ErrorObjectOwned {
+    ErrorObject::owned(
+        -32000,
+        message.to_string(),
+        Some(serde_json::json!({ "kind": err.error_kind() })),
+    )
+}
+
 /// RPC implementation
 pub struct WarshaRpc {
     pub(crate) state: Arc<DaemonState>,

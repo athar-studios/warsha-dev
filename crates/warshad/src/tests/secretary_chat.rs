@@ -1606,3 +1606,184 @@ async fn hr_consultation_prompt_forbids_contradicting_proposed_roster() {
         "system prompt must frame additions as optional owner suggestions: {sys}"
     );
 }
+
+#[test]
+fn provider_rpc_error_attaches_structured_data_kind() {
+    let err = crate::provider_rpc_error(
+        "provider error: Model not found: gpt-missing",
+        &ProviderError::ModelNotFound("gpt-missing".into()),
+    );
+    assert_eq!(err.code(), -32000);
+    assert_eq!(
+        err.message(),
+        "provider error: Model not found: gpt-missing"
+    );
+    let raw = err.data().expect("data must be present").get();
+    let data: serde_json::Value = serde_json::from_str(raw).unwrap();
+    assert_eq!(data["kind"], "provider_model_not_found");
+
+    let no_creds = crate::provider_rpc_error(
+        "provider error: Authentication failed: No active credentials",
+        &ProviderError::Auth("No active credentials for openai".into()),
+    );
+    let data: serde_json::Value = serde_json::from_str(no_creds.data().unwrap().get()).unwrap();
+    assert_eq!(data["kind"], "provider_no_credentials");
+}
+
+#[tokio::test]
+async fn secretary_and_interview_rpcs_emit_structured_data_kind_on_provider_errors() {
+    use crate::api::WarshaApiServer;
+
+    struct FailingProvider {
+        id: String,
+        err: ProviderError,
+    }
+
+    #[async_trait]
+    impl ChatProvider for FailingProvider {
+        fn id(&self) -> &str {
+            &self.id
+        }
+        fn kind(&self) -> ProviderKind {
+            ProviderKind::CustomOpenAICompatible
+        }
+        async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError> {
+            Ok(vec![])
+        }
+        async fn health(&self) -> Result<HealthCheck, ProviderError> {
+            Ok(HealthCheck {
+                healthy: false,
+                latency_ms: None,
+                error: Some(self.err.to_string()),
+            })
+        }
+        async fn chat(&self, _request: ChatRequest) -> Result<ChatResponse, ProviderError> {
+            Err(self.err.clone())
+        }
+        async fn chat_stream(
+            &self,
+            _request: ChatRequest,
+        ) -> Result<
+            Box<dyn futures::Stream<Item = Result<ChatStreamChunk, ProviderError>> + Send + Unpin>,
+            ProviderError,
+        > {
+            Err(self.err.clone())
+        }
+        fn cost_of(&self, _model: &str, _usage: &TokenUsage) -> Result<u64, ProviderError> {
+            Ok(0)
+        }
+        async fn get_quota(&self) -> Result<ProviderQuota, ProviderError> {
+            Ok(ProviderQuota::Unknown)
+        }
+    }
+
+    let temp = crate::test_util::fresh_tempdir();
+    let mut router = ProviderRouter::new();
+    router.register_provider(Box::new(FailingProvider {
+        id: "failing".to_string(),
+        err: ProviderError::Auth("invalid api key".to_string()),
+    }));
+    router.set_role_routing(RoleRouting {
+        role: Role::Secretary,
+        targets: vec![RoutingTarget {
+            provider_id: "failing".to_string(),
+            model_id: "mock-model".to_string(),
+            weight: 100,
+        }],
+        fallback_enabled: false,
+        budget_cents_per_run: None,
+    });
+    let (state, store) = crate::tests::test_state_with_router(temp.path(), router).await;
+    let rpc = crate::WarshaRpc::new(state.clone());
+    let owner = crate::tests::owner_ext();
+    let (project, _run) = stored_project_run(&store, "R-RES-5").await;
+
+    // 1) interview.start -> provider_auth
+    let start_err = rpc
+        .interview_start(&owner, project.id, Some("Build an app".to_string()))
+        .await
+        .expect_err("interview.start must propagate provider error");
+    let start_data: serde_json::Value = serde_json::from_str(
+        start_err
+            .data()
+            .expect("interview.start error must carry data")
+            .get(),
+    )
+    .unwrap();
+    assert_eq!(start_data["kind"], "provider_auth");
+
+    // 2) interview.turn -> provider_auth (non-seeded interview_start succeeds, then turn hits provider)
+    state.providers.read().await.reset_cooldown("failing");
+    let _started = rpc
+        .interview_start(&owner, project.id, None)
+        .await
+        .expect("unseeded interview.start succeeds without calling provider");
+    let turn_err = rpc
+        .interview_turn(&owner, project.id, "For students".to_string())
+        .await
+        .expect_err("interview.turn must propagate provider error");
+    let turn_data: serde_json::Value = serde_json::from_str(
+        turn_err
+            .data()
+            .expect("interview.turn error must carry data")
+            .get(),
+    )
+    .unwrap();
+    assert_eq!(turn_data["kind"], "provider_auth");
+
+    // 3) secretary.chat -> provider_auth
+    state.providers.read().await.reset_cooldown("failing");
+    let chat_err = rpc
+        .secretary_chat(&owner, Some(project.id), None, "hello".to_string(), None)
+        .await
+        .expect_err("secretary.chat must propagate provider error");
+    let chat_data: serde_json::Value = serde_json::from_str(
+        chat_err
+            .data()
+            .expect("secretary.chat error must carry data")
+            .get(),
+    )
+    .unwrap();
+    assert_eq!(chat_data["kind"], "provider_auth");
+
+    // 4) secretary.chat DailyLimitReached -> provider_budget_exceeded + spent_cents + cap_cents
+    store
+        .record_role_cost(
+            project.id,
+            Role::Secretary,
+            "failing",
+            "mock-model",
+            100,
+            100,
+            crate::secretary::DEFAULT_SECRETARY_DAILY_CAP_CENTS,
+            chrono::Utc::now(),
+        )
+        .await
+        .unwrap();
+    let cap_err = rpc
+        .secretary_chat(
+            &owner,
+            Some(project.id),
+            None,
+            "hello again".to_string(),
+            None,
+        )
+        .await
+        .expect_err("secretary.chat must fail when daily limit is reached");
+    let cap_data: serde_json::Value = serde_json::from_str(
+        cap_err
+            .data()
+            .expect("daily limit error must carry data")
+            .get(),
+    )
+    .unwrap();
+    assert_eq!(cap_data["kind"], "provider_budget_exceeded");
+    assert_eq!(
+        cap_data["spent_cents"],
+        crate::secretary::DEFAULT_SECRETARY_DAILY_CAP_CENTS
+    );
+    assert_eq!(
+        cap_data["cap_cents"],
+        crate::secretary::DEFAULT_SECRETARY_DAILY_CAP_CENTS
+    );
+}

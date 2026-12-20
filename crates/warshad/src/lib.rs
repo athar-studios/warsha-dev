@@ -100,8 +100,8 @@ pub const KEYCHAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 mod rpc;
 pub use rpc::WarshaRpc;
 pub(crate) use rpc::{
-    now_epoch_secs, provider_refusal, refuse_a_permission_governed_frame, rpc_error,
-    rpc_invalid_params, rpc_policy_refused, DaemonPermissionStore,
+    now_epoch_secs, provider_refusal, provider_rpc_error, refuse_a_permission_governed_frame,
+    rpc_error, rpc_invalid_params, rpc_policy_refused, DaemonPermissionStore,
 };
 // --- end P-H1 A8 ---
 

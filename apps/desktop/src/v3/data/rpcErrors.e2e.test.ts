@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 
-import { describeRpcError, isMissingProviderCredentials } from './rpcErrors';
+import {
+  SPECIFIC_PROVIDER_ERROR_KEYS,
+  describeRpcError,
+  getProviderErrorKind,
+  isMissingProviderCredentials,
+  isSpecificProviderErrorKey,
+} from './rpcErrors';
 const t = (key: string): string => key;
 describe('first run prerequisites', () => {
   it.each([{ data: { kind: 'git_missing' } }, new Error('cannot initialize repository')])(
@@ -93,5 +99,78 @@ describe('provider failures are plain language (HO-2)', () => {
     expect(described.key).toBe(expectedKey);
     expect(described.key).not.toBe('home.errors.provider_unavailable');
     expect(described.detail).toBe('');
+  });
+});
+
+describe('structured provider error kinds (R-RES-5 & R-RES-6)', () => {
+  it('getProviderErrorKind extracts only provider_* kinds', () => {
+    expect(getProviderErrorKind({ data: { kind: 'provider_rate_limited' } })).toBe(
+      'provider_rate_limited'
+    );
+    expect(getProviderErrorKind({ data: { kind: 'provider_no_credentials' } })).toBe(
+      'provider_no_credentials'
+    );
+    expect(getProviderErrorKind({ data: { kind: 'git_missing' } })).toBeUndefined();
+    expect(getProviderErrorKind({ data: { kind: 42 } })).toBeUndefined();
+    expect(getProviderErrorKind(new Error('provider_auth'))).toBeUndefined();
+    expect(getProviderErrorKind(null)).toBeUndefined();
+  });
+
+  it('isSpecificProviderErrorKey accepts all provider keys and rejects non-provider keys', () => {
+    for (const key of SPECIFIC_PROVIDER_ERROR_KEYS) {
+      expect(isSpecificProviderErrorKey(key)).toBe(true);
+    }
+    expect(isSpecificProviderErrorKey('home.errors.server_error')).toBe(false);
+    expect(isSpecificProviderErrorKey('home.errors.git_missing')).toBe(false);
+    expect(isSpecificProviderErrorKey('secretary.error')).toBe(false);
+  });
+
+  it.each([
+    ['provider_model_not_found', 'home.errors.model_not_found'],
+    ['provider_auth', 'home.errors.provider_auth'],
+    ['provider_rate_limited', 'home.errors.provider_rate_limited'],
+    ['provider_quota_exhausted', 'home.errors.provider_quota_exhausted'],
+    ['provider_timeout', 'home.errors.provider_timeout'],
+    ['provider_budget_exceeded', 'home.errors.provider_budget_exceeded'],
+    ['provider_unavailable', 'home.errors.provider_unavailable'],
+    ['provider_no_credentials', 'home.errors.provider_no_credentials'],
+  ] as const)(
+    'describeRpcError maps structured data.kind %s to %s with empty detail',
+    (kind, expectedKey) => {
+      const described = describeRpcError({ data: { kind }, message: 'opaque daemon detail' }, t);
+      expect(described).toEqual({ key: expectedKey, detail: '' });
+    }
+  );
+
+  it('prefers structured data.kind over conflicting message substring fallback', () => {
+    const err = Object.assign(new Error('RPC error -32000: Model not found: gpt-4o'), {
+      data: { kind: 'provider_rate_limited' },
+    });
+    expect(describeRpcError(err, t)).toEqual({
+      key: 'home.errors.provider_rate_limited',
+      detail: '',
+    });
+
+    const budgetErr = Object.assign(
+      new Error('daily limit reached: spent 100 cents of 100 cents cap'),
+      {
+        data: { kind: 'provider_budget_exceeded', spent_cents: 100, cap_cents: 100 },
+      }
+    );
+    expect(describeRpcError(budgetErr, t)).toEqual({
+      key: 'home.errors.provider_budget_exceeded',
+      detail: '',
+    });
+  });
+
+  it('falls back to substring classification when data.kind is an unknown provider_* kind', () => {
+    const err = {
+      data: { kind: 'provider_future_variant' },
+      message: 'RPC error -32000: provider error: Authentication failed: bad key',
+    };
+    expect(describeRpcError(err, t)).toEqual({
+      key: 'home.errors.provider_auth',
+      detail: '',
+    });
   });
 });
