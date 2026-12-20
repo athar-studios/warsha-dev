@@ -24,6 +24,22 @@ type ViewMode = 'floor' | 'list';
 
 const ACTIVE_STATUSES = new Set(['running', 'paused', 'waiting_owner', 'planning']);
 
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target.isContentEditable) return true;
+  const contentEditable = target.getAttribute('contenteditable');
+  if (contentEditable === '' || contentEditable === 'true' || contentEditable === 'plaintext-only') {
+    return true;
+  }
+  return (
+    target.closest(
+      '[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]'
+    ) !== null
+  );
+}
+
 function useFactoryData(
   client: WarshaClient,
   reloadKey: number
@@ -192,9 +208,15 @@ export const FactoryPage: React.FC = () => {
   // One keypress to the list view (screen readers: button + keyboard).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'l' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        setView((current) => (current === 'floor' ? 'list' : 'floor'));
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== 'l' && event.key !== 'L') return;
+      if (
+        isEditableElement(event.target) ||
+        (typeof document !== 'undefined' && isEditableElement(document.activeElement))
+      ) {
+        return;
       }
+      setView((current) => (current === 'floor' ? 'list' : 'floor'));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

@@ -382,4 +382,53 @@ describe('Factory floor (E3)', () => {
     expect(action).toBe('بدأت المرحلة: بدء التشغيل');
     expect(action).not.toContain('start_run');
   });
+
+  it('ignores the l/L view shortcut when modifier keys are pressed or an editable element is focused/targeted', async () => {
+    const client = createMockClient({
+      listRuns: vi.fn().mockResolvedValue([run('run-1', 'running')]),
+    });
+    renderFactory(client);
+    await screen.findByTestId('factory-agent-run-1:coder');
+    expect(screen.getByTestId('factory-floor')).toBeDefined();
+
+    // Modifier combinations must not toggle to list view.
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }]) {
+      fireEvent.keyDown(window, { key: 'l', ...modifier });
+      expect(screen.getByTestId('factory-floor')).toBeDefined();
+      expect(screen.queryByTestId('factory-list')).toBeNull();
+    }
+
+    // Editable targets (INPUT, TEXTAREA, SELECT, contenteditable) must not toggle.
+    const input = document.createElement('input');
+    const textarea = document.createElement('textarea');
+    const select = document.createElement('select');
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    document.body.append(input, textarea, select, editable);
+
+    try {
+      for (const el of [input, textarea, select, editable]) {
+        el.focus();
+        fireEvent.keyDown(el, { key: 'l', bubbles: true });
+        fireEvent.keyDown(el, { key: 'L', bubbles: true });
+        expect(screen.getByTestId('factory-floor')).toBeDefined();
+        expect(screen.queryByTestId('factory-list')).toBeNull();
+      }
+      // Also guard when window receives the keydown while an input has activeElement focus.
+      input.focus();
+      fireEvent.keyDown(window, { key: 'L' });
+      expect(screen.getByTestId('factory-floor')).toBeDefined();
+      expect(screen.queryByTestId('factory-list')).toBeNull();
+    } finally {
+      input.remove();
+      textarea.remove();
+      select.remove();
+      editable.remove();
+    }
+
+    // Bare 'L' when focus is outside editable elements still toggles cleanly.
+    (document.body as HTMLElement).focus();
+    fireEvent.keyDown(window, { key: 'L' });
+    expect(await screen.findByTestId('factory-list-view')).toBeDefined();
+  });
 });

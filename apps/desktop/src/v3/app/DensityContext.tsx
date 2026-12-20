@@ -45,7 +45,7 @@ export function DensityProvider({
   const [mode, setModeState] = useState<AppMode>(() => initialMode ?? readStoredAppMode());
   const [density, setDensityState] = useState<Density>(() => {
     if (initialDensity) return initialDensity;
-    return mode === 'developers' ? 'compact' : 'comfortable';
+    return mode === 'simple' ? 'comfortable' : 'compact';
   });
 
   useEffect(() => {
