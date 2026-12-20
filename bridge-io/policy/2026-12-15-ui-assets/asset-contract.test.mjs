@@ -114,7 +114,7 @@ async function buildBaseManifest() {
     sourceInputs: expectedInputs,
     optionalConfigPresence: { '.npmrc': false, 'pnpmfile.cjs': false, '.pnpmfile.cjs': false, patches: false },
     dependencyClosure: {
-      storeDir: '/home/moe/.local/share/pnpm/store/v11',
+      storeDir: '/home/moe/.local/share/pnpm/store/warsha-ui-assets-f67788c',
       lockfileSha256: sha256(lockBytes),
       lockfileVersion: '9.0',
       importers: parsed.importers,
@@ -360,16 +360,18 @@ test('R5 bin normalization and real exec wrapper check reject spoofed comments a
   }
 });
 
-test('PLAN.v3 store/v11 contract pins offline store and rejects stale store/v3', async () => {
-  assert.equal(STORE_DIR, '/home/moe/.local/share/pnpm/store/v11');
-  assert(INSTALL_COMMAND.endsWith('--offline --frozen-lockfile --ignore-scripts --store-dir /home/moe/.local/share/pnpm/store/v11'));
+test('PLAN.v4 warsha-ui-assets-f67788c contract pins offline store and rejects stale store/v3 and store/v11', async () => {
+  assert.equal(STORE_DIR, '/home/moe/.local/share/pnpm/store/warsha-ui-assets-f67788c');
+  assert(INSTALL_COMMAND.endsWith('--offline --frozen-lockfile --ignore-scripts --store-dir /home/moe/.local/share/pnpm/store/warsha-ui-assets-f67788c'));
   const { manifest } = await buildBaseManifest();
-  const stale = clone(manifest);
-  stale.dependencyClosure.storeDir = '/home/moe/.local/share/pnpm/store/v3';
-  await assert.rejects(verifyManifest(stale, opts(stale)), /store v11/);
-  const staleCmd = clone(manifest);
-  staleCmd.install.command = INSTALL_COMMAND.replace('/store/v11', '/store/v3');
-  await assert.rejects(verifyManifest(staleCmd, opts(staleCmd)));
+  for (const staleStore of ['/home/moe/.local/share/pnpm/store/v3', '/home/moe/.local/share/pnpm/store/v11']) {
+    const stale = clone(manifest);
+    stale.dependencyClosure.storeDir = staleStore;
+    await assert.rejects(verifyManifest(stale, opts(stale)), /warsha-ui-assets-f67788c/);
+    const staleCmd = clone(manifest);
+    staleCmd.install.command = INSTALL_COMMAND.replace(STORE_DIR, staleStore);
+    await assert.rejects(verifyManifest(staleCmd, opts(staleCmd)));
+  }
 });
 
 test('regression: exact source HEAD with dirty tracked bytes is rejected', async () => {

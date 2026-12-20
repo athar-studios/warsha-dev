@@ -26,9 +26,9 @@ export const MANDATORY_SOURCE_INPUTS = {
 };
 export const OPTIONAL_ROOT_CONFIGS = ['.npmrc', 'pnpmfile.cjs', '.pnpmfile.cjs', 'patches'];
 export const WORKSPACE_IMPORTERS = ['apps/desktop', 'packages/client', 'packages/i18n', 'packages/ui'];
-export const STORE_DIR = '/home/moe/.local/share/pnpm/store/v11';
+export const STORE_DIR = '/home/moe/.local/share/pnpm/store/warsha-ui-assets-f67788c';
 export const INSTALL_COMMAND =
-  'timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir /home/moe/.local/share/pnpm/store/v11';
+  'timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir /home/moe/.local/share/pnpm/store/warsha-ui-assets-f67788c';
 export const BUILD_COMMAND =
   'timeout --signal=TERM --kill-after=10s 300s env -i HOME=/home/moe PATH=/usr/bin:/bin /home/moe/.local/bin/pnpm --filter warsha-desktop build';
 export const FORBIDDEN_CLAIM_RE = /installer|tauri|cargo|fullTest|productPass/i;
@@ -373,7 +373,7 @@ export async function verifyManifest(manifest, opts = {}) {
   for (const f of ['storeDir', 'lockfileSha256', 'lockfileVersion', 'importers', 'packages', 'snapshots', 'nodeModules']) assert(Object.hasOwn(dc, f), `dependencyClosure missing ${f}`);
   assert(isNonempty(dc.importers) && isNonempty(dc.packages) && isNonempty(dc.snapshots) && isNonempty(dc.nodeModules), 'dependencyClosure must be non-empty');
   const lockBytes = gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`);
-  assert.equal(dc.storeDir, STORE_DIR, 'dependencyClosure storeDir must be pnpm store v11');
+  assert.equal(dc.storeDir, STORE_DIR, 'dependencyClosure storeDir must be pnpm store warsha-ui-assets-f67788c');
   assert.equal(dc.lockfileSha256, sha256(lockBytes), 'lockfile SHA256 mismatch');
   assert.equal(dc.lockfileVersion, '9.0', 'manifest lockfileVersion must be 9.0');
   const parsed = parsePnpmLock(lockBytes);
