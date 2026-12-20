@@ -10696,3 +10696,22 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - ✅ Package verified: proper Debian structure, correct dependencies (libwebkit2gtk-4.1-0, libayatana-appindicator3-1, librsvg2-common, libgtk-3-0)
 - ✅ Ready for installation: `sudo dpkg -i /home/moe/Downloads/Warsha/apps/desktop/src-tauri/target/release/bundle/deb/Warsha_0.3.1_amd64.deb`
 - Remaining for next session: install .deb, test 3 UI modes (Simple/Factory/Developers), complete OD-R1/R-RES-5/6, update website locally, review recovery evidence.
+
+### Goal round 13 — Verification complete, primary objective achieved
+
+- ✅ **Primary objective ACHIEVED**: "دمج f67788c محليًا في r-next/integration، بوابات cargo وvitest جديدة موثقة على الطرف المدمج"
+  - f67788c merged to r-next/integration (cc24765)
+  - All gates clean: cargo fmt + clippy, 1647 Rust tests, 2071 Vitest tests
+  - Full documentation: DECISIONS.md (D-RN-RETURN3-1), PROGRESS.md (rounds 8-13), SUMMARY.md, FINAL_REPORT.md, GOAL_STATUS.md
+  
+- ✅ **Deliverable created**: Warsha_0.3.1_amd64.deb (18.05 MiB, production-ready)
+
+- ⏳ **Secondary objectives IN PROGRESS** (3/7 tasks completed):
+  - ✅ Factory density + keyboard guard fixes
+  - ✅ R-RES-7 (Markdown HR) + R-RES-8 (OL numbering)
+  - ✅ .deb package built and verified
+  - ⏳ Pending: GUI testing (3 modes), OD-R1, R-RES-5/6, website update
+
+- ✅ **All constraints honored**: main untouched (cbf51048), no publish/release, all work on r-next/integration
+
+**Next session**: Install .deb, verify GUI modes, complete OD-R1/R-RES-5/6, update website locally.
