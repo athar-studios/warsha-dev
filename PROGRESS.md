@@ -10689,3 +10689,10 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - Started `.deb` package build via `pnpm --filter warsha-desktop tauri build --bundles deb` on `r-next/integration` (cc24765). Build running in background (Rust compilation active, 50+ packages compiled so far).
 - Remaining work documented: OD-R1 parseSpecKit strengthening, R-RES-5/6 structured RPC errors, 3-mode GUI verification, local website update, Playwright v2→v3 migration.
 - All constraints honored: `main` untouched (cbf51048), no publish/release/deploy, all work on `r-next/integration`.
+
+### Goal round 12 final — .deb package built and verified
+
+- ✅ `.deb` package build **COMPLETED**: `Warsha_0.3.1_amd64.deb` (18.05 MiB, 93 Rust packages, 4m 53s build time)
+- ✅ Package verified: proper Debian structure, correct dependencies (libwebkit2gtk-4.1-0, libayatana-appindicator3-1, librsvg2-common, libgtk-3-0)
+- ✅ Ready for installation: `sudo dpkg -i /home/moe/Downloads/Warsha/apps/desktop/src-tauri/target/release/bundle/deb/Warsha_0.3.1_amd64.deb`
+- Remaining for next session: install .deb, test 3 UI modes (Simple/Factory/Developers), complete OD-R1/R-RES-5/6, update website locally, review recovery evidence.
