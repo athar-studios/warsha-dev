@@ -2,8 +2,8 @@
 // Node builtins only. Every check fails closed on missing/extra/mismatched bytes.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { lstat, readdir, readFile, readlink, realpath } from 'node:fs/promises';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { lstat, readdir, readFile, readlink, realpath, stat } from 'node:fs/promises';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 
 export const SOURCE_COMMIT = 'f67788c31b10b59b2d41dd12c3416759d0154df2';
@@ -43,6 +43,41 @@ export function git(cwd, ...args) {
 }
 export function gitBytes(cwd, ref) {
   return execFileSync('/usr/bin/git', ['cat-file', 'blob', ref], { cwd, env: ENV, maxBuffer: 256 * 1024 * 1024 });
+}
+const gitBytesCache = new Map();
+export function gitBytesCached(cwd, ref) {
+  const key = `${resolve(cwd)}\u0000${ref}`;
+  const hit = gitBytesCache.get(key);
+  if (hit !== undefined) return hit;
+  const bytes = gitBytes(cwd, ref);
+  gitBytesCache.set(key, bytes);
+  return bytes;
+}
+export function gitBatchBytes(cwd, refs) {
+  const list = refs.filter((r) => typeof r === 'string' && r.length > 0);
+  if (list.length === 0) return new Map();
+  const input = Buffer.from(list.map((r) => `${r}\n`).join(''));
+  const res = spawnSync('/usr/bin/git', ['cat-file', '--batch'], { cwd, env: ENV, input, maxBuffer: 512 * 1024 * 1024 });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error(`git cat-file --batch failed status=${res.status} ${res.stderr}`);
+  const stdout = res.stdout;
+  const out = new Map();
+  let off = 0;
+  for (const ref of list) {
+    const nl = stdout.indexOf(10, off);
+    if (nl === -1) throw new Error(`git cat-file --batch truncated header for ${ref}`);
+    const line = stdout.slice(off, nl).toString('utf8');
+    off = nl + 1;
+    const parts = line.split(' ');
+    if (parts.length === 2 && parts[1] === 'missing') throw new Error(`git object missing: ${ref}`);
+    if (parts.length !== 3 || parts[1] !== 'blob') throw new Error(`git cat-file unexpected response for ${ref}: ${line}`);
+    const size = Number(parts[2]);
+    if (!Number.isInteger(size) || size < 0) throw new Error(`git cat-file bad size for ${ref}`);
+    const bytes = stdout.slice(off, off + size);
+    out.set(ref, bytes);
+    off += size + 1;
+  }
+  return out;
 }
 export function lsTree(cwd, ref, pathSpec) {
   const raw = execFileSync('/usr/bin/git', ['ls-tree', '-r', '-z', '--full-tree', ref, '--', pathSpec], { cwd, encoding: 'utf8', env: ENV, maxBuffer: 256 * 1024 * 1024 });
@@ -87,6 +122,7 @@ export async function walkDisk(root, baseRel) {
 }
 
 const inputsCache = new Map();
+const toolchainMetadataCache = new Map();
 export async function expectedSourceInputs(root) {
   const cached = inputsCache.get(`expected:${root}`);
   if (cached) return cached;
@@ -100,6 +136,7 @@ async function computeExpectedSourceInputs(root) {
   assert.equal(git(root, 'rev-parse', 'HEAD'), SOURCE_COMMIT, 'source HEAD mismatch');
   assert.equal(git(root, 'rev-parse', `${SOURCE_COMMIT}^{tree}`), SOURCE_ROOT_TREE, 'root tree mismatch');
   const result = {};
+  const treeEntries = {};
   for (const [pathSpec, spec] of Object.entries(MANDATORY_SOURCE_INPUTS)) {
     assert.equal(git(root, 'rev-parse', `${SOURCE_COMMIT}:${pathSpec}`), spec.gitObjectId, `git object mismatch for ${pathSpec}`);
     const entries = lsTree(root, SOURCE_COMMIT, pathSpec);
@@ -107,16 +144,39 @@ async function computeExpectedSourceInputs(root) {
       assert.equal(entries.length, 1, `blob input entry count for ${pathSpec}`);
       const e = entries[0];
       assert.equal(e.type, 'blob'); assert.equal(e.mode, '100644'); assert.equal(e.objectId, spec.gitObjectId); assert.equal(e.path, pathSpec);
-      result[pathSpec] = { kind: 'blob', gitObjectId: spec.gitObjectId, mode: e.mode, sha256: sha256(gitBytes(root, `${SOURCE_COMMIT}:${pathSpec}`)), path: pathSpec };
+      result[pathSpec] = { kind: 'blob', gitObjectId: spec.gitObjectId, mode: e.mode, sha256: null, path: pathSpec };
     } else {
       assert(entries.length > 0, `tree input empty: ${pathSpec}`);
       const files = {};
+      treeEntries[pathSpec] = entries;
       for (const e of entries) {
         assert.equal(e.type, 'blob', `non-blob entry in tree input ${pathSpec}: ${e.path}`);
         assert(['100644', '100755'].includes(e.mode), `unexpected mode ${e.mode} for ${e.path}`);
-        files[e.path] = { mode: e.mode, sha256: sha256(gitBytes(root, `${SOURCE_COMMIT}:${e.path}`)) };
+        files[e.path] = { mode: e.mode, sha256: null };
       }
       result[pathSpec] = { kind: 'tree', gitObjectId: spec.gitObjectId, files: sorted(files) };
+    }
+  }
+  // Single batch read for every blob object (mandatory blobs + tree entries).
+  const blobRefs = [];
+  for (const [pathSpec, spec] of Object.entries(MANDATORY_SOURCE_INPUTS)) {
+    if (spec.kind === 'blob') blobRefs.push(`${SOURCE_COMMIT}:${pathSpec}`);
+    else for (const e of treeEntries[pathSpec]) blobRefs.push(`${SOURCE_COMMIT}:${e.path}`);
+  }
+  const batch = gitBatchBytes(root, blobRefs);
+  for (const [pathSpec, spec] of Object.entries(MANDATORY_SOURCE_INPUTS)) {
+    if (spec.kind === 'blob') {
+      const ref = `${SOURCE_COMMIT}:${pathSpec}`;
+      const bytes = batch.get(ref);
+      assert(bytes !== undefined, `batch blob missing for ${pathSpec}`);
+      result[pathSpec].sha256 = sha256(bytes);
+    } else {
+      for (const e of treeEntries[pathSpec]) {
+        const ref = `${SOURCE_COMMIT}:${e.path}`;
+        const bytes = batch.get(ref);
+        assert(bytes !== undefined, `batch blob missing for ${e.path}`);
+        result[pathSpec].files[e.path].sha256 = sha256(bytes);
+      }
     }
   }
   return result;
@@ -280,6 +340,13 @@ export async function toolchainMetadata(root) {
   const out = {};
   for (const [tool, path] of [['node', '/usr/bin/node'], ['pnpm', '/home/moe/.local/bin/pnpm'], ['tsc', resolve(root, 'apps/desktop/node_modules/.bin/tsc')], ['vite', resolve(root, 'apps/desktop/node_modules/.bin/vite')]]) {
     const resolvedPath = await realpath(path);
+    const st = await stat(resolvedPath);
+    const key = `${resolvedPath}\u0000${st.size}\u0000${st.mtimeMs}`;
+    const hit = toolchainMetadataCache.get(key);
+    if (hit) {
+      out[tool] = hit;
+      continue;
+    }
     const entry = { path, resolvedPath, sha256: sha256(await readFile(resolvedPath)) };
     if (tool === 'tsc' || tool === 'vite') {
       const pkgName = tool === 'tsc' ? 'typescript' : 'vite';
@@ -288,13 +355,13 @@ export async function toolchainMetadata(root) {
       const pkgBytes = await readFile(join(pkgRoot, 'package.json'));
       const pkg = JSON.parse(pkgBytes);
       assert.equal(pkg.name, pkgName);
-      const lock = parsePnpmLock(gitBytes(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`));
+      const lock = parsePnpmLock(gitBytesCached(root, `${SOURCE_COMMIT}:pnpm-lock.yaml`));
       const locked = lock.importers['apps/desktop'].devDependencies[pkgName].version.split('(')[0];
       assert.equal(pkg.version, locked, `${tool} package version differs from desktop lock`);
       const rawBin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[tool];
       assert(typeof rawBin === 'string' && rawBin.length > 0 && !rawBin.startsWith('/') && !rawBin.includes('\\') && !rawBin.includes('\0'), `${tool} package.json missing valid relative bin`);
       const normBin = posix.normalize(rawBin);
-      assert(normBin !== '.' && normBin !== '..' && !normBin.startsWith('../') && !normBin.startsWith('/'), `${tool} bin escapes package root: ${rawBin}`);
+      assert(normBin !== '.' && normBin !== '..' && !normBin.startsWith('../') && !normBin.startsWith('/'), `${tool} bin escapes package root`);
       const targetPath = await realpath(join(pkgRoot, normBin));
       assert(targetPath.startsWith(pkgRoot + sep), `${tool} target escapes package root`);
       if (resolvedPath !== targetPath) {
@@ -313,7 +380,7 @@ export async function toolchainMetadata(root) {
             ? resolve(dirname(resolvedPath), targetArg.slice('$basedir/'.length))
             : targetArg.startsWith('${basedir}/')
               ? resolve(dirname(resolvedPath), targetArg.slice('${basedir}/'.length))
-              : resolve(dirname(resolvedPath), targetArg);
+              : targetArg;
           assert.equal(await realpath(candidate), targetPath, `${tool} wrapper misroutes desktop executable`);
         }
       }
@@ -324,6 +391,7 @@ export async function toolchainMetadata(root) {
     } else {
       entry.version = execFileSync(path, ['--version'], { encoding: 'utf8', env: ENV, timeout: 30000 }).trim();
     }
+    toolchainMetadataCache.set(key, entry);
     out[tool] = entry;
   }
   return out;
