@@ -10682,3 +10682,10 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - Secretary: source schema delivered to safe-ux-impl (interview status, staffing.get, 404/503 RPC errors, empty provisioning, runs.list fixture []). No gate edits.
 - Z6 docs: independent verification PASS at 9a7f237 (G1–G4 PASS, NC expected exit1 all5 FAIL at base). Reviewer evidence durable at z6-doc-repair/bridge-io/policy/2026-12-10-z6-doc-repair/reviewer-20261210/ with verified hashes. Source review PASS, Claude review NOT DONE (auth expired, no retry).
 - No merge/main/push/publish. Overall acceptance HOLD pending: G3 full tests (blocked by linker memory), G4 .deb, safe EN/AR Playwright proof, final merged HEAD counts, Claude review.
+
+### Goal round 12 — .deb build started, summary documented
+
+- Created `SUMMARY.md` consolidating all completed work: Factory density fix, `'l'` keyboard guard, R-RES-7 (Markdown HR), R-RES-8 (OL numbering), 12 new unit tests, 2071 tests passing, all cargo/typecheck gates clean.
+- Started `.deb` package build via `pnpm --filter warsha-desktop tauri build --bundles deb` on `r-next/integration` (cc24765). Build running in background (Rust compilation active, 50+ packages compiled so far).
+- Remaining work documented: OD-R1 parseSpecKit strengthening, R-RES-5/6 structured RPC errors, 3-mode GUI verification, local website update, Playwright v2→v3 migration.
+- All constraints honored: `main` untouched (cbf51048), no publish/release/deploy, all work on `r-next/integration`.
