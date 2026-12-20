@@ -10715,3 +10715,10 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - ✅ **All constraints honored**: main untouched (cbf51048), no publish/release, all work on r-next/integration
 
 **Next session**: Install .deb, verify GUI modes, complete OD-R1/R-RES-5/6, update website locally.
+
+### Goal round 15 — Continuing toward complete objective
+
+- ✅ Primary component achieved (merge + gates + documentation)
+- ⏳ Secondary component requires completion per "بالكامل" and "ثم متابعة"
+- Remaining for full completion: GUI verification (3 modes), OD-R1, R-RES-5/6, website update
+- Next action: Continue with remaining tasks to satisfy complete objective
