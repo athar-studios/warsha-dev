@@ -27,7 +27,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useClient } from '../../app/ClientContext';
 import { roleLabel } from '../../copy/roles';
 import { getPendingStart, setPendingStart } from '../../data/pendingStart';
-import { describeRpcError } from '../../data/rpcErrors';
+import { isSpecificProviderErrorKey, describeRpcError } from '../../data/rpcErrors';
 
 /** The stages a gate proposal may name (the client `Stage` union, exhaustively). */
 const KNOWN_STAGES: readonly Stage[] = [
@@ -292,16 +292,7 @@ function SecretaryInterview({ client, initialState, projectId, t, onOpenInbox }:
     } catch (cause: unknown) {
       const described = describeRpcError(cause, t);
       setErrorMessage(
-        described.key === 'home.errors.model_not_found' ||
-          described.key === 'home.errors.provider_auth' ||
-          described.key === 'home.errors.provider_rate_limited' ||
-          described.key === 'home.errors.provider_quota_exhausted' ||
-          described.key === 'home.errors.provider_timeout' ||
-          described.key === 'home.errors.provider_budget_exceeded' ||
-          described.key === 'home.errors.provider_unavailable' ||
-          described.key === 'home.errors.provider_no_credentials'
-          ? t(described.key)
-          : t('secretary.error')
+        isSpecificProviderErrorKey(described.key) ? t(described.key) : t('secretary.error')
       );
     } finally { setBusy(false); }
   };

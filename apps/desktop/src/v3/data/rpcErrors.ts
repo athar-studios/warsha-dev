@@ -10,6 +10,7 @@
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 export type RpcErrorKey =
+  | 'home.errors.git_missing'
   | 'home.errors.not_git_repo'
   | 'home.errors.clone_failed'
   | 'home.errors.github_not_configured'
@@ -27,6 +28,7 @@ export type RpcErrorKey =
   | 'home.errors.provider_timeout'
   | 'home.errors.provider_budget_exceeded'
   | 'home.errors.provider_unavailable'
+  | 'home.errors.provider_no_credentials'
   | 'home.errors.server_error'
   | 'home.errors.action_failed';
 
@@ -87,6 +89,24 @@ export function describeRpcError(err: unknown, _t: Translate): DescribedRpcError
   }
   // RAA-1: classify specific provider failures (404 bad model, 401/403 auth, 429 rate limit,
   // 402 quota, timeout, budget) BEFORE the generic "provider error" unavailable fallback.
+  // R-RES-5: prefer structured error kind when available
+  const providerKind = getProviderErrorKind(err);
+  if (providerKind) {
+    const keyMap: Record<string, RpcErrorKey> = {
+      provider_model_not_found: 'home.errors.model_not_found',
+      provider_auth: 'home.errors.provider_auth',
+      provider_rate_limited: 'home.errors.provider_rate_limited',
+      provider_quota_exhausted: 'home.errors.provider_quota_exhausted',
+      provider_timeout: 'home.errors.provider_timeout',
+      provider_budget_exceeded: 'home.errors.provider_budget_exceeded',
+      provider_unavailable: 'home.errors.provider_unavailable',
+      provider_no_credentials: 'home.errors.provider_no_credentials',
+    };
+    const mappedKey = keyMap[providerKind];
+    if (mappedKey) {
+      return { key: mappedKey, detail: '' };
+    }
+  }
   const specificProviderKey = classifySpecificProviderError(lowered);
   if (specificProviderKey) {
     return { key: specificProviderKey, detail: '' };
@@ -115,6 +135,41 @@ export function rpcErrorKind(err: unknown): string | undefined {
   return data && typeof data === 'object' && 'kind' in data && typeof data.kind === 'string'
     ? data.kind
     : undefined;
+}
+
+/**
+ * R-RES-5: structured error kind for provider errors.
+ * The daemon's `ProviderError` variants have a `kind` field (`provider_model_not_found`,
+ * `provider_auth`, `provider_rate_limited`, `provider_quota_exhausted`, `provider_timeout`,
+ * `provider_budget_exceeded`, `provider_unavailable`, `provider_no_credentials`).
+ * This extracts it when present.
+ */
+export function getProviderErrorKind(err: unknown): string | undefined {
+  const kind = rpcErrorKind(err);
+  if (kind && kind.startsWith('provider_')) {
+    return kind;
+  }
+  return undefined;
+}
+
+/** R-RES-6: all specific provider error keys used for inline checks. */
+export const SPECIFIC_PROVIDER_ERROR_KEYS = [
+  'home.errors.model_not_found',
+  'home.errors.provider_auth',
+  'home.errors.provider_rate_limited',
+  'home.errors.provider_quota_exhausted',
+  'home.errors.provider_timeout',
+  'home.errors.provider_budget_exceeded',
+  'home.errors.provider_unavailable',
+  'home.errors.provider_no_credentials',
+] as const;
+
+/**
+ * R-RES-6: check if an error key is one of the specific provider error keys.
+ * Used to determine whether to show the detailed message or a generic error.
+ */
+export function isSpecificProviderErrorKey(key: string): key is RpcErrorKey {
+  return (SPECIFIC_PROVIDER_ERROR_KEYS as readonly string[]).includes(key);
 }
 
 /** Includes legacy stage errors, not just the new typed runs.start rejection. */

@@ -699,7 +699,10 @@ impl WarshaRpc {
         let outcome = engine
             .start(project_id, seed_idea, cap_cents)
             .await
-            .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))?;
+            .map_err(|e| match &e {
+                crate::secretary::SecretaryError::Provider(pe) => provider_rpc_error(&e, pe),
+                _ => ErrorObject::owned(-32000, e.to_string(), None::<()>),
+            })?;
         self.state
             .store
             .activate_pending_project(project_id)
@@ -724,7 +727,10 @@ impl WarshaRpc {
         engine
             .turn(project_id, reply, cap_cents)
             .await
-            .map_err(|e| ErrorObject::owned(-32000, e.to_string(), None::<()>))
+            .map_err(|e| match &e {
+                crate::secretary::SecretaryError::Provider(pe) => provider_rpc_error(&e, pe),
+                _ => ErrorObject::owned(-32000, e.to_string(), None::<()>),
+            })
     }
 
     pub(crate) async fn interview_status_impl(
@@ -842,10 +848,14 @@ impl WarshaRpc {
                         "daily limit reached: spent {spent_cents} cents of {cap_cents} cents cap"
                     ),
                     Some(serde_json::json!({
+                        "kind": "provider_budget_exceeded",
                         "spent_cents": spent_cents,
                         "cap_cents": cap_cents,
                     })),
                 ),
+                crate::secretary_chat::SecretaryChatError::Provider(ref pe) => {
+                    provider_rpc_error(&e, pe)
+                }
                 crate::secretary_chat::SecretaryChatError::InvalidParams(message) => {
                     rpc_invalid_params(message)
                 }

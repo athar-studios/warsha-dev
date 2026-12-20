@@ -213,3 +213,178 @@ describe('splitSystemDefault', () => {
     expect(splitSystemDefault('Students')).toEqual({ text: 'Students', system: false });
   });
 });
+
+describe('parseSpecKit OD-R1-LEGACY-NOTOPIC edge cases', () => {
+  it('returns null when text lacks the required "Direction Card:" section (legacy limitation)', () => {
+    // When there's no "Direction Card:" section with topics, parseSpecKit falls back to
+    // deterministic candidates[0] tie-breaking which can mis-split embedded section labels.
+    // For legacy text-only proposals without topics, return null so caller shows unchanged.
+    const noDirectionCard = [
+      'Problem: People lose focus while working',
+      'Target Users: Students',
+      'Key Features:',
+      '- 25 minute focus timer',
+      'Technical Constraints: Single static page',
+      'Success Criteria:',
+      '- Timer completes a full cycle',
+      'Language: ar',
+    ].join('\n');
+    expect(parseSpecKit(noDirectionCard)).toBeNull();
+  });
+
+  it('handles legacy text where embedded section labels appear in other sections', () => {
+    // OD-R1-LEGACY-NOTOPIC: embedded verbatim section headings (like "Problem:", "Target Users:")
+    // in the content can confuse the parser when no topics section provides disambiguation.
+    // The function uses candidates[0] tie-break which may mis-assign these lines to the wrong section.
+    // This test documents the legacy limitation behavior.
+    const embeddedLabels = [
+      'Problem: Line 1',
+      'Target Users: everyone',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: none',
+      'Success Criteria:',
+      '- One cycle',
+      'Language: ar',
+      'Direction Card:',
+      '- audience [covered]: Students',
+    ].join('\n');
+    const parsed = parseSpecKit(embeddedLabels);
+    expect(parsed).not.toBeNull();
+    // The legacy behavior is preserved: problem gets "Line 1" because no topics disambiguate
+    expect(parsed?.problem).toBe('Line 1');
+  });
+
+  it('prioritizes topics section disambiguation over deterministic tie-break', () => {
+    // With a proper Direction Card: section with topic entries, the parser correctly
+    // distinguishes topic lines from section labels in content.
+    const withTopics = [
+      'Problem: People lose focus',
+      'Target Users: Students',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: none',
+      'Success Criteria:',
+      '- One cycle',
+      'Language: ar',
+      'Direction Card:',
+      '- audience [covered]: Students\nand remote workers',
+      '- problem [covered]: Focus drifts',
+    ].join('\n');
+    const parsed = parseSpecKit(withTopics);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.problem).toBe('People lose focus');
+    expect(parsed?.topics).toHaveLength(2);
+    expect(parsed?.topics[0].topic).toBe('audience');
+    expect(parsed?.topics[1].topic).toBe('problem');
+  });
+
+  it('normalizes CRLF line endings across sections, topics, and re-staff notes', () => {
+    const crlf = [
+      'Problem: People lose focus',
+      'Target Users: Students',
+      'Key Features:',
+      '- 25 minute focus timer',
+      'Technical Constraints: Single static page',
+      'Success Criteria:',
+      '- Timer completes a full cycle',
+      'Language: ar',
+      'Direction Card:',
+      '- audience [covered]: Students',
+      '- problem [covered]: People lose focus',
+      '',
+      'Re-staffing request: add a tester',
+    ].join('\r\n');
+    const parsed = parseSpecKit(crlf);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.problem).toBe('People lose focus');
+    expect(parsed?.targetUsers).toBe('Students');
+    expect(parsed?.keyFeatures).toEqual(['25 minute focus timer']);
+    expect(parsed?.technicalConstraints).toBe('Single static page');
+    expect(parsed?.successCriteria).toEqual(['Timer completes a full cycle']);
+    expect(parsed?.language).toBe('ar');
+    expect(parsed?.topics).toHaveLength(2);
+    expect(parsed?.restaffRequests).toEqual(['add a tester']);
+  });
+
+  it('accumulates problem and audience scores independently alongside constraints', () => {
+    // Target Users contains an embedded `Key Features:` bullet list; candidate #1 matches
+    // problem + constraints (score 2) and previously broke early at `matchedCount === 2`,
+    // whereas candidate #2 matches problem + audience + constraints (score 3).
+    const multiSignal = [
+      'Problem: Focus drifts',
+      'Target Users: Students',
+      'Key Features:',
+      '- Fake embedded bullet',
+      'Key Features:',
+      '- Real feature',
+      'Technical Constraints: Static site only',
+      'Success Criteria:',
+      '- One cycle',
+      'Language: en',
+      'Direction Card:',
+      '- problem [covered]: Focus drifts',
+      '- audience [covered]: Students',
+      'Key Features:',
+      '- Fake embedded bullet',
+      '- constraints [covered]: Static site only',
+    ].join('\n');
+    const parsed = parseSpecKit(multiSignal);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.problem).toBe('Focus drifts');
+    expect(parsed?.targetUsers).toBe('Students\nKey Features:\n- Fake embedded bullet');
+    expect(parsed?.keyFeatures).toEqual(['Real feature']);
+    expect(parsed?.technicalConstraints).toBe('Static site only');
+  });
+
+  it('handles Direction Card: at the final line without a trailing newline', () => {
+    const base = [
+      'Problem: People lose focus',
+      'Target Users: Students',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: none',
+      'Success Criteria:',
+      '- One cycle',
+      'Language: en',
+    ];
+    const noTrailingNewline = [...base, 'Direction Card:'].join('\n');
+    const withTrailingSpaces = [...base, 'Direction Card:   '].join('\n');
+    const withInlineText = [...base, 'Direction Card: not a real heading'].join('\n');
+
+    const parsedExact = parseSpecKit(noTrailingNewline);
+    expect(parsedExact).not.toBeNull();
+    expect(parsedExact?.language).toBe('en');
+    expect(parsedExact?.topics).toEqual([]);
+
+    const parsedSpaces = parseSpecKit(withTrailingSpaces);
+    expect(parsedSpaces).not.toBeNull();
+    expect(parsedSpaces?.language).toBe('en');
+    expect(parsedSpaces?.topics).toEqual([]);
+
+    expect(parseSpecKit(withInlineText)).toBeNull();
+  });
+
+  it('falls back deterministically for legacy text-only specs without matching topics', () => {
+    const legacyNoMatchingTopics = [
+      'Problem: Focus drifts',
+      'Target Users: Students',
+      'Target Users: ignored duplicate inside section',
+      'Key Features:',
+      '- Timer',
+      'Technical Constraints: Static page',
+      'Success Criteria:',
+      '- One cycle',
+      'Language: en',
+      'Direction Card:',
+      '- non_goals [system_chosen]: Skip mobile app (system default)',
+    ].join('\n');
+    const parsed = parseSpecKit(legacyNoMatchingTopics);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.problem).toBe('Focus drifts');
+    expect(parsed?.targetUsers).toBe('Students\nTarget Users: ignored duplicate inside section');
+    expect(parsed?.topics).toEqual([
+      { topic: 'non_goals', status: 'system_chosen', value: 'Skip mobile app' },
+    ]);
+  });
+});
