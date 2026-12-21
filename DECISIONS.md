@@ -4477,3 +4477,20 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
   3. `scripts/verify-release-artifacts.mjs` is not changed (it already looks up by basename). The regression `scripts/test-release-checksums.mjs` runs the real step text extracted from the workflow, not a copy.
   4. The local v0.4.0 `dist/checksums.sha256` was regenerated from its 14 sibling assets (no self-entry), basenames only; the old file is kept as `/home/moe/tools/rel040/checksums-original.sha256` (outside `dist`). The 14 digests equal the original ones.
 - **Not run**: the GitHub workflow itself (no push/dispatch permitted).
+
+- **2026-12-21: independent reviews deferred; mechanical local merges accepted.**
+  - Dispatch for `od-reviewer-r4`, `website-reviewer-r3`, and the secretary-recovery reviewer/verifier cannot run (model-config infra error `qoder: model_config for "ultimate" not yet known`; earlier website reviewer attempt hit CLOUDFLARE 502). The user directed not to retry those reviewers now. All work needing no reviewers is finished.
+  - Two merges were applied locally only on `r-next/integration` (not `main`, no push): `a605eca` merge(od-r1) from `od-r1-rres56-fixes` b353e9f and `c442780` merge(website-v3) from `website-v3-update` 729b2b7. Worker worktrees `z6-ui-assets-impl` (commit `54ecdae`, A0 22/22 in ~15.5s) and `secretary-recovery-v6` (commit `181a661`, 26/26 tests) committed locally.
+  - Because `bridge-io/` is gitignored (`.gitignore` line 74), new secretary-recovery files required `git add -f`.
+  - Gates on merged integration: cargo fmt/clippy/test, pnpm typecheck/test/lint, `scripts/check-arch.mjs`, `scripts/check-engineering-policy.mjs` all exit 0. `main` unchanged at `cbf51048493a58697a8a139957f0e42b6a0aad1a`.
+  - No publish/release/v0.4.2; Dec 8 snapshot and `/home/moe/.cache/ms-playwright-archive-20261218/` untouched.
+
+## 2026-12-21 — Round 36 continuation: review remediation and f67788c ancestry
+
+- The 9router model registry came back; independent review dispatch was re-attempted (provider `p1f9e6400a1c5fa45`, model `Reviewer`). Verdicts: OD-R1 worktree review = PART 1 PASS / PART 2 FAIL; website-v3-update review (pre-remediation tree) = FAIL; secretary-recovery-v6 review @ `a6e401f` = PASS (S1 sh -n ×3, S2 addr-info 12/12, S3 diagnostics 8/8, S4 cleanup 6/6 = 26 total; contract checks pass; manifest 22 file-hash bindings verified).
+- Remediation applied on `r-next/integration` (commits `cc0ac8a`, `c87070c`) and mirrored in worktree `od-r1-rres56-fixes` (`f56f481`, `9cc5ed6`):
+  - `packages/client/src/index.ts`: the JSON-RPC transport attaches `data.error.data` to thrown errors, so `describeRpcError`'s structured `data.kind` path fires in production (OD-R1 PART 1 PASS).
+  - `crates/warshad/src/rpc_projects.rs`: `secretary.chat` DailyLimitReached now emits kind `secretary_daily_limit_reached` (was the misleading `provider_budget_exceeded`); `apps/desktop/src/v3/data/rpcErrors.ts` maps it to the new `home.errors.secretary_daily_limit_reached` key with en+ar i18n entries; `crates/warshad/src/tests/secretary_chat.rs` and `apps/desktop/src/v3/data/rpcErrors.e2e.test.ts` updated.
+  - Website: `boot.js` applies `?lang=` pre-paint and writes `warsha.lang` (read by `404.html`); `site.js` mirrors `?lang=` handling and adds `setLang()` plus a click handler for the header language button (now a button, not a dead `/en/` link); `README.md` Verification section no longer cites nonexistent gate scripts; the Conventions bullet documents language persistence.
+- Remaining open item: the static website's inline `data-ar`/`data-en` markup and `{ ar, en }` pairs do not use the i18n catalog files required by AGENTS.md:11 / ENGINEERING_POLICY.md §8-10. Adopting catalogs for the static site needs a policy decision (the site's own constraints — zero-dependency, no build step — argue for keeping the paired-span mechanism). Not changed here.
+- `f67788c` (test(evidence): repair4 AR locale fixtureError messages) is an ancestor of the `r-next/integration` HEAD, so the local merge of `f67788c` is satisfied by ancestry.

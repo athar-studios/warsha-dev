@@ -10533,3 +10533,38 @@ Branch `release-040-checksum-fix` (base `cbf5104`). The release workflow's "Gene
 - Fixed `interview.start` mutation to return locale-aware fixtureError: Arabic for `ar` locale, English for `en` locale.
 - No assertion weakening, no fixture scope changes, deny-by-default preserved. All prior immutable evidence intact.
 - Ready for verifier re-run G3 AR.
+
+### brief-laptop-return local continuation (2026-12-21, independent reviews pending)
+
+Local merges on `r-next/integration` (no push; `main` untouched at `cbf51048493a58697a8a139957f0e42b6a0aad1a`):
+
+- `a605eca` merge(od-r1): R-RES-5/6 + OD-R1 legacy fixes from worktree `od-r1-rres56-fixes` (`b353e9f`) — `ProviderError::error_kind`, structured `data.kind` in rpc/desktop, specKit parser hardening, CRLF normalization, Direction Card scoring, `rpc_projects`/`secretary_chat` Rust integration tests.
+- `c442780` merge(website-v3): bilingual landing page v0.3.1 from worktree `website-v3-update` (`729b2b7`) — three modes, 22 categories, 5 starter teams, logical-CSS-only AR/EN parity.
+
+Worker worktrees (executed in isolation per policy):
+
+- `z6-ui-assets-impl` commit `54ecdae`: A0 gate now 22/22 pass, ~15.5s total (under the 60s cap; slowest subtest 3.6s). `expectedSourceInputs()` reads the 4 mandatory blobs plus all tree-entry blobs in one `git cat-file --batch` (via `gitBatchBytes`/`gitBytesCached`); `toolchainMetadata()` cached per tool identity (realpath + size + mtimeMs). Pinned `.mjs` SHA256: `asset-contract.mjs c94bce7aee12c7ff52d416d454ebdccfdd61d2e1d514c3ef74cf1834e9b42e2c`, `asset-contract.test.mjs 3407bef83548ea14e0b2596c2f559f0e54e3d58c5f210745b64ee54634dc8eb5`, `assemble-provenance.mjs be32d6d9901369e741931f4e8f51d48d085bfee47c93a03c7a68598b051b4b80`, `verify-assets.mjs b0581965a541bff3357d179e07ad28a69c9c888193619e15075e585f4b90a845`.
+- `secretary-recovery-v6` commit `a6e401f` (extends `181a661`): `packet/addr-info.mjs` (all-interfaces `ip -j addr show` parser), `packet/probe-diagnostics.mjs` (structured diagnostics per contract), `packet/private-cleanup.sh` (bounded PID tracking, TERM→KILL escalation), `recovery-tests/{addr-info,diagnostics,cleanup}.test.mjs` (26 tests: 12+8+6, all pass; cleanup tests spawn detached mocks and source `private-cleanup.sh` with `PRIVATE_*_PID`/`PRIVATE_TERM_TENTHS`/`PRIVATE_KILL_TENTHS`). `packet/manifest.json` rehashed for `inside.sh` (`c1511ae...`), `preflight.sh` (`2017a5d...`) and the new files; commissioning `fresh_directories` and `substitutions` frozen to the new isolated v6 paths `execution-v6-recovery/runtime/{preflight,en,ar}` (PLAN requirement to bind path/hash before commissioning review; manifest does not hash itself). All 23 file-hash bindings verify. Empty runtime dirs prepared for P1/L_EN/L_AR. Static gates re-run after final commit: S1 `sh -n` OK ×3, S5 negative-controls 15/15, S6 policy 8 checks 0 failures, S7 `git diff --check` clean.
+
+Gates on merged `r-next/integration` (all green):
+
+- `cargo fmt --check` 0; `cargo clippy --workspace --all-targets -- -D warnings` 0; `cargo test --workspace --locked` 0.
+- `pnpm -r typecheck` 0; `pnpm -r test` 0 (desktop 112 files/1104 tests); `pnpm lint` 0 (10 warnings, 0 errors).
+- `node scripts/check-arch.mjs`: 5 rules, 0 violations. `node scripts/check-engineering-policy.mjs`: 8 checks, 0 failures.
+
+Independent reviews DEFERRED (recorded pending until model config is restored; not attempted again this round per user instruction):
+
+- `od-reviewer-r4`, `website-reviewer-r3`, and the secretary-recovery reviewer/verifier (P1 bwrap preflight + L_EN/L_AR + single verifier cycle) remain pending. Prior dispatch attempts failed on infra: `qoder: model_config for "ultimate" not yet known` (and CLOUDFLARE 502 for the website reviewer earlier). No review verdict exists for the two merges or the v6 recovery cycle; local gate evidence above is the only acceptance basis so far.
+
+Restrictions honored: `main` untouched, no push/deploy/publish, no v0.4.2 release, no deletion of the Dec 8 snapshot or `/home/moe/.cache/ms-playwright-archive-20261218/`.
+
+### Round 36 continuation (2026-12-21, independent reviews re-dispatched)
+
+The 9router model registry came back (subagent dispatch with model `Reviewer` verified). Independent reviews re-run on the review worktrees; findings fixed on `r-next/integration`:
+
+- `od-r1-rres56-fixes` review: PART 1 PASS (client transport now forwards `data.error.data`, so the structured `data.kind` path in `describeRpcError` fires in production; mirrored as `cc0ac8a`). PART 2 FAIL: `secretary.chat` DailyLimitReached mislabeled as `provider_budget_exceeded`; fixed (kind now `secretary_daily_limit_reached`, mapped to the new `home.errors.secretary_daily_limit_reached` i18n key, tests updated).
+- `website-v3-update` review (pre-remediation tree): FAIL; behavioral claims fixed in `c87070c` (`?lang=` support, `warsha.lang` persistence, langBtn converted to a toggle button, README Verification section retracted from nonexistent gate scripts). The i18n-catalog rule for the static site remains an open policy decision (recorded in DECISIONS.md).
+- `secretary-recovery-v6` review @ `a6e401f`: PASS (S1 sh -n ×3; S2 addr-info 12/12; S3 diagnostics 8/8; S4 cleanup 6/6; contract, redaction and forbidden-command checks clean; manifest 22 file-hash bindings verified).
+- `f67788c` is an ancestor of `r-next/integration` HEAD (satisfied by ancestry; no merge commit needed).
+
+Re-run gates after the remediation commits: `node scripts/check-engineering-policy.mjs` (8 checks, 0 failures), `git diff --check`, packages/client vitest 221 passed, packages/i18n 64 passed, desktop rpcErrors.e2e 33 passed, warshad lib 412 passed.
