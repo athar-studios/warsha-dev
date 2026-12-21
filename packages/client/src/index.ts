@@ -2881,7 +2881,11 @@ export class WarshaClient
     }
 
     if (data.error !== undefined) {
-      throw new Error(this.redact(`RPC error ${data.error.code}: ${data.error.message}`));
+      const err = new Error(this.redact(`RPC error ${data.error.code}: ${data.error.message}`));
+      if (data.error.data !== undefined) {
+        Object.assign(err, { data: data.error.data });
+      }
+      throw err;
     }
     return data.result as T;
   }

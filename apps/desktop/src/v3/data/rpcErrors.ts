@@ -29,6 +29,7 @@ export type RpcErrorKey =
   | 'home.errors.provider_budget_exceeded'
   | 'home.errors.provider_unavailable'
   | 'home.errors.provider_no_credentials'
+  | 'home.errors.secretary_daily_limit_reached'
   | 'home.errors.server_error'
   | 'home.errors.action_failed';
 
@@ -86,6 +87,11 @@ export function describeRpcError(err: unknown, _t: Translate): DescribedRpcError
   const kind = rpcErrorKind(err);
   if (kind === 'git_missing' || lowered.includes('cannot initialize repository')) {
     return { key: 'home.errors.git_missing', detail: '' };
+  }
+  // secretary.chat DailyLimitReached is the daemon's own daily cap, not a
+  // provider budget: keep it out of the provider_* kinds and their copy.
+  if (kind === 'secretary_daily_limit_reached') {
+    return { key: 'home.errors.secretary_daily_limit_reached', detail: '' };
   }
   // RAA-1: classify specific provider failures (404 bad model, 401/403 auth, 429 rate limit,
   // 402 quota, timeout, budget) BEFORE the generic "provider error" unavailable fallback.

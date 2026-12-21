@@ -151,14 +151,14 @@ describe('structured provider error kinds (R-RES-5 & R-RES-6)', () => {
       detail: '',
     });
 
-    const budgetErr = Object.assign(
+    const dailyLimitErr = Object.assign(
       new Error('daily limit reached: spent 100 cents of 100 cents cap'),
       {
-        data: { kind: 'provider_budget_exceeded', spent_cents: 100, cap_cents: 100 },
+        data: { kind: 'secretary_daily_limit_reached', spent_cents: 100, cap_cents: 100 },
       }
     );
-    expect(describeRpcError(budgetErr, t)).toEqual({
-      key: 'home.errors.provider_budget_exceeded',
+    expect(describeRpcError(dailyLimitErr, t)).toEqual({
+      key: 'home.errors.secretary_daily_limit_reached',
       detail: '',
     });
   });
