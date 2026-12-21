@@ -848,7 +848,7 @@ impl WarshaRpc {
                         "daily limit reached: spent {spent_cents} cents of {cap_cents} cents cap"
                     ),
                     Some(serde_json::json!({
-                        "kind": "provider_budget_exceeded",
+                        "kind": "secretary_daily_limit_reached",
                         "spent_cents": spent_cents,
                         "cap_cents": cap_cents,
                     })),

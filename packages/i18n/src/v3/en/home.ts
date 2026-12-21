@@ -176,6 +176,8 @@ export default {
     'The AI provider timed out before responding. Check your connection or try again.',
   'home.errors.provider_budget_exceeded':
     'The configured spending budget for this project or role has been reached.',
+  'home.errors.secretary_daily_limit_reached':
+    'The secretary reached the daily spending cap set for your workspace. Resume tomorrow or raise the cap.',
   'home.errors.provider_unavailable':
     "We couldn't reach the AI provider just now. It may be busy or down. Please try again in a moment.",
   'home.errors.server_error': 'The server returned an error.',

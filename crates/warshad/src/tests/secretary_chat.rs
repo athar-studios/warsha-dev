@@ -1746,7 +1746,7 @@ async fn secretary_and_interview_rpcs_emit_structured_data_kind_on_provider_erro
     .unwrap();
     assert_eq!(chat_data["kind"], "provider_auth");
 
-    // 4) secretary.chat DailyLimitReached -> provider_budget_exceeded + spent_cents + cap_cents
+    // 4) secretary.chat DailyLimitReached -> secretary_daily_limit_reached + spent_cents + cap_cents
     store
         .record_role_cost(
             project.id,
@@ -1777,7 +1777,7 @@ async fn secretary_and_interview_rpcs_emit_structured_data_kind_on_provider_erro
             .get(),
     )
     .unwrap();
-    assert_eq!(cap_data["kind"], "provider_budget_exceeded");
+    assert_eq!(cap_data["kind"], "secretary_daily_limit_reached");
     assert_eq!(
         cap_data["spent_cents"],
         crate::secretary::DEFAULT_SECRETARY_DAILY_CAP_CENTS
