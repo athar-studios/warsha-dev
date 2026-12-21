@@ -1,4 +1,9 @@
-## D-RN-Z6-1 — Chain Z6 scoped citation-aging documentation repair (2026-12-10)
+## D-RN-HEALTH-1756 — i18n mechanism for the static website stays data-ar/data-en; no migration to i18n catalogs (2026-12-21)
+
+- **Decision (HEALTH-1756, owner محمد):** `apps/website` (static landing page, zero build step, zero dependencies) keeps the paired-span mechanism (`data-ar`/`data-en` + `html[lang]`) for bilingual parity. **No migration to `packages/i18n` catalogs** for the static site; catalogs remain the desktop-only mechanism (as already split in `ENGINEERING_POLICY.md §8–10` and `AGENTS.md:11`).
+- **Reason:** the site's own constraints (no build step, no dependency) argue for keeping the existing paired mechanism; introducing catalogs would add a build step and a runtime bundle the static page deliberately avoids. The `?lang=` + `warsha.lang` persistence added in commits `c87070c` sits on top of the same mechanism, not against it.
+- **Scope:** `apps/website/{boot.js,site.js,index.html,README.md}` only; `apps/desktop` and `packages/i18n` unchanged. No assertion weakening; deny-by-default preserved.
+- **Recorded per AGENTS.md rule:** decide, log in DECISIONS.md, continue. This closes the open i18n-catalog item from round 36.
 
 - Isolated branch `z6-doc-repair` from `ee566f6` (Chain Z5, 92 commits ahead of `main` `cbf5104`); planner `lead`, implementer `z6-doc-impl`, independent reviewer/verifier pending. Only the two dirty ledgers were copied from `chain-z6`; original files and production code remain untouched. No merge, build, model API calls, push or publish in this repair; `main` untouched.
 - **Source and failure context:** external `verify-z5-2026-12-09.md` (md5 `8ca96b88334479b76f65c2a15d4370d0`) is **NOT CLEAR (Low)**. Z5 was the fifth consecutive chain to deliver a stale OD-R1 pointer and the second to stale one with its own prepend. Its reports were clean, but its ledger pointers, Z3 correction notes and two counts were not.
