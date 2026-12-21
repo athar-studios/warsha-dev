@@ -28,6 +28,16 @@
     },
   };
 
+  /* ── language: ?lang= wins, otherwise the stored choice (boot.js applies it
+     pre-paint; this mirrors it for direct/deferred loads) ──────────────── */
+  {
+    const param = new URLSearchParams(window.location.search).get('lang');
+    if (param === 'en' || param === 'ar') {
+      root.lang = param;
+      root.dir = param === 'en' ? 'ltr' : 'rtl';
+    }
+  }
+
   /* ── icons ──────────────────────────────────────────────────── */
   const icon = (id, cls = '') =>
     `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -159,6 +169,18 @@
     updatePlayLabel();
     if (sim.status !== 'idle') setNote(noteForStatus());
   }
+
+  /* ── language switching: the header button flips ar/en, persists the
+     choice for 404.html, and re-renders every JS-side string ────────────── */
+  function setLang(next) {
+    const value = next === 'en' ? 'en' : 'ar';
+    root.lang = value;
+    root.dir = value === 'en' ? 'ltr' : 'rtl';
+    store.set('warsha.lang', value);
+    $('#langBtn').setAttribute('aria-label', value === 'ar' ? 'Switch to English' : 'التبديل إلى العربية');
+    applyLang(value);
+  }
+  $('#langBtn').addEventListener('click', () => setLang(lang() === 'ar' ? 'en' : 'ar'));
 
   /* ── nav: burger, scroll-spy, progress ──────────────────────── */
   const burger = $('#burger');

@@ -53,7 +53,8 @@ Rules carried over from the spec:
 - Bilingual markup uses paired `data-ar` / `data-en` spans switched by `html[lang]`. JS-rendered copy comes from
   `{ ar, en }` pairs and re-renders on toggle. IDs, model names, money and code are wrapped in `<bdi class="ltr">`.
 - Themes are `light`, `dark` and `system` (default), persisted in `localStorage` and readable from `?theme=`.
-  Language is readable from `?lang=`.
+  Language is readable from `?lang=` (then the stored `warsha.lang`); the header language button flips it and
+  persists the choice.
 - Fonts are vendored, not fetched from a CDN, so the page renders identically offline.
 
 ## The factory simulation
@@ -69,16 +70,15 @@ Exceeding the budget cap halts the run until the cap is raised.
 
 ## Verification
 
-```bash
-node bridge-io/policy/2026-11-09-website-v3/gates.mjs      # 31 static gates
-node bridge-io/website-redesign/serve.mjs apps/website 8791
-node bridge-io/website-redesign/verify-v3.mjs             # 92 browser checks + screenshots
-```
+This static site ships no bundled gate script in this tree; per policy, prose claims are not evidence, so
+the commands above are retracted. The checks that govern this site (token fidelity against the approved v3
+spec, 24 WCAG contrast pairs, logical-property purity, ar/en parity, asset and icon resolution, the
+one-primary rule, dependency-free boundary) are performed by review, with the evidence recorded in
+`DECISIONS.md` and `PROGRESS.md`. To serve it locally:
 
-The static gates assert token fidelity against the approved v3 spec, 24 WCAG contrast pairs, logical-property
-purity, ar/en parity, asset and icon resolution, the one-primary rule and the dependency-free boundary.
-The browser suite drives host Chrome at 1440×900 and 390×844 in both languages and themes, completes a full
-run through all four gates, and checks overflow, console errors, control reachability and reduced motion.
+```bash
+python3 -m http.server 8791 --directory apps/website
+```
 
 ## Deployment
 
