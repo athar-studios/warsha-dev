@@ -144,21 +144,21 @@
     },
     "fresh_directories": {
       "preflight": {
-        "path": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v5-commissioning/runtime/preflight",
+        "path": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-recovery-v6/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v6-recovery/runtime/preflight",
         "must_be_empty_before_verifier": true,
         "empty_at_commissioning": true,
         "directory_content_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "hash_semantics": "SHA256 of compact sorted relative entry list [] before execution only; outputs are mutable, not immutable artifacts."
       },
       "en": {
-        "path": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v5-commissioning/runtime/en",
+        "path": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-recovery-v6/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v6-recovery/runtime/en",
         "must_be_empty_before_verifier": true,
         "empty_at_commissioning": true,
         "directory_content_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "hash_semantics": "SHA256 of compact sorted relative entry list [] before execution only; outputs are mutable, not immutable artifacts."
       },
       "ar": {
-        "path": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v5-commissioning/runtime/ar",
+        "path": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-recovery-v6/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v6-recovery/runtime/ar",
         "must_be_empty_before_verifier": true,
         "empty_at_commissioning": true,
         "directory_content_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -166,9 +166,9 @@
       }
     },
     "substitutions": {
-      "<fresh-preflight-dir>": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v5-commissioning/runtime/preflight",
-      "<fresh-en-dir>": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v5-commissioning/runtime/en",
-      "<fresh-ar-dir>": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v5-commissioning/runtime/ar",
+      "<fresh-preflight-dir>": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-recovery-v6/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v6-recovery/runtime/preflight",
+      "<fresh-en-dir>": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-recovery-v6/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v6-recovery/runtime/en",
+      "<fresh-ar-dir>": "/home/moe/Downloads/Warsha/.agents/worktrees/secretary-recovery-v6/bridge-io/policy/2026-12-15-secretary-pre-staffing/execution-v6-recovery/runtime/ar",
       "<reviewed-packet-dir>": "/home/moe/Downloads/Warsha/.agents/worktrees/goal-round2-intake/.agents/worktrees/secretary-v5-commissioning/bridge-io/policy/2026-12-15-secretary-pre-staffing/packet",
       "<provenance-verified-warshad>": "/home/moe/tools/target-warshad-bin-20261215/debug/warshad",
       "<provenance-verified-binary-manifest>": "/home/moe/tools/warshad-bin-20261215-artifacts/binary-manifest.json"
