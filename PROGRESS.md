@@ -10568,3 +10568,23 @@ The 9router model registry came back (subagent dispatch with model `Reviewer` ve
 - `f67788c` is an ancestor of `r-next/integration` HEAD (satisfied by ancestry; no merge commit needed).
 
 Re-run gates after the remediation commits: `node scripts/check-engineering-policy.mjs` (8 checks, 0 failures), `git diff --check`, packages/client vitest 221 passed, packages/i18n 64 passed, desktop rpcErrors.e2e 33 passed, warshad lib 412 passed.
+
+### Round 37 — New mission (2026-12-21, owner HEALTH-1756): four remaining paths, priority = migrate 793 Playwright tests to current UI
+
+Decisions & facts recorded this round:
+- `D-RN-HEALTH-1756` prepended to DECISIONS.md: static site (`apps/website`) keeps `data-ar`/`data-en` + `html[lang]`; **no migration to i18n catalogs** (owner محمد). Zero-build-step constraint preserved. Commits `cc0ac8a`, `c87070c`, `63a74ea`, `f4ac2ca` on `r-next/integration`; `main` untouched at `cbf51048493a58697a8a139957f0e42b6a0aad1a`.
+- Branch `cloud/playwright-port-20261221` **does not exist** on `warsha-dev` remote (`git ls-remote warsha-dev` checked; only `playwright-qualification-impl` `7a04980`, `playwright-qualification-review` `f67788c`, `z6-playwright-next-plan` `f67788c`). So the pre-a11y-slice branch check yielded nothing to inspect; proceeding without it and logging the absence.
+- `r-next/integration` HEAD now `f4ac2ca` (docs only); no production code changed since round 36 closure.
+- `f67788c` remains an ancestor of `r-next/integration` HEAD.
+
+Playwright layout (current tree):
+- Legacy (pre-v3 UI) specs in `apps/desktop/e2e/`: flows/layout/onboarding/screens.a11y/screens.visual/states — these are the tests to port to the v3 UI.
+- v3 UI specs already exist in `apps/desktop/e2e/v3/` (~322 `test(` across 23 specs + remote 9).
+- Config: `playwright.config.ts` — two projects (`desktop`→5173, `remote`→5174), both dev servers started by `pnpm visual`, `maxDiffPixels: 64`, `threshold: 0.05`, pinned locale/timezone/dsf/reduced-motion, fontconfig AA pin on Linux.
+- Snapshot dirs present for `screens.visual.spec.ts` and `states.spec.ts` (baselines dated 2026-12-12).
+
+Four paths to complete (no main, no publish):
+1. Migrate legacy Playwright tests → current (v3) UI, keep accessibility coverage (axe + keyboard).
+2. Fix real a11y violations found during migration.
+3. Repair the `.deb` build artifact.
+4. Independent review when models return + real GUI verification.
