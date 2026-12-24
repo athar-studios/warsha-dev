@@ -61,6 +61,11 @@ async function expectErrorBanner(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+/** §7's rule for the error state on a settings section: a danger banner is the alert. */
+async function expectSettingsErrorBanner(page: Page): Promise<void> {
+  await expect(page.getByRole('alert').first()).toBeVisible();
+}
+
 /** One state, the screen that owns it, and what must be true when the screen shows it. */
 interface StateCase {
   route: string;
@@ -129,6 +134,52 @@ export const V3_STATE_CASES: readonly StateCase[] = [
     fixtures: { 'projects.list': { result: [] } },
     expect: async (page) => {
       await expect(page.locator('main')).toBeVisible();
+    },
+  },
+  {
+    route: '/settings/devices',
+    name: 'devices-error',
+    fixtures: { 'projects.list': { error: 'daemon refused' } },
+    // The daemon refuses: the devices section shows a danger alert banner.
+    expect: expectSettingsErrorBanner,
+  },
+  {
+    route: '/settings/backend',
+    name: 'crash-reports-error',
+    fixtures: { 'projects.list': { error: 'daemon refused' } },
+    // The daemon refuses: the backend section shows a danger alert banner.
+    expect: expectSettingsErrorBanner,
+  },
+  {
+    route: '/settings/about',
+    name: 'store-reviews-error',
+    fixtures: { 'projects.list': { error: 'daemon refused' } },
+    // The daemon refuses: the about section shows a danger alert banner.
+    expect: expectSettingsErrorBanner,
+  },
+  {
+    route: '/settings/devices',
+    name: 'devices-screen-loading',
+    fixtures: { 'projects.list': { delayMs: 5000 } },
+    // The daemon answers late: the screen reaches readiness only after the delayed answer.
+    expect: async (page) => {
+      await expect(page.locator('main[data-ready="true"]')).toBeVisible();
+    },
+  },
+  {
+    route: '/settings/backend',
+    name: 'crash-reports-screen-loading',
+    fixtures: { 'projects.list': { delayMs: 5000 } },
+    expect: async (page) => {
+      await expect(page.locator('main[data-ready="true"]')).toBeVisible();
+    },
+  },
+  {
+    route: '/settings/about',
+    name: 'store-reviews-screen-loading',
+    fixtures: { 'projects.list': { delayMs: 5000 } },
+    expect: async (page) => {
+      await expect(page.locator('main[data-ready="true"]')).toBeVisible();
     },
   },
 ] as const;
