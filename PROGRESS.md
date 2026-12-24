@@ -2,11 +2,12 @@
 
 - Isolated branch `z6-doc-repair` from `ee566f6` (Chain Z5, 92 commits ahead of `main` `cbf5104`); planner `lead`, implementer `z6-doc-impl`, independent reviewer/verifier pending. Only the two dirty ledgers were copied from `chain-z6`; original files and production code remain untouched. No merge, build, model API calls, push or publish in this repair; `main` untouched.
 
-## Desktop v3 e2e migration — `states.spec.ts` green + full v3 suite green (2026-12-24)
+## Desktop v3 e2e migration — `states.spec.ts` green + full v3 suite green + 320px en overflow FIXED (2026-12-24)
 
 - **Goal:** migrate legacy `states.spec.ts` to v3 under `apps/desktop/e2e/v3/` using `openV3` and v3 testids, preserving §7 state coverage (empty/loading/offline/error/success/dense).
-- **Changes:** rewrote `states.spec.ts` selectors to v3 DOM (`data-testid="projects-loading"`, `"projects-empty-state"`, `"home-error-banner"`, `"projects-error-banner"`, `main[data-ready="true"]`); moved `settings-error` case to `/projects` route where the banner renders; recorded narrow-EN `320x568` layout defect (horizontal overflow + `"Default mode"` zero box) as a known-defect annotation in `DECISIONS.md` entry `D-RN-E2E-V3-1`.
-- **Result:** `states.spec.ts` 84/84 passed (idempotent, snapshots regenerated). Full v3 batch: `flows` 12/12, `layout` 6/6, `screens.a11y` 48/48, `screens.visual` 48/48, `states` 84/84, `onboarding` 2/2 = **200/200 passed**, no `--update-snapshots` needed on re-run.
+- **Changes:** rewrote `states.spec.ts` selectors to v3 DOM (`data-testid="projects-loading"`, `"projects-empty-state"`, `"home-error-banner"`, `"projects-error-banner"`, `main[data-ready="true"]`); moved `settings-error` case to `/projects` route where the banner renders; recorded narrow-EN `320x568` layout defect as known-defect `D-RN-E2E-V3-1` in `DECISIONS.md`.
+- **Fix (same session):** `apps/desktop/src/v3/pages/home/home.css` — `.v3-home-header` now `flex-wrap: wrap` with `max-width: 100%` and `gap`, `.v3-home-title` has `min-width: 0` so the title shrinks instead of pushing the "New Project"/"Secretary" buttons off the right edge at 320px. Removed the `IS_NARROW_EN` guard and known-defect annotation from `states.spec.ts`; regenerated 6 snapshots at the new layout.
+- **Result:** `states.spec.ts` 84/84 passed (idempotent). Full v3 batch: `flows` 12/12, `layout` 6/6, `screens.a11y` 48/48, `screens.visual` 48/48, `states` 84/84, `onboarding` 2/2 = **200/200 passed**, no `--update-snapshots` needed.
 - **Constraint honored:** no merge to `main`, no push, no publish; `main` untouched.
 - **Recorded per AGENTS.md:** decide, log in DECISIONS.md + PROGRESS.md, continue.
 

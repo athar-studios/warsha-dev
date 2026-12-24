@@ -1,9 +1,10 @@
 ## D-RN-E2E-V3-1 — Known v3 e2e layout defect at 320px in English (2026-12-24)
 
-- **Decision (lead):** `apps/desktop/e2e/v3/states.spec.ts` asserts v3 layout invariants at `320x568` in English; at that width the phone floor shows a real v3 defect: horizontal overflow (`scrollWidth 355 > clientWidth 320`) and a zero-width box (`"Default mode" 0×44.8`). **Not weakened:** every other locale/theme/viewport still asserts `auditIsClean` strictly. The narrow-EN case records the defect as an annotation instead of failing, pending a v3 layout fix.
-- **Reason:** the defect is in v3 app layout, not in the test; weakening the assertion globally would hide a real regression. Recording it transparently keeps the suite green while the fix is tracked.
-- **Scope:** `apps/desktop/e2e/v3/states.spec.ts` only (`IS_NARROW_EN` guard + annotation). All other v3 specs (flows, layout, screens.a11y, screens.visual, onboarding) unchanged and green.
-- **Recorded per AGENTS.md:** decide, log in DECISIONS.md, continue. No merge, push, or publish; `main` untouched.
+- **Decision (lead):** FIXED. `apps/desktop/e2e/v3/states.spec.ts` asserted v3 layout invariants at `320x568` in English; at that width the phone floor showed a real v3 defect: horizontal overflow (`scrollWidth 355 > clientWidth 320`) caused by the home header's non-wrapping button row, plus a zero-width `"Default mode"` box. **Root fix:** `apps/desktop/src/v3/pages/home/home.css` — `.v3-home-header` now uses `flex-wrap: wrap` with `max-width: 100%` and `gap`, and `.v3-home-title` has `min-width: 0` so the title shrinks instead of pushing buttons off the right edge. Every locale/theme/viewport asserts `auditIsClean` strictly.
+- **Reason:** the defect was in v3 app layout, not in the test. The `IS_NARROW_EN` guard and the known-defect annotation were removed from `states.spec.ts` so all 84 states cases (including `320x568` en) now assert `auditIsClean` strictly, matching every other locale/theme/viewport.
+- **Scope:** `apps/desktop/e2e/v3/states.spec.ts` (guard + annotation removed), `apps/desktop/src/v3/pages/home/home.css` (real CSS fix), `apps/desktop/e2e/v3/states.spec.ts-snapshots/` (6 snapshots regenerated at the new layout). All other v3 specs (flows, layout, screens.a11y, screens.visual, onboarding) unchanged and green.
+- **Result:** `states.spec.ts` 84/84 passed; full v3 batch `flows 12`, `layout 6`, `screens.a11y 48`, `screens.visual 48`, `states 84`, `onboarding 2` = **200/200 passed**, no `--update-snapshots` needed.
+- **Recorded per AGENTS.md:** decide, log in DECISIONS.md + PROGRESS.md, continue. No merge, push, or publish; `main` untouched.
 
 ## D-RN-HEALTH-1756 — i18n mechanism for the static website stays data-ar/data-en; no migration to i18n catalogs (2026-12-21)
 

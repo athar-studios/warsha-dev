@@ -42,10 +42,6 @@ import { openV3 } from './support';
 /** The widths §10 gives a different shape at: the phone floor, the primary phone, the desktop. */
 const STATE_VIEWPORTS = viewportsNamed(['320x568', '390x844', '1440x900']);
 
-/** True when the case runs at the phone floor in English — see DECISIONS.md known-defect note. */
-const IS_NARROW_EN = (viewport: { name: string }, locale: Locale): boolean =>
-  viewport.name === '320x568' && locale === 'en';
-
 /** No gate is lit: neither screen shows an error banner. */
 async function expectNoErrorBanner(page: Page): Promise<void> {
   await expect(page.getByTestId('home-error-banner')).toHaveCount(0);
@@ -142,7 +138,6 @@ for (const stateCase of V3_STATE_CASES) {
     for (const locale of LOCALES as readonly Locale[]) {
       for (const theme of THEMES as readonly Theme[]) {
         const name = `${stateCase.name} ${viewport.name} ${locale} ${theme}`;
-        const narrowEn = IS_NARROW_EN(viewport, locale);
 
         test(name, async ({ page }) => {
           const stubs = await openV3(page, stateCase.route, {
@@ -159,16 +154,7 @@ for (const stateCase of V3_STATE_CASES) {
           await stateCase.expect(page);
 
           const layout = await auditLayout(page, 'main', theme);
-          // Known v3 defect at the phone floor in English: horizontal overflow and an empty box
-          // ("Default mode" 0×44.8). Tracked in DECISIONS.md; asserted everywhere else.
-          if (narrowEn) {
-            test.info().annotations.push({
-              type: 'known-defect',
-              description: `v3 320px en layout: ${describeAudit(layout)}`,
-            });
-          } else {
-            expect.soft(auditIsClean(layout), `layout problems:\n${describeAudit(layout)}`).toBe(true);
-          }
+          expect.soft(auditIsClean(layout), `layout problems:\n${describeAudit(layout)}`).toBe(true);
 
           const clips = await auditClipping(page, 'main');
           expect.soft(clipsAreClean(clips), `clipped text:\n${describeClips(clips)}`).toBe(true);

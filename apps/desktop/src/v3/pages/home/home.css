@@ -2,9 +2,12 @@
 
 .v3-home-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   margin-block-end: var(--w-space-4);
+  gap: var(--w-space-3);
+  max-width: 100%;
 }
 
 .v3-home-needsyou {
@@ -77,6 +80,7 @@
   margin-block-start: 0;
   margin-block-end: var(--w-space-2);
   color: var(--w-text);
+  min-width: 0;
 }
 
 .v3-home-help {
