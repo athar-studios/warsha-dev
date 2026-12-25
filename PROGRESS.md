@@ -10603,7 +10603,7 @@ Earlier note truncated `git status` to 40 lines and omitted `Cargo.lock` and unt
 
 - **v3 visual snapshot PNGs (`280` ` M`)**: `apps/desktop/e2e/v3/home.spec.ts-snapshots/` (`40`), `inbox.spec.ts-snapshots/` (`32`), `settings.spec.ts-snapshots/` (`208`).
 - **Version manifests → `0.4.1` (`14` ` M`)**: `Cargo.toml`, `Cargo.lock`, `apps/desktop/src-tauri/{Cargo.toml,Cargo.lock,tauri.conf.json}`, `package.json`, `apps/desktop/package.json`, `apps/remote/package.json`, `packages/{client,crypto,i18n,ui}/package.json`, `apps/mobile/android/app/build.gradle`, `docker/compose.yml`.
-- **v3 e2e specs (`3` ` M`)**: `apps/desktop/e2e/v3/{home,inbox,settings}.spec.ts` (`+512/-142` combined via `git diff --stat` non-PNG subset).
+- **v3 e2e specs (`3` ` M`)**: `apps/desktop/e2e/v3/{home,inbox,settings}.spec.ts` (`+508/-146` combined via `git diff --stat`).
 - **Source code (`2` ` M`)**: `apps/desktop/src/v3/pages/home/ProjectSourcePicker.tsx` (`+1`), `packages/ui/src/v3/primitives/Segmented.tsx` (`+1`).
 - **Docs (`1` ` M`)**: `DECISIONS.md` (`+10`).
 - **Untracked reports (`66` `??`)**: root-level verification/audit/design Markdown reports (`claude-code-verify-*.md`, `verify-{dal,dhal,raa,z1..z5}-2026-12-0*.md`, `judge-clean11.md`, `security-audit-opus-burn-2026-12-07.md`, `warsha-design-pass-2026-11-21.md`, `warsha-gui-retest3-2026-11-21.md`, `warsha-hands-on-retest-clean10-2026-11-28.md`).
