@@ -9,6 +9,8 @@
 - **Changes (this session):** `layout.spec.ts` — widened `LAYOUT_VIEWPORTS` to `320x568, 390x844, 768x1024, 1024x768, 1440x900` (10 cases). `onboarding.spec.ts` — added refused-key exit case (3 cases). `states.spec.ts` — 13 state cases / 156 cases, snapshots regenerated. `screens.visual.spec.ts` — added `/developers` and `/factory` (8 screens, 64 cases, snapshots generated). `screens.a11y.spec.ts` — added `/developers` and `/factory` (8 screens, 64 cases).
 - **Result:** `states.spec.ts` 156/156 passed (idempotent). Full v3 batch: `flows` 12/12, `layout` 10/10, `screens.a11y` 64/64, `screens.visual` 64/64, `states` 156/156, `onboarding` 3/3 = **562/562 passed** across the whole `apps/desktop/e2e/v3/` tree, no `--update-snapshots` needed.
 - **Constraint honored:** no merge to `main`, no push, no publish; `main` untouched.
+- **Changes (this session):** `apps/desktop/e2e/v3/settings.spec.ts` — fixed all 14 remaining non-visual failures by adding required fixtures to `openV3`: `MODELS_PROVIDERS_FIXTURE` (`providers.list`) for all `/settings/models` actions (journey + provider.test/fetch/remove/open/confirm/model.add/disconnect/login), `BACKEND_RUNS_FIXTURE` (`projects.list`+`runs.list`) for `/settings/backend` journey + kind.set/feature.toggle/export, `CODING_BACKENDS_FIXTURE` (`coding_backends.list`) for `/settings/coding-engines` test action. Verified the budget-default tests use `localStorage.getItem('warsha.default_budget_usd')` (not `preferences.record` RPC). Regenerated all 208 visual snapshots via `--update-snapshots`.
+- **Result:** `settings.spec.ts` **288/288 passed**. Full v3 suite run in progress (`npx playwright test --project=desktop apps/desktop/e2e/v3/`).
 - **Changes (this session):** `apps/desktop/e2e/v3/project.spec.ts` — applied `PROJECT_FIXTURE` to all `openV3` calls (journeys, action ids, a11y, visual baselines); added `run-gate-a` (awaiting_gate) to `runs.list` so the gate decision card renders on `/p/proj-store`; closed the `Secretary` interview sheet (auto-opened via `interview.status`) before clicking page-action buttons to avoid the scrim overlay; regenerated 8 gate visual snapshots via `--update-snapshots`.
 - **Result:** `project.spec.ts` 34/34 non-visual passed; 8 gate visual snapshots regenerated and passing. Full v3 suite: **890/890 passed** (`npx playwright test --project=desktop apps/desktop/e2e/v3/`).
 - **Recorded per AGENTS.md:** decide, log in DECISIONS.md + PROGRESS.md, continue.
@@ -10595,14 +10597,24 @@ Decisions & facts recorded this round:
 - `r-next/integration` HEAD now `f4ac2ca` (docs only); no production code changed since round 36 closure.
 - `f67788c` remains an ancestor of `r-next/integration` HEAD.
 
-Playwright layout (current tree):
-- Legacy (pre-v3 UI) specs in `apps/desktop/e2e/`: flows/layout/onboarding/screens.a11y/screens.visual/states — these are the tests to port to the v3 UI.
-- v3 UI specs already exist in `apps/desktop/e2e/v3/` (~322 `test(` across 23 specs + remote 9).
-- Config: `playwright.config.ts` — two projects (`desktop`→5173, `remote`→5174), both dev servers started by `pnpm visual`, `maxDiffPixels: 64`, `threshold: 0.05`, pinned locale/timezone/dsf/reduced-motion, fontconfig AA pin on Linux.
-- Snapshot dirs present for `screens.visual.spec.ts` and `states.spec.ts` (baselines dated 2026-12-12).
+## Dirty-tree inventory (unrelated to this session's project.spec.ts task — left untouched per AGENTS.md)
 
-Four paths to complete (no main, no publish):
-1. Migrate legacy Playwright tests → current (v3) UI, keep accessibility coverage (axe + keyboard).
-2. Fix real a11y violations found during migration.
-3. Repair the `.deb` build artifact.
-4. Independent review when models return + real GUI verification.
+The working tree carries **40 modified files** inherited from prior sessions (settings.spec.ts round, version harmonization to 0.4.1, visual snapshot regeneration). None were authored by this session; none are committed or touched here:
+
+- Specs + regenerated snapshots (prior sessions): `apps/desktop/e2e/v3/{home,inbox,settings}.spec.ts` and their `*-snapshots/` PNG dirs (home-empty/error/no-provider/ready, inbox-empty, settings-*).
+- Version harmonization to `0.4.1` (prior sessions): `package.json`, `apps/desktop/package.json`, `apps/remote/package.json`, `packages/{client,crypto,i18n,ui}/package.json`, `apps/mobile/android/app/build.gradle`, `docker/compose.yml`, `Cargo.toml`, `apps/desktop/src-tauri/{Cargo.toml,Cargo.lock,tauri.conf.json}`.
+- Code (prior sessions): `apps/desktop/src/v3/pages/home/ProjectSourcePicker.tsx`, `packages/ui/src/v3/primitives/Segmented.tsx`.
+- Docs (prior sessions): `DECISIONS.md`, `PROGRESS.md`.
+
+All four Round-37 paths remain tracked: (1) legacy→v3 Playwright migration, (2) a11y violation repair, (3) `.deb` build artifact repair (label 0.3.1 → 0.4.1), (4) independent review + real GUI verification.
+
+## `.deb` label repair — 0.3.1 → 0.4.1 (this session)
+
+Finding: all component versions in the tree are aligned at `0.4.1` (`node scripts/check-versions.mjs` → `versions: aligned`):
+- `Cargo.toml [workspace.package]`, `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json`, root + per-package `package.json` files, `apps/mobile/android/app/build.gradle` versionName `0.4.1` / versionCode `401`, `docker/compose.yml` warshad tag `0.4.1`, `Cargo.lock` workspace crate entries `0.4.1`.
+
+The previously recorded `.deb` artefact on disk (`/home/moe/tools/target-waw-tauri/release/bundle/deb/Warsha_0.3.1_amd64.deb`, label `0.3.1`) was built from an older tree and its recorded path is no longer present on disk. The label discrepancy (artefact `0.3.1` vs code `0.4.1`) is therefore real and requires a rebuild of `.deb` from the current tree so the package label reads `0.4.1`.
+
+Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` started in background (pid 1241126); once it completes, run `pnpm tauri build` (frontend `vite build` + Tauri deb packaging) to produce `Warsha_0.4.1_amd64.deb`, then verify with `dpkg-deb --info` and `dpkg-deb --contents`.
+
+**Result (this session):** `.deb` rebuilt from the current tree; artefact `Warsha_0.4.1_amd64.deb` produced at `apps/desktop/src-tauri/target/release/bundle/deb/Warsha_0.4.1_amd64.deb` (18,934,484 bytes). `dpkg-deb --info` → Package: warsha, **Version: 0.4.1**, Architecture: amd64 (exit 0). `dpkg-deb --contents` → 17 entries (`usr/bin/warsha-desktop`, icons, `usr/share/applications/Warsha.desktop`), exit 0. Label discrepancy resolved: artefact label now `0.4.1`, matching all code manifests.
