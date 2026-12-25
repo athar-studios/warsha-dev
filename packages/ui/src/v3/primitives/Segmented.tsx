@@ -23,6 +23,8 @@ export interface SegmentedProps {
   style?: React.CSSProperties;
   'data-action'?: string;
   'data-testid'?: string;
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
 }
 
 export const Segmented: React.FC<SegmentedProps> = ({
@@ -34,17 +36,23 @@ export const Segmented: React.FC<SegmentedProps> = ({
   style,
   'data-action': dataAction,
   'data-testid': dataTestId,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   const handleKeyDown = (e: React.KeyboardEvent, currentIndex: number) => {
-    let nextIndex = currentIndex;
+    if (options.length === 0) return;
+    const isRtl = containerRef.current
+      ? window.getComputedStyle(containerRef.current).direction === 'rtl'
+      : false;
+    let step = 0;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault();
-      nextIndex = (currentIndex + 1) % options.length;
+      step = e.key === 'ArrowRight' && isRtl ? -1 : 1;
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
-      nextIndex = (currentIndex - 1 + options.length) % options.length;
+      step = e.key === 'ArrowLeft' && isRtl ? 1 : -1;
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (!options[currentIndex].disabled && !disabled) {
@@ -53,9 +61,17 @@ export const Segmented: React.FC<SegmentedProps> = ({
       return;
     }
 
-    if (nextIndex !== currentIndex) {
-      const nextOpt = options[nextIndex];
-      if (!nextOpt.disabled && !disabled) {
+    if (step !== 0 && !disabled) {
+      let nextIndex = currentIndex;
+      for (let i = 1; i < options.length; i += 1) {
+        const candidate = (currentIndex + step * i + options.length) % options.length;
+        if (!options[candidate].disabled) {
+          nextIndex = candidate;
+          break;
+        }
+      }
+      if (nextIndex !== currentIndex) {
+        const nextOpt = options[nextIndex];
         onChange(nextOpt.value);
         const buttons = containerRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
         buttons?.[nextIndex]?.focus();
@@ -67,6 +83,8 @@ export const Segmented: React.FC<SegmentedProps> = ({
     <div
       ref={containerRef}
       role="radiogroup"
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       className={`w-segmented ${className}`.trim()}
       style={{
         display: 'inline-flex',
@@ -118,6 +136,7 @@ export const Segmented: React.FC<SegmentedProps> = ({
               opacity: optDisabled ? 0.5 : 1,
               transition: 'background-color var(--w-dur-fast) var(--w-ease), color var(--w-dur-fast) var(--w-ease)',
             }}
+            data-action={dataAction ? `${dataAction}.${opt.value}` : undefined}
           >
             <span>{opt.label}</span>
           </button>

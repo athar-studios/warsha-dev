@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { LOCALES, THEMES, viewportsNamed, type Locale, type Theme, type Viewport } from '../harness';
-import { openV3, act, auditFocusWalk, focusIsClean, describeFocus } from './support';
+import { openV3 } from './support';
 
 /** The two widths a keyboard flow is walked at: the phone and the reference desktop. */
 const FLOW_VIEWPORTS = viewportsNamed(['390x844', '1440x900']);
@@ -36,33 +36,36 @@ test.describe('v3 Keyboard flows', () => {
         await openV3(page, '/', { lang: locale, theme: 'light', viewport, mode: 'simple' });
 
         // v3 uses Segmented for mode selection (4 options: new_folder, existing, github_link, github_create)
-        // Note: Segmented doesn't yet implement RTL arrow reversal - always ArrowRight = next, ArrowLeft = prev
+        // In RTL (ar), ArrowLeft advances forward and ArrowRight moves backward; in LTR (en), the opposite.
+        const forwardKey = locale === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+        const backwardKey = locale === 'ar' ? 'ArrowRight' : 'ArrowLeft';
         const segmented = page.locator('[data-testid="home-source-segmented"]');
         await expect(segmented).toBeVisible();
+        await expect(segmented).toHaveAttribute('role', 'radiogroup');
 
         const buttons = segmented.locator('button');
         await expect(buttons).toHaveCount(4);
         await buttons.first().focus();
 
-        // ArrowRight moves forward (next)
-        await page.keyboard.press('ArrowRight');
-        await expect(buttons.nth(1), 'ArrowRight did not move focus to the second button').toBeFocused();
+        // Forward arrow moves to next option
+        await page.keyboard.press(forwardKey);
+        await expect(buttons.nth(1), `${forwardKey} did not move focus to the second button`).toBeFocused();
 
-        await page.keyboard.press('ArrowRight');
-        await expect(buttons.nth(2), 'ArrowRight did not move focus to the third button').toBeFocused();
+        await page.keyboard.press(forwardKey);
+        await expect(buttons.nth(2), `${forwardKey} did not move focus to the third button`).toBeFocused();
 
-        await page.keyboard.press('ArrowRight');
-        await expect(buttons.nth(3), 'ArrowRight did not move focus to the fourth button').toBeFocused();
+        await page.keyboard.press(forwardKey);
+        await expect(buttons.nth(3), `${forwardKey} did not move focus to the fourth button`).toBeFocused();
 
-        // ArrowLeft moves backward (prev)
-        await page.keyboard.press('ArrowLeft');
-        await expect(buttons.nth(2), 'ArrowLeft did not move focus to the third button').toBeFocused();
+        // Backward arrow moves to previous option
+        await page.keyboard.press(backwardKey);
+        await expect(buttons.nth(2), `${backwardKey} did not move focus to the third button`).toBeFocused();
 
-        await page.keyboard.press('ArrowLeft');
-        await expect(buttons.nth(1), 'ArrowLeft did not move focus to the second button').toBeFocused();
+        await page.keyboard.press(backwardKey);
+        await expect(buttons.nth(1), `${backwardKey} did not move focus to the second button`).toBeFocused();
 
-        await page.keyboard.press('ArrowLeft');
-        await expect(buttons.first(), 'ArrowLeft did not move focus to the first button').toBeFocused();
+        await page.keyboard.press(backwardKey);
+        await expect(buttons.first(), `${backwardKey} did not move focus to the first button`).toBeFocused();
 
         // Press Enter on a mode button
         await page.keyboard.press('Enter');

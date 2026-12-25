@@ -107,4 +107,39 @@ describe('Segmented + radioActivation + geometric fallback (CLEAN-17)', () => {
     fireEvent.click(two, { detail: 0 });
     expect(onChange).toHaveBeenCalledTimes(3);
   });
+
+  it('forwards aria-labelledby, reverses horizontal arrows in RTL, and skips disabled options', () => {
+    const onChange = vi.fn();
+    const options = [
+      { value: 'one', label: 'One' },
+      { value: 'two', label: 'Two', disabled: true },
+      { value: 'three', label: 'Three' },
+    ];
+    render(
+      <div dir="rtl" style={{ direction: 'rtl' }}>
+        <span id="seg-label">Source</span>
+        <Segmented
+          options={options}
+          value="one"
+          onChange={onChange}
+          aria-labelledby="seg-label"
+        />
+      </div>
+    );
+
+    const group = screen.getByRole('radiogroup', { name: 'Source' });
+    expect(group).toBeInTheDocument();
+
+    const one = radio('One');
+    one.focus();
+
+    // In RTL, ArrowLeft advances forward and skips disabled 'two' -> 'three'.
+    fireEvent.keyDown(one, { key: 'ArrowLeft' });
+    expect(onChange).toHaveBeenLastCalledWith('three');
+
+    // In RTL, ArrowRight moves backward and wraps past disabled 'two' -> 'three'.
+    fireEvent.keyDown(one, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith('three');
+    expect(radio('Three')).toHaveFocus();
+  });
 });

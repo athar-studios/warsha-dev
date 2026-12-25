@@ -359,7 +359,9 @@ export function ProjectSourcePicker({
   return (
     <div className="v3-source-picker" data-testid={`${idPrefix}-picker`}>
       <div className="v3-source-header">
-        <span className="v3-source-label">{t('home.source.label')}</span>
+        <span id={`${idPrefix}-label`} className="v3-source-label">
+          {t('home.source.label')}
+        </span>
         {needsGithubCheck ? (
           <span
             className={`v3-source-gh-badge ${
@@ -389,8 +391,10 @@ export function ProjectSourcePicker({
           onChange({ ...value, mode: nextMode });
         }}
         disabled={disabled}
+        aria-labelledby={`${idPrefix}-label`}
         className="v3-source-segmented"
         data-testid={`${idPrefix}-segmented`}
+        data-action="home.source.segmented"
       />
 
       {value.mode === 'new_folder' ? (
