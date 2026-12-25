@@ -10687,4 +10687,22 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
   - Pre-existing repo-wide gate failures outside this scope: `check-ds-v3.mjs apps/desktop/src/v3/` (7 pre-existing violations) and `actions-gate.mjs` (74 pre-existing violations).
   - Visual inspection of regenerated PNGs was not possible (no image input on active model).
   - Remaining Round-37 parity gaps: `flows.spec.ts` (5 missing cases vs legacy) and `screens.a11y.spec.ts` (2 missing landmark cases vs legacy).
-  - Unrelated dirty files (`14` `0.4.1` version manifests + `68` untracked entries) remain untouched; no merge to `main`, no push, no publish.
+   - Unrelated dirty files (`14` `0.4.1` version manifests + `68` untracked entries) remain untouched; no merge to `main`, no push, no publish.
+
+## Round 38 — v3 gate-fixture repair + SettingsNav layer radiogroup arrows (`feat/e2e-v3-states`) — 2026-12-25
+
+- **`apps/desktop/e2e/v3/bench.spec.ts` — `gates.list` fixture repair:** every opening of `GATE_WAITING_URL` (`Amendment (a)`, `Amendment (b)`, `bench.gate.approve`, `bench.gate.changes.send`, `bench.gate.reject.confirm`, `run_controls: false`, the 390×844 primary-action case, and the visual `bench-gate-waiting` cases) now passes an explicit per-test fixture `'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] }`, mirroring the `flows.spec.ts` pattern. The shared `support/index.ts` default (`gates.list: []`, needed by the inbox polling contract) is unchanged.
+- **`apps/desktop/src/v3/pages/settings/SettingsNav.tsx` — roving layer radiogroup:** added `handleLayerKeyDown` with RTL-aware `ArrowLeft`/`ArrowRight` (`ar`: `ArrowLeft` advances forward, `ArrowRight` goes back; mirrored in `en` via `document.documentElement.dir === 'rtl'`) and roving `tabIndex` on both layer buttons (exactly the checked layer gets `tabindex="0"`, the other `-1`), wired through `radioActivation`'s `onKeyDown`, matching the `Frame.tsx` `frame.mode` group pattern. No new i18n strings.
+- **`apps/desktop/e2e/v3/settings.spec.ts`:** added `radiogroup layer roving tabIndex and arrow keys` for `light`/`dark` at `1440x900`, `lang: 'ar'`; asserts the roving tabIndex and the ArrowLeft-forward / ArrowRight-back cycle.
+- **Roles & limits (ENGINEERING_POLICY.md §2):** planner, implementer, verifier, and self-reviewer merged in this single-agent session (no independent review subagent run); recorded explicitly, not claimed as independent review.
+- **Verification (all exit 0):**
+  - `npx playwright test --project=desktop apps/desktop/e2e/v3/bench.spec.ts --workers=1` → `46 passed` (previously failing on every `GATE_WAITING_URL` case before the fixture fix).
+  - `npx playwright test --project=desktop apps/desktop/e2e/v3/settings.spec.ts` → `290 passed` (includes the 2 new radiogroup tests; no `--update-snapshots` was used).
+  - `pnpm -r typecheck` → exit 0.
+  - `pnpm --filter warsha-desktop lint` & `pnpm --filter @warsha/ui lint` → exit 0.
+  - `node scripts/check-engineering-policy.mjs` → `8 checks, 0 failures`.
+  - `node scripts/check-arch.mjs` → `5 rules, 0 violations`.
+  - `node scripts/check-wire-contract.mjs` → `11 checks, 0 violations`.
+  - `node scripts/check-ds-v3.mjs --self-test` → all rules passed.
+  - `git diff --check` → exit 0.
+- Unrelated dirty files (`14` `0.4.1` version manifests + `68` untracked entries) remain untouched; no merge to `main`, no push, no publish.
