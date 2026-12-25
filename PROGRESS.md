@@ -10597,14 +10597,20 @@ Decisions & facts recorded this round:
 - `r-next/integration` HEAD now `f4ac2ca` (docs only); no production code changed since round 36 closure.
 - `f67788c` remains an ancestor of `r-next/integration` HEAD.
 
-## Dirty-tree inventory (unrelated to this session's project.spec.ts task — left untouched per AGENTS.md)
+## Dirty-tree inventory (classified 2026-12-25 via `git status --porcelain=v1` — left untouched per AGENTS.md)
 
-The working tree carries **40 modified files** inherited from prior sessions (settings.spec.ts round, version harmonization to 0.4.1, visual snapshot regeneration). None were authored by this session; none are committed or touched here:
+Earlier note truncated `git status` to 40 lines and omitted `Cargo.lock` and untracked entries. Exact `git status --porcelain=v1` count is **368 entries** (`300` modified ` M` + `68` untracked `??`), all inherited from prior sessions and left untouched (not staged, not reverted):
 
-- Specs + regenerated snapshots (prior sessions): `apps/desktop/e2e/v3/{home,inbox,settings}.spec.ts` and their `*-snapshots/` PNG dirs (home-empty/error/no-provider/ready, inbox-empty, settings-*).
-- Version harmonization to `0.4.1` (prior sessions): `package.json`, `apps/desktop/package.json`, `apps/remote/package.json`, `packages/{client,crypto,i18n,ui}/package.json`, `apps/mobile/android/app/build.gradle`, `docker/compose.yml`, `Cargo.toml`, `apps/desktop/src-tauri/{Cargo.toml,Cargo.lock,tauri.conf.json}`.
-- Code (prior sessions): `apps/desktop/src/v3/pages/home/ProjectSourcePicker.tsx`, `packages/ui/src/v3/primitives/Segmented.tsx`.
-- Docs (prior sessions): `DECISIONS.md`, `PROGRESS.md`.
+- **v3 visual snapshot PNGs (`280` ` M`)**: `apps/desktop/e2e/v3/home.spec.ts-snapshots/` (`40`), `inbox.spec.ts-snapshots/` (`32`), `settings.spec.ts-snapshots/` (`208`).
+- **Version manifests → `0.4.1` (`14` ` M`)**: `Cargo.toml`, `Cargo.lock`, `apps/desktop/src-tauri/{Cargo.toml,Cargo.lock,tauri.conf.json}`, `package.json`, `apps/desktop/package.json`, `apps/remote/package.json`, `packages/{client,crypto,i18n,ui}/package.json`, `apps/mobile/android/app/build.gradle`, `docker/compose.yml`.
+- **v3 e2e specs (`3` ` M`)**: `apps/desktop/e2e/v3/{home,inbox,settings}.spec.ts` (`+512/-142` combined via `git diff --stat` non-PNG subset).
+- **Source code (`2` ` M`)**: `apps/desktop/src/v3/pages/home/ProjectSourcePicker.tsx` (`+1`), `packages/ui/src/v3/primitives/Segmented.tsx` (`+1`).
+- **Docs (`1` ` M`)**: `DECISIONS.md` (`+10`).
+- **Untracked reports (`66` `??`)**: root-level verification/audit/design Markdown reports (`claude-code-verify-*.md`, `verify-{dal,dhal,raa,z1..z5}-2026-12-0*.md`, `judge-clean11.md`, `security-audit-opus-burn-2026-12-07.md`, `warsha-design-pass-2026-11-21.md`, `warsha-gui-retest3-2026-11-21.md`, `warsha-hands-on-retest-clean10-2026-11-28.md`).
+- **Untracked local tooling dirs (`2` `??`)**: `.agents/`, `.claude/` (note: expanding inside them accounts for `41,146` paths via `git ls-files --others --exclude-standard`).
+
+Non-PNG modified total (`git diff --stat -- . ':!*.png'`): `20 files changed, 552 insertions(+), 178 deletions(-)`.
+`PROGRESS.md` is updated and committed alone on `feat/e2e-v3-states`.
 
 All four Round-37 paths remain tracked: (1) legacy→v3 Playwright migration, (2) a11y violation repair, (3) `.deb` build artifact repair (label 0.3.1 → 0.4.1), (4) independent review + real GUI verification.
 
