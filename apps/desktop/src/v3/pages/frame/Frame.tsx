@@ -608,7 +608,7 @@ export function Frame({ children }: FrameProps): React.ReactElement {
   );
 
   return (
-    <ToastProvider>
+    <ToastProvider label={t('frame.notifications_label')}>
       <ToastBridge />
       <div data-density={density} className="v3-frame-root">
         <a

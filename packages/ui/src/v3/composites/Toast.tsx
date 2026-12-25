@@ -194,9 +194,10 @@ Toast.displayName = 'Toast';
 
 export interface ToastProviderProps {
   children: React.ReactNode;
+  label?: string;
 }
 
-export const ToastProvider: React.FC<ToastProviderProps> = ({ children }) => {
+export const ToastProvider: React.FC<ToastProviderProps> = ({ children, label }) => {
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
   const idCounter = React.useRef(0);
   const timers = React.useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -306,6 +307,7 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children }) => {
       {children}
       <div
         role="region"
+        aria-label={label}
         aria-live="polite"
         className="w-toast-container"
       >

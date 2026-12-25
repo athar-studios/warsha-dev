@@ -16,6 +16,7 @@ export default {
   'frame.settings_label': 'Settings',
   'frame.mode_label': 'Mode',
   'frame.daemon_status_label': 'Server status',
+  'frame.notifications_label': 'Notifications',
   'frame.status_idle': 'Idle',
   'frame.status_running': 'Running',
   'frame.status_waiting': 'Waiting',

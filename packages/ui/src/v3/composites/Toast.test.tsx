@@ -422,4 +422,13 @@ describe('Toast composite', () => {
     expect(rule).not.toContain('inset-block-start');
     expect(rule).not.toMatch(/(?:^|\s)(?:top|right|left|bottom)\s*:/m);
   });
+
+  it('labels the toast region when label is provided', () => {
+    render(
+      <ToastProvider label="Notifications">
+        <div />
+      </ToastProvider>
+    );
+    expect(screen.getByRole('region', { name: 'Notifications' })).toBeInTheDocument();
+  });
 });

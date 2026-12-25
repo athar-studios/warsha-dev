@@ -16,6 +16,7 @@ export default {
   'frame.settings_label': 'الإعدادات',
   'frame.mode_label': 'الوضع',
   'frame.daemon_status_label': 'حالة الخادم',
+  'frame.notifications_label': 'الإشعارات',
   'frame.status_idle': 'خامل',
   'frame.status_running': 'يعمل',
   'frame.status_waiting': 'ينتظرك',
