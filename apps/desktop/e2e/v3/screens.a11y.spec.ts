@@ -84,3 +84,53 @@ for (const screen of V3_SCREENS) {
     }
   }
 }
+
+/**
+ * The §4 regions, as the accessibility tree really exposes them (v3 parity with legacy
+ * `screens.a11y.spec.ts`): exactly one banner (the top bar), exactly one main region, and every
+ * exposed `role="region"` carrying a non-empty accessible name.
+ *
+ * The first-run wizard (`/onboarding`) sits inside the same Frame `<main>` landmark.
+ */
+for (const theme of THEMES as readonly Theme[]) {
+  test(`the bench's landmarks are the §4 regions (${theme})`, async ({ page }) => {
+    await openV3(page, '/', {
+      viewport: A11Y_VIEWPORTS[1],
+      lang: 'ar',
+      theme,
+      mode: 'simple',
+    });
+
+    await expect.soft(page.getByRole('banner'), 'the top bar is the one banner').toHaveCount(1);
+    await expect.soft(page.getByRole('main'), 'the screen lives in one main region').toHaveCount(1);
+
+    const regions = page.getByRole('region');
+    const count = await regions.count();
+    expect
+      .soft(count, 'a bench of plates exposes no named region to a screen reader')
+      .toBeGreaterThan(0);
+    const unnamed = await regions.evaluateAll((elements) =>
+      elements.filter((element) => {
+        const label = (element.getAttribute('aria-label') ?? '').trim();
+        if (label !== '') return false;
+        const labelledBy = (element.getAttribute('aria-labelledby') ?? '').trim();
+        if (!labelledBy) return true;
+        return !labelledBy
+          .split(/\s+/)
+          .some((id) => (document.getElementById(id)?.textContent ?? '').trim() !== '');
+      }).length
+    );
+    expect.soft(unnamed, 'a region must carry an accessible name').toBe(0);
+  });
+
+  test(`the first-run wizard is inside the bench's landmark (${theme})`, async ({ page }) => {
+    await openV3(page, '/onboarding', {
+      viewport: A11Y_VIEWPORTS[1],
+      lang: 'ar',
+      theme,
+    });
+
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.getByRole('main')).toContainText(/./);
+  });
+}
