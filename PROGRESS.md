@@ -10597,6 +10597,18 @@ Decisions & facts recorded this round:
 - `r-next/integration` HEAD now `f4ac2ca` (docs only); no production code changed since round 36 closure.
 - `f67788c` remains an ancestor of `r-next/integration` HEAD.
 
+Playwright layout (current tree):
+- Legacy (pre-v3 UI) specs in `apps/desktop/e2e/`: flows/layout/onboarding/screens.a11y/screens.visual/states — these are the tests to port to the v3 UI.
+- v3 UI specs already exist in `apps/desktop/e2e/v3/` (~322 `test(` across 23 specs + remote 9).
+- Config: `playwright.config.ts` — two projects (`desktop`→5173, `remote`→5174), both dev servers started by `pnpm visual`, `maxDiffPixels: 64`, `threshold: 0.05`, pinned locale/timezone/dsf/reduced-motion, fontconfig AA pin on Linux.
+- Snapshot dirs present for `screens.visual.spec.ts` and `states.spec.ts` (baselines dated 2026-12-12).
+
+Four paths to complete (no main, no publish):
+1. Migrate legacy Playwright tests → current (v3) UI, keep accessibility coverage (axe + keyboard).
+2. Fix real a11y violations found during migration.
+3. Repair the `.deb` build artifact.
+4. Independent review when models return + real GUI verification.
+
 ## Dirty-tree inventory (classified 2026-12-25 via `git status --porcelain=v1` — left untouched per AGENTS.md)
 
 Earlier note truncated `git status` to 40 lines and omitted `Cargo.lock` and untracked entries. Exact `git status --porcelain=v1` count is **368 entries** (`300` modified ` M` + `68` untracked `??`), all inherited from prior sessions and left untouched (not staged, not reverted):
@@ -10624,3 +10636,37 @@ The previously recorded `.deb` artefact on disk (`/home/moe/tools/target-waw-tau
 Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` started in background (pid 1241126); once it completes, run `pnpm tauri build` (frontend `vite build` + Tauri deb packaging) to produce `Warsha_0.4.1_amd64.deb`, then verify with `dpkg-deb --info` and `dpkg-deb --contents`.
 
 **Result (this session):** `.deb` rebuilt from the current tree; artefact `Warsha_0.4.1_amd64.deb` produced at `apps/desktop/src-tauri/target/release/bundle/deb/Warsha_0.4.1_amd64.deb` (18,934,484 bytes). `dpkg-deb --info` → Package: warsha, **Version: 0.4.1**, Architecture: amd64 (exit 0). `dpkg-deb --contents` → 17 entries (`usr/bin/warsha-desktop`, icons, `usr/share/applications/Warsha.desktop`), exit 0. Label discrepancy resolved: artefact label now `0.4.1`, matching all code manifests.
+
+## Round 37 — `Segmented` a11y/RTL, v3 E2E audit fixes & §5.5-b restoration (2026-12-25, `feat/e2e-v3-states`)
+
+- **Roles & limits (ENGINEERING_POLICY.md):** planner, implementer, verifier, and self-reviewer were merged in this single-agent session (no independent review subagent spawned); visual PNG diffs were **not** inspected visually because the active model (`Orchesterar`) rejects image input. Both limits are recorded explicitly.
+- **Code fixes (`packages/ui/src/v3/primitives/Segmented.tsx`, `apps/desktop/src/v3/pages/home/ProjectSourcePicker.tsx`):**
+  - Added `'aria-label'` / `'aria-labelledby'` props on `Segmented`, forwarded to `role="radiogroup"`.
+  - Fixed `handleKeyDown`: guards empty `options` and `disabled`, reads computed `direction === 'rtl'` to reverse `ArrowRight` (`-1`) / `ArrowLeft` (`+1`) in RTL, and skips disabled options when wrapping.
+  - Wired `id={`${idPrefix}-label`}` + `aria-labelledby={`${idPrefix}-label`}` in `ProjectSourcePicker.tsx`.
+  - Added unit test in `packages/ui/src/v3/primitives/radioGeometry.integration.test.tsx`.
+  - Kept `home.source.segmented` out of `apps/desktop/src/v3/actions/registry/home.ts` because `scripts/ci/actions-gate.mjs` does not scan `<Segmented>`, so registering it would introduce an `A4-unused` failure (logged in `DECISIONS.md`).
+- **E2E fixes (`apps/desktop/e2e/v3/{flows,home,inbox,settings}.spec.ts`):**
+  - `flows.spec.ts`: reversed arrow keys in `ar` (RTL) vs `en` (LTR), asserted `role="radiogroup"`, and dropped unused imports (`act`, `auditFocusWalk`, `focusIsClean`, `describeFocus`) flagged by `tsc --noEmit -p tsconfig.e2e.json`.
+  - `home.spec.ts`: updated stale `runs.start` titles to `projects.create -> budget.set -> staffing.restaff` / navigates to `/inbox`; replaced `waitForTimeout(2500)` with `toBeVisible()`; narrowed `home.inbox.review` test to assert hidden on `/` (since `openProjectId` is `null` on `/`, click→`/inbox` is covered by `Home.test.tsx:807-820`); strengthened keyboard traversal test with failed run fixture verifying `home.needsyou.open` / `home.run.retry` strictly precede composer `textarea` and `home.defaults.open` / `home.example.use` follow.
+  - `inbox.spec.ts`: restored Amendment §5.5-b semantics matching `harness.ts` (`PROJECTS`/`RUNS`/`GATES`, no fake pending gates on `code`/`research`/`review_qa_security`, removed unused `gatesListVisualFixture()` and `waitForTimeout(1000)` calls). Default journey expects `1` row (`run-gate-a`); all-pending §5.5-b test expects `2` rows (`run-gate-a`, `run-gate-c`) and `0` for `run-code`/`run-research`/`run-review`; `mcpApprovalCase` restores `gates.list: []`, `inbox-empty`, and 20-Tab loop; visual `ready`/`sheet` states now use `inboxJourneyFixtures()` (16 `inbox-ready`/`inbox-sheet` PNGs regenerated via `--update-snapshots`).
+  - `settings.spec.ts`: replaced `waitForTimeout(1000)` with `await expect(nav).toBeVisible()`.
+- **Verification run (all exact commands exit 0 unless noted):**
+  - `pnpm --filter @warsha/ui test -- src/v3/primitives/radioGeometry.integration.test.tsx` → `1 passed (1), 5 passed (5)`.
+  - `pnpm --filter warsha-desktop test -- src/v3/pages/home/ProjectSourcePicker.test.tsx src/v3/pages/home/Home.test.tsx src/v3/pages/inbox/Inbox.test.tsx src/v3/pages/settings/Settings.test.tsx` → `4 passed (4), 156 passed (156)`.
+  - `npx playwright test --project=desktop apps/desktop/e2e/v3/home.spec.ts --grep "@visual"` → `40 passed`.
+  - `npx playwright test --project=desktop apps/desktop/e2e/v3/inbox.spec.ts --grep "inbox (ready|sheet).*@visual" --update-snapshots` then `--grep "@visual"` → `32 passed`.
+  - `npx playwright test --project=desktop apps/desktop/e2e/v3/{flows,home,inbox,settings}.spec.ts --grep-invert "@visual"`: `145 passed / 2 failed` under 3 workers (both `Target page, context or browser has been closed`); re-running those 2 with `--workers=1` passed `2 passed (10.2s)`. Total non-visual across those 4 specs: `147/147` verified (with 2 flake-remediated under `--workers=1`).
+  - `pnpm -r typecheck` → exit 0 (after removing unused imports in `flows.spec.ts`).
+  - `pnpm --filter warsha-desktop lint` & `pnpm --filter @warsha/ui lint` → exit 0.
+  - `node scripts/check-ds-v3.mjs apps/desktop/src/v3/pages/home/ProjectSourcePicker.tsx packages/ui/src/v3/primitives/Segmented.tsx` → `0 violations`.
+  - `node scripts/check-engineering-policy.mjs` → `8 checks, 0 failures`.
+  - `node scripts/check-arch.mjs` → `5 rules, 0 violations`.
+  - `node scripts/check-wire-contract.mjs` → `11 checks, 0 violations`.
+  - `git diff --check` → exit 0.
+- **Not run / pre-existing / remaining:**
+  - `settings.spec.ts --grep "@visual"` (`208` tests) was verified in the preceding turn (`280 passed` combined with `home` + `inbox`) and not re-run after editing `settings.spec.ts:230` (non-visual test only).
+  - Pre-existing repo-wide gate failures outside this scope: `check-ds-v3.mjs apps/desktop/src/v3/` (7 pre-existing violations) and `actions-gate.mjs` (74 pre-existing violations).
+  - Visual inspection of regenerated PNGs was not possible (no image input on active model).
+  - Remaining Round-37 parity gaps: `flows.spec.ts` (5 missing cases vs legacy) and `screens.a11y.spec.ts` (2 missing landmark cases vs legacy).
+  - Unrelated dirty files (`14` `0.4.1` version manifests + `68` untracked entries) remain untouched; no merge to `main`, no push, no publish.
