@@ -293,14 +293,12 @@ test.describe('Project action ids', () => {
 
   test('project.preview.start starts live preview', async ({ page }) => {
     await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
-    const scrims = await page.locator('.w-sheet-scrim').count();
-    const sheets = await page.locator('[data-testid^="project-"]').count();
-    const visibleSheets = [];
-    for (const testid of ['project-secretary-sheet', 'project-tests-sheet', 'project-budget-sheet', 'project-permissions-sheet', 'project-cancel-sheet', 'project-reject-dialog']) {
-      const loc = page.locator(`[data-testid="${testid}"]`);
-      if (await loc.isVisible().catch(() => false)) visibleSheets.push(testid);
+    // Close the Secretary interview sheet if it auto-opened via interview.status (its scrim blocks clicks)
+    const secretarySheet = page.locator('[data-testid="project-secretary-sheet"]');
+    if (await secretarySheet.isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape');
+      await expect(secretarySheet).toBeHidden();
     }
-    console.log(`DEBUG preview.start: scrims=${scrims} sheets=${sheets} visibleSheets=${JSON.stringify(visibleSheets)}`);
     await act(page, 'project.preview.start');
     await expectRpc(page, 'preview.start', { project_id: 'proj-ui', command: 'pnpm dev' });
   });
