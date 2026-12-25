@@ -10706,3 +10706,13 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
   - `node scripts/check-ds-v3.mjs --self-test` → all rules passed.
   - `git diff --check` → exit 0.
 - Unrelated dirty files (`14` `0.4.1` version manifests + `68` untracked entries) remain untouched; no merge to `main`, no push, no publish.
+
+## Round 39 — v3 flows + landmark a11y parity verified (`feat/e2e-v3-states`) — 2026-12-25
+
+- **`apps/desktop/e2e/v3/flows.spec.ts`:** all 8 per-matrix keyboard-flow cases plus the focus-ring theme cases are already present via `d7ecfd92` ("test(e2e): achieve v3 flows and landmark a11y parity") on this branch — skip link first stop → `main`, project-source segmented arrows/Enter, top-bar mode group arrows + `app_mode` persistence, bench tab strip roving tablist, composer Shift+Enter line-break vs Enter submit, gate approval reaching `gates.approve` only via the daemon, inbox decision-sheet focus trap + Escape + noted refusal `gates.reject`, bench reject dialog focus trap + focus-restore-on-Escape, active focus-ring token per theme.
+- **`apps/desktop/e2e/v3/screens.a11y.spec.ts`:** both §4 landmark parity cases are present via `d7ecfd92` — `the bench's landmarks are the §4 regions` (one banner, one `main`, named `region`s) and `the first-run wizard is inside the bench's landmark` — for light/dark.
+- The "remaining parity gaps" carried over from the handoff are therefore closed with no code change needed (no new tests added, per the no-duplication rule).
+- **Verification (all exit 0):**
+  - `npx playwright test --project=desktop apps/desktop/e2e/v3/flows.spec.ts --workers=1` → `34 passed`.
+  - `npx playwright test --project=desktop apps/desktop/e2e/v3/screens.a11y.spec.ts --workers=1` → `68 passed` (includes both landmark cases).
+- No merge/push/publish.
