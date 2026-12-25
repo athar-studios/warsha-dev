@@ -1085,6 +1085,47 @@ test.describe('Settings v3', () => {
     );
   });
 
+  // ---------------------------------------------------------------------------
+  // The layer radiogroup is a roving Tab stop: exactly the checked layer is
+  // tabbable, and ArrowLeft/ArrowRight follow the document direction.
+  // ---------------------------------------------------------------------------
+  for (const theme of ['light', 'dark'] as const) {
+    test(`radiogroup layer roving tabIndex and arrow keys (${theme})`, async ({ page }) => {
+      await openV3(page, '/settings/general', {
+        lang: 'ar',
+        theme,
+        mode: 'simple',
+        viewport: { width: 1440, height: 900 },
+      });
+
+      const quick = page.locator('[data-action="settings.layer.quick"]');
+      const advanced = page.locator('[data-action="settings.layer.advanced"]');
+
+      // The settings page starts on the developers layer; only the checked layer is tabbable.
+      await expect(advanced).toHaveAttribute('tabindex', '0');
+      await expect(quick).toHaveAttribute('tabindex', '-1');
+      await expect(advanced).toHaveAttribute('aria-checked', 'true');
+      await expect(quick).toHaveAttribute('aria-checked', 'false');
+
+      await advanced.focus();
+      await expect(advanced).toBeFocused();
+
+      // In RTL (ar), ArrowLeft advances forward: developers -> quick (wraps).
+      await page.keyboard.press('ArrowLeft');
+      await expect(quick).toBeFocused();
+      await expect(quick).toHaveAttribute('aria-checked', 'true');
+      await expect(quick).toHaveAttribute('tabindex', '0');
+      await expect(advanced).toHaveAttribute('tabindex', '-1');
+
+      // ArrowRight goes back in RTL: quick -> developers.
+      await page.keyboard.press('ArrowRight');
+      await expect(advanced).toBeFocused();
+      await expect(advanced).toHaveAttribute('aria-checked', 'true');
+      await expect(advanced).toHaveAttribute('tabindex', '0');
+      await expect(quick).toHaveAttribute('tabindex', '-1');
+    });
+  }
+
   test('actions: settings.provider.disconnect', async ({ page }) => {
     await openV3(page, '/settings/models', {
       lang: 'en',

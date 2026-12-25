@@ -103,6 +103,23 @@ export function SettingsNav({
 
   const isSearching = searchQuery.trim().length > 0;
 
+  const handleLayerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>): void => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const layers: SettingsLayer[] = ['quick', 'developers'];
+    const isRtl = document.documentElement.dir === 'rtl';
+    const idx = layers.indexOf(layer);
+    // In RTL (ar) ArrowLeft advances forward and ArrowRight goes back; mirrored in LTR (en).
+    const delta = e.key === 'ArrowRight' ? (isRtl ? -1 : 1) : isRtl ? 1 : -1;
+    const next = layers[(idx + delta + layers.length) % layers.length];
+    onLayerChange(next);
+    const group = e.currentTarget.parentElement;
+    const target = group?.querySelector<HTMLButtonElement>(
+      `[data-action="${next === 'quick' ? 'settings.layer.quick' : 'settings.layer.advanced'}"]`
+    );
+    target?.focus();
+  };
+
   let visiblePrimary: SectionMeta[] = [];
   let visibleAdvanced: SectionMeta[] = [];
 
@@ -153,7 +170,8 @@ export function SettingsNav({
               aria-checked={layer === 'quick'}
               data-action="settings.layer.quick"
               className="v3-settings-segmented-item"
-              {...radioActivation(() => onLayerChange('quick'))}
+              tabIndex={layer === 'quick' ? 0 : -1}
+              {...radioActivation(() => onLayerChange('quick'), { onKeyDown: handleLayerKeyDown })}
               style={{ flex: 1 }}
             >
               {t('settings.layer.quick')}
@@ -164,7 +182,10 @@ export function SettingsNav({
               aria-checked={layer === 'developers'}
               data-action="settings.layer.advanced"
               className="v3-settings-segmented-item"
-              {...radioActivation(() => onLayerChange('developers'))}
+              tabIndex={layer === 'developers' ? 0 : -1}
+              {...radioActivation(() => onLayerChange('developers'), {
+                onKeyDown: handleLayerKeyDown,
+              })}
               style={{ flex: 1 }}
             >
               {t('settings.layer.advanced')}
