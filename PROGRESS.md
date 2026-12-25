@@ -9,6 +9,8 @@
 - **Changes (this session):** `layout.spec.ts` — widened `LAYOUT_VIEWPORTS` to `320x568, 390x844, 768x1024, 1024x768, 1440x900` (10 cases). `onboarding.spec.ts` — added refused-key exit case (3 cases). `states.spec.ts` — 13 state cases / 156 cases, snapshots regenerated. `screens.visual.spec.ts` — added `/developers` and `/factory` (8 screens, 64 cases, snapshots generated). `screens.a11y.spec.ts` — added `/developers` and `/factory` (8 screens, 64 cases).
 - **Result:** `states.spec.ts` 156/156 passed (idempotent). Full v3 batch: `flows` 12/12, `layout` 10/10, `screens.a11y` 64/64, `screens.visual` 64/64, `states` 156/156, `onboarding` 3/3 = **562/562 passed** across the whole `apps/desktop/e2e/v3/` tree, no `--update-snapshots` needed.
 - **Constraint honored:** no merge to `main`, no push, no publish; `main` untouched.
+- **Changes (this session):** `apps/desktop/e2e/v3/project.spec.ts` — applied `PROJECT_FIXTURE` to all `openV3` calls (journeys, action ids, a11y, visual baselines); added `run-gate-a` (awaiting_gate) to `runs.list` so the gate decision card renders on `/p/proj-store`; closed the `Secretary` interview sheet (auto-opened via `interview.status`) before clicking page-action buttons to avoid the scrim overlay; regenerated 8 gate visual snapshots via `--update-snapshots`.
+- **Result:** `project.spec.ts` 34/34 non-visual passed; 8 gate visual snapshots regenerated and passing. Full v3 suite: **890/890 passed** (`npx playwright test --project=desktop apps/desktop/e2e/v3/`).
 - **Recorded per AGENTS.md:** decide, log in DECISIONS.md + PROGRESS.md, continue.
 
 ## D-RN-E2E-V3-1 — Known v3 e2e layout defect at 320px in English (2026-12-24)
