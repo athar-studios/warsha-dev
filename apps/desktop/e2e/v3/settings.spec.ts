@@ -185,6 +185,42 @@ const BUDGETS_FIXTURE = {
   },
 } as const;
 
+const MODELS_PROVIDERS_FIXTURE = {
+  'providers.list': {
+    result: [
+      { name: 'warsha-router', kind: 'open_router', enabled: true },
+      { name: 'my-ollama', kind: 'ollama', enabled: true, api_base: 'http://127.0.0.1:11434/v1' },
+    ],
+  },
+} as const;
+
+const BACKEND_RUNS_FIXTURE = {
+  'projects.list': {
+    result: [
+      {
+        id: 'proj-backend',
+        name: 'Backend Project',
+        createdAt: '2026-10-05T07:00:00.000Z',
+        updatedAt: '2026-10-05T07:00:00.000Z',
+      },
+    ],
+  },
+  'runs.list': {
+    result: [
+      { id: 'run-backend-1', projectId: 'proj-backend', stage: 'code', status: 'running', run_mode: 'agent' },
+    ],
+  },
+} as const;
+
+const CODING_BACKENDS_FIXTURE = {
+  'coding_backends.list': {
+    result: [
+      { name: 'native', installed: true, ready: true, version: '1.0.0' },
+      { name: 'opencode', installed: true, ready: true, version: '0.5.0' },
+    ],
+  },
+} as const;
+
 test.describe('Settings v3', () => {
   // ---------------------------------------------------------------------------
   // Journeys
@@ -193,13 +229,13 @@ test.describe('Settings v3', () => {
     await openV3(page, '/settings/general', { lang: 'ar', mode: 'simple' });
 
     const nav = page.locator('nav.v3-settings-nav');
-    await expect(nav.locator('a[data-action="settings.nav.open"]')).toHaveCount(4);
+    await expect(nav).toBeVisible();
+    await expect(nav.locator('a[data-action="settings.nav.open"]')).toHaveCount(6);
 
     // Toggle advanced disclosure
     await act(page, 'settings.advanced.toggle');
-    // 18 with R-EXT-1's Connections section, permissions, and A3's Usage and quotas:
-    // the four primary ones plus fourteen advanced.
-    await expect(nav.locator('a[data-action="settings.nav.open"]')).toHaveCount(18);
+    // 6 simple + 14 advanced = 20 with R-EXT-1's Connections, permissions, and A3's Usage and quotas:
+    await expect(nav.locator('a[data-action="settings.nav.open"]')).toHaveCount(20);
 
     // Navigate to Models & Providers
     await page.locator('a[href="#/settings/models"]').click();
@@ -241,7 +277,8 @@ test.describe('Settings v3', () => {
     const input = page.locator('[data-testid="general-default-budget-input"] input');
     await input.fill('50');
     await act(page, 'settings.budget-default.save');
-    await expectRpc(page, 'preferences.record');
+    // R-UI-3: the default budget is a plain set in localStorage (not `preferences.record`).
+    expect(await page.evaluate(() => window.localStorage.getItem('warsha.default_budget_usd'))).toBe('50');
     await expect(page.locator('.w-banner--success')).toBeVisible();
 
     // R-UI-3 D2-c: the switch is device storage, not the preferences RPC — toggling it must not dial the
@@ -262,7 +299,7 @@ test.describe('Settings v3', () => {
   }) => {
     await openV3(page, '/settings/models', {
       lang: 'ar',
-      fixtures: CUSTOM_MODELS_FIXTURE,
+      fixtures: { ...CUSTOM_MODELS_FIXTURE, ...MODELS_PROVIDERS_FIXTURE },
     });
     await expect(page.locator('[data-testid="settings-section-models"]')).toBeVisible();
 
@@ -533,7 +570,7 @@ test.describe('Settings v3', () => {
   test('backend journey: switch backend kind, toggle features, and export kit', async ({
     page,
   }) => {
-    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced' });
+    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced', fixtures: BACKEND_RUNS_FIXTURE });
     await expect(page.locator('[data-testid="settings-section-backend"]')).toBeVisible();
 
     await page.locator('[data-action="settings.backend.kind.set"][data-value="supabase"]').click();
@@ -590,7 +627,8 @@ test.describe('Settings v3', () => {
     await openV3(page, '/settings/general', { lang: 'ar' });
     await page.locator('[data-testid="general-default-budget-input"] input').fill('30');
     await act(page, 'settings.budget-default.save');
-    await expectRpc(page, 'preferences.record');
+    // R-UI-3: the default budget is a plain set in localStorage (not `preferences.record`).
+    expect(await page.evaluate(() => window.localStorage.getItem('warsha.default_budget_usd'))).toBe('30');
     await expect(page.locator('.w-banner--success')).toBeVisible();
   });
 
@@ -611,32 +649,32 @@ test.describe('Settings v3', () => {
   });
 
   test('action: settings.provider.test', async ({ page }) => {
-    await openV3(page, '/settings/models', { lang: 'ar' });
+    await openV3(page, '/settings/models', { lang: 'ar', fixtures: MODELS_PROVIDERS_FIXTURE });
     await act(page, 'settings.provider.test');
     await expectRpc(page, 'providers.test');
   });
 
   test('action: settings.provider.models.fetch', async ({ page }) => {
-    await openV3(page, '/settings/models', { lang: 'ar' });
+    await openV3(page, '/settings/models', { lang: 'ar', fixtures: MODELS_PROVIDERS_FIXTURE });
     await act(page, 'settings.provider.models.fetch');
     await expectRpc(page, 'providers.check_models');
   });
 
   test('action: settings.provider.remove.open', async ({ page }) => {
-    await openV3(page, '/settings/models', { lang: 'ar' });
+    await openV3(page, '/settings/models', { lang: 'ar', fixtures: MODELS_PROVIDERS_FIXTURE });
     await act(page, 'settings.provider.remove.open');
     await expect(page.locator('[data-testid="remove-provider-dialog"]')).toBeVisible();
   });
 
   test('action: settings.provider.remove.confirm', async ({ page }) => {
-    await openV3(page, '/settings/models', { lang: 'ar' });
+    await openV3(page, '/settings/models', { lang: 'ar', fixtures: MODELS_PROVIDERS_FIXTURE });
     await act(page, 'settings.provider.remove.open');
     await act(page, 'settings.provider.remove.confirm');
     await expectRpc(page, 'providers.remove');
   });
 
   test('action: settings.model.add', async ({ page }) => {
-    await openV3(page, '/settings/models', { lang: 'ar' });
+    await openV3(page, '/settings/models', { lang: 'ar', fixtures: MODELS_PROVIDERS_FIXTURE });
     await page.locator('[data-testid="custom-model-id-input"] input').fill('my-model-1');
     await act(page, 'settings.model.add');
     await expectRpc(page, 'models.add');
@@ -968,13 +1006,13 @@ test.describe('Settings v3', () => {
   });
 
   test('action: settings.backend.kind.set', async ({ page }) => {
-    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced' });
+    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced', fixtures: BACKEND_RUNS_FIXTURE });
     await page.locator('[data-action="settings.backend.kind.set"][data-value="supabase"]').click();
     await expectRpc(page, 'backend.set');
   });
 
   test('action: settings.backend.feature.toggle', async ({ page }) => {
-    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced' });
+    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced', fixtures: BACKEND_RUNS_FIXTURE });
     await page
       .locator('[data-action="settings.backend.feature.toggle"][data-value="auth"]')
       .click();
@@ -982,7 +1020,7 @@ test.describe('Settings v3', () => {
   });
 
   test('action: settings.backend.export', async ({ page }) => {
-    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced' });
+    await openV3(page, '/settings/backend', { lang: 'ar', mode: 'advanced', fixtures: BACKEND_RUNS_FIXTURE });
     await act(page, 'settings.backend.export');
     await expectRpc(page, 'backend.export');
   });
@@ -1002,7 +1040,7 @@ test.describe('Settings v3', () => {
   });
 
   test('action: settings.coding-engines.test', async ({ page }) => {
-    await openV3(page, '/settings/coding-engines', { lang: 'ar' });
+    await openV3(page, '/settings/coding-engines', { lang: 'ar', fixtures: CODING_BACKENDS_FIXTURE });
     await act(page, 'settings.coding-engines.test');
   });
 
@@ -1050,14 +1088,14 @@ test.describe('Settings v3', () => {
   test('actions: settings.provider.disconnect', async ({ page }) => {
     await openV3(page, '/settings/models', {
       lang: 'en',
-      fixtures: { 'providers.auth_status': { result: { kind: 'authenticated' } } },
+      fixtures: { ...MODELS_PROVIDERS_FIXTURE, 'providers.auth_status': { result: { kind: 'authenticated' } } },
     });
     await act(page, 'settings.provider.disconnect');
     await expectRpc(page, 'providers.disconnect');
   });
 
   test('actions: settings.provider.login', async ({ page }) => {
-    await openV3(page, '/settings/models', { lang: 'en' });
+    await openV3(page, '/settings/models', { lang: 'en', fixtures: MODELS_PROVIDERS_FIXTURE });
     await act(page, 'settings.provider.login');
     await expectRpc(page, 'providers.auth_start');
   });
@@ -1093,7 +1131,7 @@ test.describe('Settings v3', () => {
   });
 
   test('actions: settings.usage.quota.check', async ({ page }) => {
-    await openV3(page, '/settings/usage', { lang: 'en' });
+    await openV3(page, '/settings/usage', { lang: 'en', fixtures: MODELS_PROVIDERS_FIXTURE });
     await act(page, 'settings.usage.quota.check');
     await expectRpc(page, 'providers.quota');
   });
@@ -1159,7 +1197,10 @@ test.describe('Settings v3', () => {
               lang: locale,
               theme,
               viewport: { width: viewport.width, height: viewport.height },
-              fixtures: { 'providers.auth_status': { result: { kind: authKind } } },
+              fixtures: {
+                ...MODELS_PROVIDERS_FIXTURE,
+                'providers.auth_status': { result: { kind: authKind } },
+              },
             });
             await expect(page.locator('[data-testid^="provider-row-"]').first()).toBeVisible();
             const fit = await auditViewportFit(page);

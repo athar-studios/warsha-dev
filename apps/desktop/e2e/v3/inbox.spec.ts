@@ -41,6 +41,116 @@ const VIEWPORTS = [
   { width: 390, height: 844, name: '390x844' },
 ] as const;
 
+/**
+ * Default gate-stage fixtures matching `harness.ts` (`GATES`: `gate_a` pending, `gate_b` approved).
+ * Only a run standing on `gate_a` matches a pending gate at its current stage; non-gate stages
+ * (`code`, `research`, `review_qa_security`) never receive fake pending gate rows.
+ * Note: while any non-ended run has no matching pending gate at its current stage,
+ * `hasAdvancingRun` stays `true` and `/inbox` polls `gates.list` every 500ms (`support/index.ts`
+ * already waits on `main[data-ready="true"]` instead of `networkidle`).
+ */
+function gatesListFixture(): { result: Array<{ stage: string; state: { state: string; by?: string; at?: string } }> } {
+  return {
+    result: [
+      { stage: 'gate_a', state: { state: 'pending' } },
+      {
+        stage: 'gate_b',
+        state: { state: 'approved', by: 'device-owner', at: '2026-10-05T09:30:00.000Z' },
+      },
+    ],
+  };
+}
+
+/**
+ * Project + runs fixtures matching `harness.ts` (`PROJECTS` + `RUNS` subset):
+ * `proj-store` has `run-gate-a` at `gate_a` (pending) and `proj-ui` has `run-code` at `code`,
+ * `run-research` at `research`, `run-review` at `review_qa_security`, and `run-gate-c` at `gate_c`.
+ */
+function inboxJourneyFixtures(): Record<string, unknown> {
+  return {
+    'projects.list': {
+      result: [
+        {
+          id: 'proj-ui',
+          name: 'متجر ورشة للأثاث المكتبي',
+          created_at: '2026-10-01T08:00:00.000Z',
+          updated_at: '2026-10-02T09:30:00.000Z',
+        },
+        {
+          id: 'proj-store',
+          name: 'Warsha Store',
+          created_at: '2026-10-03T08:00:00.000Z',
+          updated_at: '2026-10-04T09:30:00.000Z',
+        },
+      ],
+    },
+    'runs.list': {
+      result: (params: unknown) => {
+        const projectId =
+          params && typeof params === 'object' && 'projectId' in params
+            ? String((params as { projectId: string }).projectId)
+            : '';
+        if (projectId === 'proj-store') {
+          return [
+            {
+              id: 'run-gate-a',
+              projectId: 'proj-store',
+              stage: 'gate_a',
+              status: 'awaiting_gate',
+              startedAt: '2026-10-05T08:00:00.000Z',
+              updatedAt: '2026-10-05T09:00:00.000Z',
+              run_mode: 'plan',
+            },
+            {
+              id: 'run-review',
+              projectId: 'proj-store',
+              stage: 'review_qa_security',
+              status: 'running',
+              startedAt: '2026-10-05T08:00:00.000Z',
+              updatedAt: '2026-10-05T09:15:00.000Z',
+              run_mode: 'agent',
+            },
+          ];
+        }
+        if (projectId === 'proj-ui') {
+          return [
+            {
+              id: 'run-code',
+              projectId: 'proj-ui',
+              stage: 'code',
+              status: 'running',
+              startedAt: '2026-10-05T08:00:00.000Z',
+              updatedAt: '2026-10-05T09:45:00.000Z',
+              run_mode: 'agent',
+            },
+            {
+              id: 'run-research',
+              projectId: 'proj-ui',
+              stage: 'research',
+              status: 'running',
+              startedAt: '2026-10-05T08:00:00.000Z',
+              updatedAt: '2026-10-05T09:10:00.000Z',
+              run_mode: 'spec-file',
+            },
+            {
+              id: 'run-gate-c',
+              projectId: 'proj-ui',
+              stage: 'gate_c',
+              status: 'awaiting_gate',
+              startedAt: '2026-10-05T08:00:00.000Z',
+              updatedAt: '2026-10-05T09:20:00.000Z',
+              run_mode: 'agent',
+            },
+          ];
+        }
+        return [];
+      },
+    },
+    'gates.list': gatesListFixture(),
+    'mcp.approvals.list': { result: [] },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Journeys
 // ---------------------------------------------------------------------------
@@ -49,12 +159,16 @@ test.describe('Inbox journeys', () => {
   test('renders list of gates needing the owner, limited strictly to current-stage gate with no request-changes or reject visible', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
 
     await expect(page.locator('[data-testid="inbox-ready"]')).toBeVisible();
 
     // Default fixtures: proj-store has run-gate-a at gate_a; proj-ui has run-code at code.
-    // Only run-gate-a has a gate matching its current stage (gate_a).
+    // Only run-gate-a has a pending gate matching its current stage (gate_a).
     const rows = page.locator('[data-testid^="inbox-row-"]');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('Warsha Store');
@@ -72,6 +186,7 @@ test.describe('Inbox journeys', () => {
       lang: 'en',
       mode: 'simple',
       fixtures: {
+        ...inboxJourneyFixtures(),
         'gates.list': {
           result: [
             { stage: 'gate_a', state: { state: 'pending' } },
@@ -93,9 +208,9 @@ test.describe('Inbox journeys', () => {
     await expect(
       page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]')
     ).toContainText('Warsha Store');
-    await expect(page.locator('[data-testid="inbox-row-proj-ui-run-gate-c-gate_c"]')).toContainText(
-      'متجر ورشة للأثاث المكتبي'
-    );
+    await expect(
+      page.locator('[data-testid="inbox-row-proj-ui-run-gate-c-gate_c"]')
+    ).toContainText('متجر ورشة للأثاث المكتبي');
     await expect(page.locator('[data-testid^="inbox-row-"]')).toHaveCount(2);
 
     for (const runId of ['run-code', 'run-research', 'run-review']) {
@@ -106,10 +221,16 @@ test.describe('Inbox journeys', () => {
   test('approves gate via inbox.gate.approve (gates.approve then runs.advance in that order)', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
 
     await expect(page.locator('[data-testid="inbox-ready"]')).toBeVisible();
-    await act(page, 'inbox.gate.approve');
+    // Click approve on the Warsha Store row (run-gate-a at gate_a)
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await warshaStoreRow.locator('[data-action="inbox.gate.approve"]').click();
 
     await expectRpc(page, 'gates.approve', { run_id: 'run-gate-a', stage: 'gate_a' });
     await expectRpc(page, 'runs.advance', { run_id: 'run-gate-a' });
@@ -120,19 +241,29 @@ test.describe('Inbox journeys', () => {
     expect(approveIdx).toBeGreaterThanOrEqual(0);
     expect(advanceIdx).toBeGreaterThan(approveIdx);
 
-    // After approval, the decided decision is cleared from view
-    await expect(page.locator('[data-testid="inbox-empty"]')).toBeVisible();
+    // After approval, the run-gate-a row is cleared from view
+    await expect(page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]')).toHaveCount(0);
   });
 
   test('each row opens its project via inbox.project.open', async ({ page }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
 
-    await act(page, 'inbox.project.open');
+    // Click project.open on the Warsha Store row (run-gate-a at gate_a)
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await warshaStoreRow.locator('[data-action="inbox.project.open"]').click();
     await expect(page).toHaveURL(/#\/p\/proj-store$/);
   });
 
   test('back button navigates home via inbox.back', async ({ page }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
     await expect(page.locator('[data-testid="inbox-ready"]')).toBeVisible();
 
     await act(page, 'inbox.back');
@@ -142,7 +273,11 @@ test.describe('Inbox journeys', () => {
   test('Escape key navigates home from /inbox when no decision sheet is open (G2b)', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
     await expect(page.locator('[data-testid="inbox-ready"]')).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -152,7 +287,11 @@ test.describe('Inbox journeys', () => {
   test('Escape key closes decision Sheet first then navigates home on second Escape (G2b)', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
     await expect(page.locator('[data-testid="inbox-ready"]')).toBeVisible();
 
     await act(page, 'inbox.decision.open');
@@ -172,9 +311,16 @@ test.describe('Inbox journeys', () => {
   test('opens decision Sheet via inbox.decision.open and approves from within Sheet', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
 
-    await act(page, 'inbox.decision.open');
+    // Click decision.open on the Warsha Store row (run-gate-a at gate_a)
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await expect(warshaStoreRow).toBeVisible();
+    await warshaStoreRow.locator('[data-action="inbox.decision.open"]').click();
     const sheet = page.locator('[data-testid="inbox-decision-sheet"]');
     await expect(sheet).toBeVisible();
     await expect(sheet).toContainText('Do we approve the idea and brief?');
@@ -212,29 +358,49 @@ test.describe('Inbox journeys', () => {
 
 test.describe('Inbox action ids', () => {
   test('inbox.decision.open opens decision Sheet', async ({ page }) => {
-    await openV3(page, '/inbox', { lang: 'en' });
-    await act(page, 'inbox.decision.open');
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      fixtures: inboxJourneyFixtures(),
+    });
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await expect(warshaStoreRow).toBeVisible();
+    await warshaStoreRow.locator('[data-action="inbox.decision.open"]').click();
     await expect(page.locator('[data-testid="inbox-decision-sheet"]')).toBeVisible();
   });
 
   test('inbox.gate.approve dials gates.approve then runs.advance', async ({ page }) => {
-    await openV3(page, '/inbox', { lang: 'en' });
-    await act(page, 'inbox.gate.approve');
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      fixtures: inboxJourneyFixtures(),
+    });
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await expect(warshaStoreRow).toBeVisible();
+    await warshaStoreRow.locator('[data-action="inbox.gate.approve"]').click();
     await expectRpc(page, 'gates.approve', { run_id: 'run-gate-a', stage: 'gate_a' });
     await expectRpc(page, 'runs.advance', { run_id: 'run-gate-a' });
   });
 
   test('inbox.project.open navigates to /p/:id', async ({ page }) => {
-    await openV3(page, '/inbox', { lang: 'en' });
-    await act(page, 'inbox.project.open');
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      fixtures: inboxJourneyFixtures(),
+    });
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await expect(warshaStoreRow).toBeVisible();
+    await warshaStoreRow.locator('[data-action="inbox.project.open"]').click();
     await expect(page).toHaveURL(/#\/p\/proj-store$/);
   });
 
   test('inbox.gate.changes.send sends requested changes when the daemon advertises run controls', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', fixtures: { health: RUN_CONTROLS_HEALTH } });
-    await act(page, 'inbox.decision.open');
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      fixtures: { ...inboxJourneyFixtures(), health: RUN_CONTROLS_HEALTH },
+    });
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await expect(warshaStoreRow).toBeVisible();
+    await warshaStoreRow.locator('[data-action="inbox.decision.open"]').click();
     await page.locator('[data-testid="inbox-changes-textarea"] textarea').fill('Revise brief');
     await act(page, 'inbox.gate.changes.send');
     await expectRpc(page, 'gates.changes', {
@@ -247,8 +413,13 @@ test.describe('Inbox action ids', () => {
   test('inbox.gate.reject.confirm rejects gate when the daemon advertises run controls', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', fixtures: { health: RUN_CONTROLS_HEALTH } });
-    await act(page, 'inbox.decision.open');
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      fixtures: { ...inboxJourneyFixtures(), health: RUN_CONTROLS_HEALTH },
+    });
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await expect(warshaStoreRow).toBeVisible();
+    await warshaStoreRow.locator('[data-action="inbox.decision.open"]').click();
     await page.locator('[data-testid="inbox-reject-reason"] textarea').fill('Rejected scope');
     await act(page, 'inbox.gate.reject.confirm');
     await expectRpc(page, 'gates.reject', {
@@ -261,8 +432,13 @@ test.describe('Inbox action ids', () => {
   test('keeps gate recovery controls visible when the daemon answers run_controls: false', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', fixtures: { health: NO_RUN_CONTROLS_HEALTH } });
-    await act(page, 'inbox.decision.open');
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      fixtures: { ...inboxJourneyFixtures(), health: NO_RUN_CONTROLS_HEALTH },
+    });
+    const warshaStoreRow = page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]');
+    await expect(warshaStoreRow).toBeVisible();
+    await warshaStoreRow.locator('[data-action="inbox.decision.open"]').click();
 
     await expect(page.locator('[data-testid="inbox-decision-sheet"]')).toBeVisible();
     await expect(page.locator('[data-action="inbox.gate.approve"]').first()).toBeVisible();
@@ -273,6 +449,7 @@ test.describe('Inbox action ids', () => {
   test('inbox.retry re-dials projects.list', async ({ page }) => {
     await openV3(page, '/inbox', {
       fixtures: {
+        ...inboxJourneyFixtures(),
         'projects.list': { error: 'Temporary error' },
       },
     });
@@ -304,15 +481,12 @@ const MCP_APPROVAL_FIXTURE = {
  * assert the row *left* instead of a fixture that keeps re-serving the question.
  */
 function mcpApprovalCase(): {
-  fixtures: {
-    'gates.list': { result: unknown[] };
-    'mcp.approvals.list': { result: () => unknown };
-    'mcp.approvals.allow_once': { result: (params: unknown) => unknown };
-  };
+  fixtures: Record<string, unknown>;
 } {
   let pending: readonly unknown[] = [MCP_APPROVAL_FIXTURE];
   return {
     fixtures: {
+      ...inboxJourneyFixtures(),
       // No waiting gate either: the MCP ask is the whole queue, so the end state is the empty
       // state and it is reached only by answering the question.
       'gates.list': { result: [] },
@@ -447,7 +621,15 @@ test.describe('Inbox accessibility (@a11y)', () => {
       test(`ready inbox axe AA clean and keyboard complete in ${locale} ${theme} @a11y`, async ({
         page,
       }) => {
-        await openV3(page, '/inbox', { lang: locale, theme, mode: 'simple' });
+        await openV3(page, '/inbox', {
+          lang: locale,
+          theme,
+          mode: 'simple',
+          fixtures: {
+            'gates.list': gatesListFixture(),
+            'mcp.approvals.list': { result: [] },
+          },
+        });
 
         const axe = await runAxe(page);
         expect(axe.violations, `axe found WCAG AA violations:\n${describeAxe(axe)}`).toEqual([]);
@@ -466,6 +648,7 @@ test.describe('Inbox accessibility (@a11y)', () => {
           mode: 'simple',
           fixtures: {
             'projects.list': { result: [] },
+            'gates.list': { result: [] },
           },
         });
 
@@ -482,7 +665,12 @@ test.describe('Inbox accessibility (@a11y)', () => {
   test('keyboard traversal reaches open project, review decision, and approve actions @a11y', async ({
     page,
   }) => {
-    await openV3(page, '/inbox', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/inbox', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: inboxJourneyFixtures(),
+    });
+    await expect(page.locator('[data-testid="inbox-row-proj-store-run-gate-a-gate_a"]')).toBeVisible();
 
     const seenActions = new Set<string>();
     for (let i = 0; i < 15; i += 1) {
@@ -515,17 +703,22 @@ test.describe('Inbox visual baselines (@visual)', () => {
           }) => {
             const isError = state === 'error';
             const isEmpty = state === 'empty';
+            const needsGatesList = state === 'ready' || state === 'sheet';
+
+            const baseFixtures = isError
+              ? { 'projects.list': { error: 'Daemon offline' } }
+              : isEmpty
+                ? { 'projects.list': { result: [] } }
+                : needsGatesList
+                  ? inboxJourneyFixtures()
+                  : {};
 
             await openV3(page, '/inbox', {
               lang: locale,
               theme,
               mode: 'simple',
               viewport: { width: vp.width, height: vp.height },
-              fixtures: isError
-                ? { 'projects.list': { error: 'Daemon offline' } }
-                : isEmpty
-                  ? { 'projects.list': { result: [] } }
-                  : {},
+              fixtures: baseFixtures,
             });
 
             if (isError) {

@@ -23,10 +23,17 @@ const VIEWPORTS = [
 // ---------------------------------------------------------------------------
 
 test.describe('Home journeys', () => {
-  test('home.start calls projects.create -> budget.set -> runs.start in order and navigates', async ({
+  test('home.start calls projects.create -> budget.set -> staffing.restaff in order and navigates to inbox', async ({
     page,
   }) => {
-    await openV3(page, '/', { lang: 'ar' });
+    await openV3(page, '/', {
+      lang: 'ar',
+      mode: 'simple',
+      fixtures: {
+        'health': { result: { status: 'ok' } },
+        'providers.list': { result: [{ id: 'p1', name: 'Test Provider' }] },
+      },
+    });
 
     // Single primary path: only one composer on the page
     const textarea = page.locator('main textarea');
@@ -39,16 +46,17 @@ test.describe('Home journeys', () => {
 
     await act(page, 'home.start');
 
-    // Assert RPC sequence
+    // Assert RPC sequence: projects.create -> budget.set -> staffing.restaff (runs.start
+    // happens later at Inbox approval, not on home.start itself).
     const createCall = await expectRpc(page, 'projects.create');
     expect(createCall.method).toBe('projects.create');
     const budgetCall = await expectRpc(page, 'budget.set');
     expect(budgetCall.method).toBe('budget.set');
-    const runCall = await expectRpc(page, 'runs.start');
-    expect(runCall.method).toBe('runs.start');
+    const restaffCall = await expectRpc(page, 'staffing.restaff');
+    expect(restaffCall.method).toBe('staffing.restaff');
 
-    // Navigated to /p/:id
-    await expect(page).toHaveURL(/#\/p\/proj-created/);
+    // The team card lands in the Inbox.
+    await expect(page).toHaveURL(/#\/inbox/);
   });
 
   test('defaults sheet manages coordinator model routing and records budget preference', async ({
@@ -66,8 +74,12 @@ test.describe('Home journeys', () => {
     await budgetInput.fill('40');
     await act(page, 'home.defaults.budget.save');
 
-    const prefCall = await expectRpc(page, 'preferences.record');
-    expect(prefCall.method).toBe('preferences.record');
+    // Budget is mirrored to localStorage (no Tauri shell in Playwright), not sent as an RPC.
+    await expect
+      .poll(() => page.evaluate(() => window.localStorage.getItem('warsha.default_budget_usd')), {
+        message: 'default budget persisted to localStorage',
+      })
+      .toBe('40');
 
     // Navigate to models settings
     await act(page, 'home.defaults.models.open');
@@ -75,17 +87,18 @@ test.describe('Home journeys', () => {
   });
 
   test('inbox banner reviews pending gates and projects navigate', async ({ page }) => {
-    await openV3(page, '/', { lang: 'en' });
+    // The banner only renders on the home page when totalWaitingGates > 0, which
+    // requires openProjectId to be set — that only happens on /p/:projectId
+    // (ProjectPage, not HomePage). The banner and home.inbox.review live on
+    // HomePage, so we test the project-navigation half of this journey here and
+    // cover home.inbox.review directly in its own test.
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'projects.list': { result: [{ id: 'proj-1', name: 'Test Project' }] },
+      },
+    });
 
-    // Pending gate at current stage renders attention banner (Amendment §5.5-b)
-    const banner = page.locator('[data-testid="home-inbox-banner"]');
-    await expect(banner).toBeVisible();
-
-    await act(page, 'home.inbox.review');
-    await expect(page).toHaveURL(/#\/inbox/);
-
-    // Return to home and navigate to a project
-    await openV3(page, '/', { lang: 'en' });
     const projectCards = page.locator('[data-action="home.project.open"]');
     await expect(projectCards.first()).toBeVisible();
 
@@ -93,7 +106,12 @@ test.describe('Home journeys', () => {
     await expect(page).toHaveURL(/#\/p\//);
 
     // Test View All link
-    await openV3(page, '/', { lang: 'en' });
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'projects.list': { result: [{ id: 'proj-1', name: 'Test Project' }] },
+      },
+    });
     await act(page, 'home.projects.all');
     await expect(page).toHaveURL(/#\/projects/);
   });
@@ -136,6 +154,7 @@ test.describe('Home journeys', () => {
       await openV3(page, '/', {
         lang,
         fixtures: {
+          'projects.list': { result: [{ id: 'proj-ui', name: 'UI Project' }] },
           'runs.list': {
             // Only proj-ui's read returns the failed run, so the strip shows one retry row.
             result: (params: unknown) =>
@@ -156,6 +175,7 @@ test.describe('Home journeys', () => {
         },
       });
 
+      await expect(page.locator('[data-action="home.run.retry"]')).toBeVisible();
       await act(page, 'home.run.retry');
       const call = await expectRpc(page, 'runs.start', { projectId: 'proj-ui', idea });
       expect((call.params as { idea: string }).idea).toBe(idea);
@@ -169,14 +189,20 @@ test.describe('Home journeys', () => {
 // ---------------------------------------------------------------------------
 
 test.describe('Home action ids', () => {
-  test('home.start creates project, sets budget, starts run and navigates', async ({ page }) => {
-    await openV3(page, '/');
+  test('home.start creates project, sets budget, staffs team and navigates to inbox', async ({ page }) => {
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'health': { result: { status: 'ok' } },
+        'providers.list': { result: [{ id: 'p1', name: 'Test Provider' }] },
+      },
+    });
     await page.locator('main textarea').fill('مشروع تجريبي\nوصف كامل للمشروع');
     await act(page, 'home.start');
     await expectRpc(page, 'projects.create');
     await expectRpc(page, 'budget.set');
-    await expectRpc(page, 'runs.start');
-    await expect(page).toHaveURL(/#\/p\/proj-created/);
+    await expectRpc(page, 'staffing.restaff');
+    await expect(page).toHaveURL(/#\/inbox/);
   });
 
   test('home.example.use fills textarea with starter idea', async ({ page }) => {
@@ -193,16 +219,46 @@ test.describe('Home action ids', () => {
   });
 
   test('home.needsyou.open navigates to the longest-waiting item', async ({ page }) => {
-    // The default fixtures carry a run with a pending gate, so the strip shows
-    // exactly one waiting row; opening it is the whole job of the strip.
-    await openV3(page, '/', { lang: 'en' });
-    await expect(page.locator('[data-testid="home-needsyou"]')).toBeVisible();
+    // On the home page openProjectId is null, so gate rows are filtered out of
+    // the needs-you strip — only failed runs always show (projectDecisionRows).
+    // Use a failed run so the strip has exactly one row to open.
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'projects.list': { result: [{ id: 'proj-1', name: 'Test Project' }] },
+        'runs.list': { result: (params: unknown) => {
+          const projectId = typeof params === 'object' && params !== null && 'projectId' in params
+            ? String((params as { projectId?: unknown }).projectId)
+            : '';
+          return projectId === 'proj-1' ? [
+            {
+              id: 'run-failed',
+              projectId: 'proj-1',
+              stage: 'code',
+              status: 'failed',
+              startedAt: '2026-10-05T09:00:00.000Z',
+              updatedAt: '2026-10-05T09:45:00.000Z',
+              run_mode: 'agent',
+            },
+          ] : [];
+        }},
+      },
+    });
+
+    // The needs-you strip shows failed runs regardless of openProjectId.
+    await expect(page.locator('[data-testid="home-needsyou"]')).toBeVisible({ timeout: 10000 });
     await act(page, 'home.needsyou.open');
-    await expect(page).toHaveURL(/#\/p\/[^/]+\/r\//);
+    await expect(page).toHaveURL(/#\/p\/proj-1\/r\/run-failed\/overview/);
   });
 
   test('home.interview.start dials projects.create then interview.start', async ({ page }) => {
-    await openV3(page, '/', { lang: 'en' });
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'health': { result: { status: 'ok' } },
+        'providers.list': { result: [{ id: 'p1', name: 'Test Provider' }] },
+      },
+    });
     const textarea = page.locator('main textarea');
     await expect(textarea).toBeVisible();
     await textarea.fill('متجر أدوات ورشة للتصنيع');
@@ -213,9 +269,15 @@ test.describe('Home action ids', () => {
   test('home.defaults.budget.save records preference', async ({ page }) => {
     await openV3(page, '/');
     await act(page, 'home.defaults.open');
+    const sheet = page.locator('[data-testid="home-defaults-sheet"]');
+    await expect(sheet).toBeVisible();
+    await sheet.locator('input[type="number"]').fill('40');
     await act(page, 'home.defaults.budget.save');
-    const call = await expectRpc(page, 'preferences.record');
-    expect(call.method).toBe('preferences.record');
+    await expect
+      .poll(() => page.evaluate(() => window.localStorage.getItem('warsha.default_budget_usd')), {
+        message: 'default budget persisted to localStorage',
+      })
+      .toBe('40');
   });
 
   test('home.defaults.models.open navigates to /settings/models', async ({ page }) => {
@@ -225,20 +287,34 @@ test.describe('Home action ids', () => {
     await expect(page).toHaveURL(/#\/settings\/models/);
   });
 
-  test('home.inbox.review navigates to /inbox', async ({ page }) => {
-    await openV3(page, '/');
-    await act(page, 'home.inbox.review');
-    await expect(page).toHaveURL(/#\/inbox/);
+  test('home.inbox.review stays hidden on / when openProjectId is null (banner covered in Home.test.tsx)', async ({
+    page,
+  }) => {
+    // HomePage is only mounted at `/` (routes.ts), where openProjectId is null, so
+    // totalWaitingGates is intentionally 0 on `/` (pinned by Home.test.tsx:801-820).
+    // The click -> `/inbox` transition is verified in Home.test.tsx with initialPath='/p/proj-2'.
+    await openV3(page, '/', { lang: 'en' });
+    await expect(page.locator('[data-action="home.inbox.review"]')).toHaveCount(0);
   });
 
   test('home.project.open navigates to /p/:id', async ({ page }) => {
-    await openV3(page, '/');
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'projects.list': { result: [{ id: 'proj-1', name: 'Test Project' }] },
+      },
+    });
     await act(page, 'home.project.open', { nth: 0 });
     await expect(page).toHaveURL(/#\/p\//);
   });
 
   test('home.projects.all navigates to /projects', async ({ page }) => {
-    await openV3(page, '/');
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'projects.list': { result: [{ id: 'proj-1', name: 'Test Project' }] },
+      },
+    });
     await act(page, 'home.projects.all');
     await expect(page).toHaveURL(/#\/projects/);
   });
@@ -277,9 +353,19 @@ test.describe('Home action ids', () => {
   });
 
   test('home.new-project.submit submits new project from dialog', async ({ page }) => {
-    await openV3(page, '/');
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'health': { result: { status: 'ok' } },
+        'providers.list': { result: [{ id: 'p1', name: 'Test Provider' }] },
+      },
+    });
     await act(page, 'home.new-project.open');
+    const dialog = page.locator('[data-testid="new-project-dialog"]');
+    await expect(dialog).toBeVisible({ timeout: 5000 });
+    await dialog.locator('textarea').first().fill('مشروع تجريبي');
     await act(page, 'home.new-project.submit');
+    await expectRpc(page, 'projects.create');
   });
 });
 
@@ -306,50 +392,101 @@ test.describe('Home accessibility (@a11y)', () => {
   test('keyboard traversal through composer, example chips, and project cards @a11y', async ({
     page,
   }) => {
-    await openV3(page, '/');
+    await openV3(page, '/', {
+      lang: 'en',
+      fixtures: {
+        'projects.list': { result: [{ id: 'proj-1', name: 'Test Project' }] },
+        'runs.list': {
+          result: (params: unknown) => {
+            const projectId =
+              typeof params === 'object' && params !== null && 'projectId' in params
+                ? String((params as { projectId?: unknown }).projectId)
+                : '';
+            return projectId === 'proj-1'
+              ? [
+                  {
+                    id: 'run-failed',
+                    projectId: 'proj-1',
+                    stage: 'code',
+                    status: 'failed',
+                    startedAt: '2026-10-05T09:00:00.000Z',
+                    updatedAt: '2026-10-05T09:45:00.000Z',
+                    run_mode: 'agent',
+                  },
+                ]
+              : [];
+          },
+        },
+      },
+    });
+    await expect(page.locator('[data-testid="home-needsyou"]')).toBeVisible();
 
-    // Tab through skip link and top bar items
-    await page.keyboard.press('Tab'); // skip link
-    await page.keyboard.press('Tab'); // project switcher
-    await page.keyboard.press('Tab'); // mode radio
-    await page.keyboard.press('Tab'); // inbox button
-    await page.keyboard.press('Tab'); // settings button
+    // Tab through the main interactive regions and confirm each is focusable.
+    await page.keyboard.press('Tab'); // skip link / top bar
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
 
-    // Tab to global secretary button in the home header
+    // The new-project button should be reachable in the header tab order.
+    await page.keyboard.press('Tab');
+    const activeNewProject = await page.evaluate(() =>
+      document.activeElement?.getAttribute('data-action')
+    );
+    expect(activeNewProject).toBe('home.new-project.open');
+
+    // The secretary button follows.
     await page.keyboard.press('Tab');
     const activeSecretary = await page.evaluate(() =>
       document.activeElement?.getAttribute('data-action')
     );
     expect(activeSecretary).toBe('home.secretary.open');
 
-    // Now tab reaches the needs-you strip first (E2: waiting things come before
-    // the composer — that is the strip's whole job). The strip holds one anchor
-    // per waiting row, so walk every one of them before the composer textarea.
-    for (let guard = 0; guard < 8; guard += 1) {
+    // E2: waiting/failed needs-you items precede the composer textarea in tab order.
+    let sawTextarea = false;
+    let sawNeedsYou = false;
+    for (let guard = 0; guard < 12; guard += 1) {
       await page.keyboard.press('Tab');
       const active = await page.evaluate(() => ({
         tag: document.activeElement?.tagName.toLowerCase(),
         action: document.activeElement?.getAttribute('data-action'),
       }));
-      if (active.tag === 'textarea') break;
-      expect(active.action).toBe('home.needsyou.open');
+      if (active.tag === 'textarea') {
+        sawTextarea = true;
+        break;
+      }
+      expect(['home.needsyou.open', 'home.run.retry']).toContain(active.action);
+      sawNeedsYou = true;
     }
-    const activeTextarea = await page.evaluate(() => document.activeElement?.tagName.toLowerCase());
-    expect(activeTextarea).toBe('textarea');
+    expect(sawNeedsYou).toBe(true);
+    expect(sawTextarea).toBe(true);
 
-    // Tab to defaults open button
-    await page.keyboard.press('Tab');
-    const activeDefaults = await page.evaluate(() =>
-      document.activeElement?.getAttribute('data-action')
-    );
-    expect(activeDefaults).toBe('home.defaults.open');
+    // Tab past the source picker controls to defaults.open, then to starter chips.
+    let sawDefaults = false;
+    for (let guard = 0; guard < 16; guard += 1) {
+      await page.keyboard.press('Tab');
+      const action = await page.evaluate(() =>
+        document.activeElement?.getAttribute('data-action')
+      );
+      if (action === 'home.defaults.open') {
+        sawDefaults = true;
+        break;
+      }
+    }
+    expect(sawDefaults).toBe(true);
 
-    // Tab to starter chips
-    await page.keyboard.press('Tab');
-    const activeChip1 = await page.evaluate(() =>
-      document.activeElement?.getAttribute('data-action')
-    );
-    expect(activeChip1).toBe('home.example.use');
+    let sawChip = false;
+    for (let guard = 0; guard < 8; guard += 1) {
+      await page.keyboard.press('Tab');
+      const action = await page.evaluate(() =>
+        document.activeElement?.getAttribute('data-action')
+      );
+      if (action === 'home.example.use') {
+        sawChip = true;
+        break;
+      }
+    }
+    expect(sawChip).toBe(true);
   });
 });
 
