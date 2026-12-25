@@ -88,7 +88,12 @@ test.describe('Workbench (U4) — Journeys & Amendments', () => {
   test('Amendment (a): hides request-changes and reject behind capability flag OFF', async ({
     page,
   }) => {
-    await openV3(page, GATE_WAITING_URL, { lang: 'ar', theme: 'light', mode: 'advanced' });
+    await openV3(page, GATE_WAITING_URL, {
+      lang: 'ar',
+      theme: 'light',
+      mode: 'advanced',
+      fixtures: { 'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] } },
+    });
 
     await expect(page.getByTestId('bench-decision-card')).toBeVisible();
     await expect(page.getByTestId('bench-gate-approve-btn')).toBeVisible();
@@ -105,7 +110,12 @@ test.describe('Workbench (U4) — Journeys & Amendments', () => {
     await expect(page.getByTestId('bench-decision-card')).toHaveCount(0);
 
     // run-gate-a is at stage "gate_a", and gates.list has gate_a pending -> SHOULD show both
-    await openV3(page, GATE_WAITING_URL, { lang: 'ar', theme: 'light', mode: 'advanced' });
+    await openV3(page, GATE_WAITING_URL, {
+      lang: 'ar',
+      theme: 'light',
+      mode: 'advanced',
+      fixtures: { 'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] } },
+    });
     await expect(page.getByTestId('header-gate-pill')).toBeVisible();
     await expect(page.getByTestId('bench-decision-card')).toBeVisible();
   });
@@ -253,7 +263,10 @@ test.describe('Workbench (U4) — Action ID contracts', () => {
   });
 
   test('action: bench.gate.approve calls gates.approve and runs.advance', async ({ page }) => {
-    await openV3(page, GATE_WAITING_URL, { mode: 'advanced' });
+    await openV3(page, GATE_WAITING_URL, {
+      mode: 'advanced',
+      fixtures: { 'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] } },
+    });
     await act(page, 'bench.gate.approve');
     await expectRpc(page, 'gates.approve', { run_id: 'run-gate-a', stage: 'gate_a' });
     await expectRpc(page, 'runs.advance', { run_id: 'run-gate-a' });
@@ -264,7 +277,10 @@ test.describe('Workbench (U4) — Action ID contracts', () => {
   }) => {
     await openV3(page, GATE_WAITING_URL, {
       mode: 'advanced',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: {
+        health: RUN_CONTROLS_HEALTH,
+        'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] },
+      },
     });
     await act(page, 'bench.gate.changes.send');
     await page
@@ -284,7 +300,10 @@ test.describe('Workbench (U4) — Action ID contracts', () => {
   }) => {
     await openV3(page, GATE_WAITING_URL, {
       mode: 'advanced',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: {
+        health: RUN_CONTROLS_HEALTH,
+        'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] },
+      },
     });
     await act(page, 'bench.gate.reject.confirm');
     await page.getByTestId('decision-reject-reason-input').locator('textarea').fill('خارج النطاق');
@@ -301,7 +320,10 @@ test.describe('Workbench (U4) — Action ID contracts', () => {
   }) => {
     await openV3(page, GATE_WAITING_URL, {
       mode: 'advanced',
-      fixtures: { health: NO_RUN_CONTROLS_HEALTH },
+      fixtures: {
+        health: NO_RUN_CONTROLS_HEALTH,
+        'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] },
+      },
     });
 
     await expect(page.locator('[data-action="bench.gate.approve"]')).toBeVisible();
@@ -592,7 +614,12 @@ test.describe('Narrow Workbench (below 768px)', () => {
   });
 
   test('the decision card keeps its primary action on screen at 390x844', async ({ page }) => {
-    await openV3(page, GATE_WAITING_URL, { lang: 'en', mode: 'advanced', viewport: PHONE });
+    await openV3(page, GATE_WAITING_URL, {
+      lang: 'en',
+      mode: 'advanced',
+      viewport: PHONE,
+      fixtures: { 'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] } },
+    });
 
     const approve = page.locator('[data-testid="bench-gate-approve-btn"]');
     await expect(approve).toBeVisible();
@@ -679,6 +706,9 @@ test.describe('@visual Workbench tabs & states', () => {
             theme,
             mode: 'advanced',
             viewport: { width: viewport.width, height: viewport.height },
+            fixtures: {
+              'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] },
+            },
           });
 
           const layout = await auditLayout(page, '[data-testid="bench-container"]', theme);
