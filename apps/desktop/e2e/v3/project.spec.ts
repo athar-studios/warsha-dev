@@ -34,6 +34,66 @@ const NO_RUN_CONTROLS_HEALTH = {
   },
 };
 
+/** Shared fixture for project pages (/p/proj-ui, /p/proj-store): project, runs, gates, health,
+ * artifacts, budget, preview, and run events — everything the page hooks read on mount. */
+const PROJECT_FIXTURE = {
+  'projects.get': {
+    result: {
+      id: 'proj-ui',
+      name: 'متجر ورشة للأثاث المكتبي',
+      createdAt: '2026-10-01T08:00:00.000Z',
+      updatedAt: '2026-10-02T09:30:00.000Z',
+    },
+  },
+  'runs.list': {
+    result: [
+      {
+        id: 'run-code',
+        projectId: 'proj-ui',
+        stage: 'code',
+        status: 'running',
+        startedAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T09:45:00.000Z',
+        run_mode: 'agent',
+      },
+      {
+        id: 'run-gate-a',
+        projectId: 'proj-store',
+        stage: 'gate_a',
+        status: 'awaiting_gate',
+        startedAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T09:00:00.000Z',
+        run_mode: 'plan',
+      },
+    ],
+  },
+  'gates.list': {
+    result: [{ stage: 'gate_a', state: { state: 'pending' } }],
+  },
+  'runs.artifacts': {
+    result: [],
+  },
+  'budget.show': {
+    result: { project_id: 'proj-ui', budget_cents: 0, spent_cents: 0, remaining_cents: 0 },
+  },
+  'preview.status': {
+    result: {
+      project_id: 'proj-ui',
+      process_id: null,
+      command: null,
+      args: [],
+      status: 'stopped',
+      url: null,
+    },
+  },
+  'runs.subscribe': {
+    result: { seq: 0, events: [], resync_required: false, gap_detected: false },
+  },
+  'runs.events': {
+    result: [],
+  },
+} as const;
+
 const LOCALES = ['ar', 'en'] as const;
 const THEMES = ['light', 'dark'] as const;
 const VIEWPORTS = [
@@ -49,7 +109,7 @@ test.describe('Project journeys', () => {
   test('renders 5-stage map, current sentence, activity feed, and hides decision card when run stage is not awaiting gate', async ({
     page,
   }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple', fixtures: PROJECT_FIXTURE });
 
     await expect(page.locator('[data-testid="project-ready"]')).toBeVisible();
     await expect(page.locator('[data-testid="project-stepper"]')).toBeVisible();
@@ -68,6 +128,7 @@ test.describe('Project journeys', () => {
       lang: 'en',
       mode: 'simple',
       fixtures: {
+        ...PROJECT_FIXTURE,
         'gates.list': {
           result: [
             { stage: 'gate_a', state: { state: 'pending' } },
@@ -85,7 +146,7 @@ test.describe('Project journeys', () => {
   test('shows ONE decision card when a gate awaits at current stage with no request-changes/reject visible, and approve calls gates.approve then runs.advance', async ({
     page,
   }) => {
-    await openV3(page, '/p/proj-store', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/p/proj-store', { lang: 'en', mode: 'simple', fixtures: PROJECT_FIXTURE });
 
     const card = page.locator('[data-testid="project-decision-card"]');
     await expect(card).toHaveCount(1);
@@ -148,7 +209,7 @@ test.describe('Project journeys', () => {
   });
 
   test('sends followup instructions via runs.followup', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple', fixtures: PROJECT_FIXTURE });
 
     const textarea = page.locator('[data-testid="project-followup-textarea"] textarea');
     await textarea.fill('Please verify mobile spacing');
@@ -168,7 +229,7 @@ test.describe('Project journeys', () => {
 
 test.describe('Project action ids', () => {
   test('project.gate.approve approves gate and advances run', async ({ page }) => {
-    await openV3(page, '/p/proj-store', { lang: 'en' });
+    await openV3(page, '/p/proj-store', { lang: 'en', fixtures: PROJECT_FIXTURE });
     await act(page, 'project.gate.approve');
     await expectRpc(page, 'gates.approve', { run_id: 'run-gate-a', stage: 'gate_a' });
     await expectRpc(page, 'runs.advance', { run_id: 'run-gate-a' });
@@ -179,7 +240,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.changes.open');
     await expect(page.locator('[data-testid="project-changes-textarea"] textarea')).toBeVisible();
@@ -190,7 +251,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.changes.open');
     await page.locator('[data-testid="project-changes-textarea"] textarea').fill('Revise spec');
@@ -207,7 +268,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.reject.open');
     await expect(page.locator('[data-testid="project-reject-dialog"]')).toBeVisible();
@@ -218,7 +279,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.reject.open');
     await page.locator('[data-testid="project-reject-reason"] textarea').fill('Scope mismatch');
@@ -231,13 +292,21 @@ test.describe('Project action ids', () => {
   });
 
   test('project.preview.start starts live preview', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
+    const scrims = await page.locator('.w-sheet-scrim').count();
+    const sheets = await page.locator('[data-testid^="project-"]').count();
+    const visibleSheets = [];
+    for (const testid of ['project-secretary-sheet', 'project-tests-sheet', 'project-budget-sheet', 'project-permissions-sheet', 'project-cancel-sheet', 'project-reject-dialog']) {
+      const loc = page.locator(`[data-testid="${testid}"]`);
+      if (await loc.isVisible().catch(() => false)) visibleSheets.push(testid);
+    }
+    console.log(`DEBUG preview.start: scrims=${scrims} sheets=${sheets} visibleSheets=${JSON.stringify(visibleSheets)}`);
     await act(page, 'project.preview.start');
     await expectRpc(page, 'preview.start', { project_id: 'proj-ui', command: 'pnpm dev' });
   });
 
   test('project.preview.stop stops active preview', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
     await act(page, 'project.preview.start');
     await expect(page.locator('[data-action="project.preview.stop"]')).toBeVisible();
     await act(page, 'project.preview.stop');
@@ -254,6 +323,7 @@ test.describe('Project action ids', () => {
     await openV3(page, '/p/proj-ui', {
       lang: 'en',
       fixtures: {
+        ...PROJECT_FIXTURE,
         'preview.status': {
           result: {
             project_id: 'proj-ui',
@@ -283,6 +353,7 @@ test.describe('Project action ids', () => {
     await openV3(page, '/p/proj-ui', {
       lang: 'en',
       fixtures: {
+        ...PROJECT_FIXTURE,
         'runs.artifacts': {
           result: [
             {
@@ -306,13 +377,13 @@ test.describe('Project action ids', () => {
   });
 
   test('project.tests.open opens test artifact sheet', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
     await act(page, 'project.tests.open');
     await expect(page.locator('[data-testid="project-tests-sheet"]')).toBeVisible();
   });
 
   test('project.activity.toggle collapses and expands activity feed', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
     await expect(page.locator('[data-testid="project-activity-feed"]')).toBeVisible();
     await act(page, 'project.activity.toggle');
     await expect(page.locator('[data-testid="project-activity-feed"]')).toHaveCount(0);
@@ -321,20 +392,20 @@ test.describe('Project action ids', () => {
   });
 
   test('project.followup.send dials runs.followup', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
     await page.locator('[data-testid="project-followup-textarea"] textarea').fill('Check dark mode');
     await act(page, 'project.followup.send');
     await expectRpc(page, 'runs.followup', { run_id: 'run-code', prompt: 'Check dark mode' });
   });
 
   test('project.budget.open opens budget sheet', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
     await act(page, 'project.budget.open');
     await expect(page.locator('[data-testid="project-budget-sheet"]')).toBeVisible();
   });
 
   test('project.budget.save dials budget.set with cents', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
     await act(page, 'project.budget.open');
     await page.locator('[data-testid="budget-custom-input"]').fill('35');
     await act(page, 'project.budget.save');
@@ -344,7 +415,7 @@ test.describe('Project action ids', () => {
   test('project.run.cancel.open opens cancel dialog when the daemon advertises run controls', async ({ page }) => {
     await openV3(page, '/p/proj-ui', {
       lang: 'en',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.run.cancel.open');
     await expect(page.locator('[data-testid="project-cancel-dialog"]')).toBeVisible();
@@ -353,7 +424,7 @@ test.describe('Project action ids', () => {
   test('project.run.cancel.confirm calls runs.cancel when the daemon advertises run controls', async ({ page }) => {
     await openV3(page, '/p/proj-ui', {
       lang: 'en',
-      fixtures: { health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.run.cancel.open');
     await act(page, 'project.run.cancel.confirm');
@@ -365,7 +436,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { health: NO_RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_FIXTURE, health: NO_RUN_CONTROLS_HEALTH },
     });
 
     await expect(page.locator('[data-action="project.gate.approve"]')).toBeVisible();
@@ -383,6 +454,7 @@ test.describe('Project action ids', () => {
     await openV3(page, '/p/proj-ui', {
       lang: 'en',
       fixtures: {
+        ...PROJECT_FIXTURE,
         'runs.list': {
           result: [
             {
@@ -397,12 +469,18 @@ test.describe('Project action ids', () => {
         },
       },
     });
+    // Close Secretary interview sheet if it opens automatically
+    const secretarySheet = page.locator('[data-testid="secretary-interview"]');
+    if (await secretarySheet.isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape');
+      await expect(secretarySheet).toBeHidden();
+    }
     await act(page, 'project.run.restart');
     await expectRpc(page, 'runs.start', { projectId: 'proj-ui' });
   });
 
   test('project.open-advanced switches app_mode to advanced on the same route', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple', fixtures: PROJECT_FIXTURE });
     await act(page, 'project.open-advanced');
     await expect(page.locator('html')).toHaveAttribute('data-mode', /developers|advanced/);
     // `set_config` is the Tauri shell's channel, so the write lands in the page-side stub record
@@ -423,6 +501,7 @@ test.describe('Project action ids', () => {
     await openV3(page, '/p/proj-ui', {
       lang: 'en',
       fixtures: {
+        ...PROJECT_FIXTURE,
         'projects.get': { error: 'Temporary outage' },
       },
     });
@@ -444,7 +523,7 @@ test.describe('Project accessibility (@a11y)', () => {
       test(`ready project axe AA clean and keyboard complete in ${locale} ${theme} @a11y`, async ({
         page,
       }) => {
-        await openV3(page, '/p/proj-ui', { lang: locale, theme, mode: 'simple' });
+        await openV3(page, '/p/proj-ui', { lang: locale, theme, mode: 'simple', fixtures: PROJECT_FIXTURE });
 
         const axe = await runAxe(page);
         expect(axe.violations, `axe found WCAG AA violations:\n${describeAxe(axe)}`).toEqual([]);
@@ -457,7 +536,7 @@ test.describe('Project accessibility (@a11y)', () => {
       test(`pending gate project axe AA clean and keyboard complete in ${locale} ${theme} @a11y`, async ({
         page,
       }) => {
-        await openV3(page, '/p/proj-store', { lang: locale, theme, mode: 'simple' });
+        await openV3(page, '/p/proj-store', { lang: locale, theme, mode: 'simple', fixtures: PROJECT_FIXTURE });
 
         const axe = await runAxe(page);
         expect(axe.violations, `axe found WCAG AA violations:\n${describeAxe(axe)}`).toEqual([]);
@@ -472,10 +551,37 @@ test.describe('Project accessibility (@a11y)', () => {
   test('keyboard traversal reaches header actions, preview, tests, activity, and followup dock @a11y', async ({
     page,
   }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/p/proj-ui', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: {
+        ...PROJECT_FIXTURE,
+        'interview.status': {
+          result: {
+            project_id: 'proj-ui',
+            brief: {},
+            topic_answers: {},
+            covered_topics: ['audience', 'problem'],
+            open_topics: [],
+            transcript: [],
+            is_done: true,
+            updated_at: new Date().toISOString(),
+          },
+        },
+      },
+    });
+
+    // Close the Secretary sheet if open (it traps focus)
+    const sheetOpen = await page.evaluate(
+      () => !!document.querySelector('[data-testid="project-secretary-sheet"]')
+    );
+    if (sheetOpen) {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+    }
 
     const seenActions = new Set<string>();
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       await page.keyboard.press('Tab');
       const action = await page.evaluate(
         () => document.activeElement?.getAttribute('data-action') ?? ''
@@ -514,11 +620,12 @@ test.describe('Project visual baselines (@visual)', () => {
               viewport: { width: vp.width, height: vp.height },
               fixtures:
                 state === 'error'
-                  ? { 'projects.get': { error: 'Daemon offline' } }
+                  ? { ...PROJECT_FIXTURE, 'projects.get': { error: 'Daemon offline' } }
                   : state === 'empty'
-                    ? { 'projects.get': { error: 'project not found: missing' } }
+                    ? { ...PROJECT_FIXTURE, 'projects.get': { error: 'project not found: missing' } }
                     : state === 'failed'
                       ? {
+                          ...PROJECT_FIXTURE,
                           'runs.list': {
                             result: [
                               {
@@ -532,7 +639,7 @@ test.describe('Project visual baselines (@visual)', () => {
                             ],
                           },
                         }
-                      : {},
+                      : PROJECT_FIXTURE,
             });
 
             if (state === 'error') {

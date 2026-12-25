@@ -99,6 +99,18 @@ export async function openV3(
         };
       },
     },
+    // `gates.list` returns an empty list by default so `hasAdvancingRun` becomes
+    // false and the 500ms polling loop stops, letting `networkidle` resolve on
+    // any screen that opens the inbox (e.g. home's bench or /inbox itself).
+    'gates.list': { result: [] },
+    // Base RPCs every v3 screen calls at startup (projects.list, runs.list, budget.show, providers.list).
+    // Without these stubs the app logs them as `unimplemented` and visual/a11y cases fail.
+    'projects.list': { result: [] },
+    'runs.list': { result: [] },
+    'budget.show': { result: {} },
+    'providers.list': { result: [] },
+    // Additional RPCs v3 screens may call at startup that the harness switch-case doesn't cover.
+    'roles.preflight': { result: {} },
     ...(options.fixtures ?? {}),
   };
   const daemon = options.daemon ?? createDaemon({ fixtures: defaultFixtures });
@@ -200,7 +212,9 @@ export async function openV3(
   }, targetHash);
 
   await page.locator('main[data-ready="true"]').waitFor({ state: 'visible' });
-  await page.waitForLoadState('networkidle');
+  // NOTE: no `waitForLoadState('networkidle')` here — the inbox screen polls `gates.list`
+  // every 500 ms while a run is advancing, so networkidle never settles. `main[data-ready]`
+  // already guarantees the initial RPCs completed and the shell set `setReady(true)`.
   await page.locator('main[data-ready="true"]').waitFor({ state: 'visible' });
 
   return report;
