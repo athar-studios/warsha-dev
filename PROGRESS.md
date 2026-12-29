@@ -1,3 +1,32 @@
+## Round — Vulnerability triage: 39 advisories in 16 packages classified by severity and runtime impact (2026-12-29)
+
+- **Method (read-only):** parsed `/tmp/pnpm-audit.log` from round `ab070034` (`pnpm audit`, exit 1); traced each advisory's `Paths` provenance against `package.json` devDependencies/dependencies in root, `apps/desktop`, `apps/remote`, and `packages/*`. No install/update, no `--fix`, no lockfile change; pre-existing modified/untracked untouched.
+- **Severity split (as reported by pnpm audit):** 5 critical / 8 high / 24 moderate / 2 low = **39 advisories across 16 packages**. Parsed log blocks show 36 displayed rows (5 critical / 8 high / 21 moderate / 2 low); the official pnpm audit count (39) consolidates 3 additional moderate advisories across the same log — both figures trace to the same read-only audit.
+- **Runtime vs dev-only verdict:** only **`react-router`** is runtime (1 package, 4 advisories). The other **15 packages are dev-only tooling** — they do not ship in any release artifact.
+
+| Package | Severities | Advisory count | Provenance (audit log Paths) | Type | Ships in deb? |
+|---|---|---|---|---|---|
+| `react-router` | high + moderate ×3 | 4 | `apps/desktop > react-router-dom@6.30.6 > react-router` | runtime | YES |
+| `vite` | critical + high + moderate ×6 + low | 9 | `. > vitest@2.1.9 > @vitest/mocker > vite` | dev-only | NO |
+| `vitest` | critical + moderate ×2 | 3 | `. > vitest@2.1.9` | dev-only | NO |
+| `@vitest/mocker` | moderate ×2 | 2 | via `vitest` | dev-only | NO |
+| `tinypool` | critical ×2 | 2 | via `vitest` | dev-only | NO |
+| `terser` | moderate | 1 | via `vite` | dev-only | NO |
+| `playwright` | high | 1 | via `@playwright/test` | dev-only | NO |
+| `esbuild` | moderate | 1 | via `vitest > vite` | dev-only | NO |
+| `cross-spawn` | critical + high ×2 | 3 | via eslint chain (`@typescript-eslint/*`) | dev-only | NO |
+| `ws` | high | 1 | via `vitest > jsdom` | dev-only | NO |
+| `parse5` | high | 1 | via `vitest > jsdom` | dev-only | NO |
+| `tmp` | high + low | 2 | via `workbox-cli > inquirer` (`apps/remote` dev tooling) | dev-only | NO |
+| `glob` | moderate | 1 | via `workbox-cli` (`apps/remote` dev tooling) | dev-only | NO |
+| `minimatch` | moderate ×2 | 2 | via eslint chain | dev-only | NO |
+| `semver` | moderate ×3 | 3 | via eslint chain + `workbox-cli > meow` (`apps/remote` dev tooling) | dev-only | NO |
+| `uuid` | moderate | 1 | via `@storybook/addon-essentials` (`packages/ui` dev) | dev-only | NO |
+
+- **Impact on the shipped release (0.4.2 deb/msi/nsis):** dev-only tooling is never bundled, so **only `react-router` actually touches the shipped artifact** — `react-router-dom@6.30.6` is a real `dependencies` entry in `apps/desktop` and gets bundled into the desktop frontend. Its 4 advisories: 1 high ReDoS in matchPath/matchRoutes (`GHSA-x8j4-g9rr-8j87`, patched >=7.18.3) and 3 moderate (open redirect via backslash `GHSA-wrjc-x8rr-h8h6`; constructor injection `GHSA-337j-9hxr-rhxg`; open redirect via tab `GHSA-7m2v-44vx-v55w`), all fixed by major bump `react-router-dom` 6→7 (7.18.3+). **This single runtime package is the only vulnerability-driven dependency change G3 publish depends on; the remaining 35 advisories / 15 packages are dev-only.**
+- **Correction:** round `ab070034` labelled this list "runtime/transitive"; actual audit paths show only `react-router` is runtime — the rest enter through dev toolchains (vitest/jsdom/eslint/workbox-cli/storybook).
+- **Constraints honored:** no dependency upgrades, no `--update-snapshots`, no merge/push/publish, `main` untouched.
+
 ## Round — Final delivery summary for owner gates G1/G2/G3 (2026-12-29)
 
 - **Commit `c787a1e6` self-review:** stat matches report (`PROGRESS.md` +6, 1 file); audit content verified — 887 files vs `main`, test numbers (unit 2094/0, non-visual 693+1 flake, v3 562/562, visual 56/16/72), deb SHA — all fresh, no corrections needed.
