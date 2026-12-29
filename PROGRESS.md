@@ -1,3 +1,53 @@
+## Round — react-router 6→7 upgrade plan (docs only — not executed) (2026-12-29)
+
+- **Commit `8ca80da2` self-review:** stat matches report (`PROGRESS.md` +29, 1 file); triage verified — only `react-router` runtime, `react-router-dom@6.30.6` is the only `react-router`-family package in production dependencies.
+
+### Plan: upgrade react-router / react-router-dom `^6.30.6` → `^7.18.3+` (plan only — no install, no lockfile change)
+
+**1. API inventory — actual usage lives in `apps/remote` (not `apps/desktop/src`):**
+
+| File | React-Router APIs imported/used |
+|---|---|
+| `apps/remote/src/App.tsx` | `Route` (incl. one catch-all `<Route path="*">` at L236), `Routes`, `useSearchParams` |
+| `apps/remote/src/chrome.tsx` | `NavLink` |
+| `apps/remote/src/screens/GatesScreen.tsx` | `Link` |
+| `apps/remote/src/screens/NeedsYouScreen.tsx` | `Link` |
+| `apps/remote/src/screens/ProjectsScreen.tsx` | `Link` |
+| `apps/remote/src/screens/RunScreen.tsx` | `Link` |
+| `apps/remote/src/ShellRouter.tsx` | `BrowserRouter`, `HashRouter` |
+| `apps/remote/src/ShellRouter.test.tsx` | `Link`, `useLocation` |
+| `apps/remote/src/App.test.tsx` | `BrowserRouter` |
+| `apps/remote/src/testkit.tsx` | `MemoryRouter`, `BrowserRouter` |
+
+No other imports of `react-router-dom` exist anywhere in `apps/`; no `useNavigate`, `useParams`, `Navigate`, `Outlet`, `useRouteError`, `useFetcher`, `useNavigation`, `useMatches`, `createBrowserRouter`, `createHashRouter`, `RouterProvider`, `defer`/`json`, `HydrateFallback` anywhere in `apps/remote/src` or `apps/desktop/src` (verified by grep → NONE).
+
+**2. React version gate:** `apps/desktop/package.json` runs `react: ^18.3.0`, `react-dom: ^18.3.0` — react-router v7 requires React ≥18, so no React bump needed.
+
+**3. Breaking changes v6→7 that could affect these usages:**
+
+| v6→7 change | Impacts us? | Why |
+|---|---|---|
+| `react-router-dom` unified with `react-router` (v7 package re-exports) | No | imports keep working from `react-router-dom` |
+| Data-router APIs (`defer`, `json`, `createBrowserRouter`, `RouterProvider`, `useFetcher`) removed/changed | No | not used |
+| Relative splat-path behavior (`v7_relativeSplatPath`) defaulted | Low / conditional | One catch-all route exists: `apps/remote/src/App.tsx:236` `<Route path="*" element={<NeedsYouScreen />} />`. v7's change affects **relative** path resolution inside splat routes only — every `<Link to="...">` in the codebase is absolute (`to="/gates"`, `to="/settings"`, `to="/run"`, `to="/projects"`, `to="/"`), so this route is unaffected; owner must still review diffs |
+| `BrowserRouter`, `HashRouter`, `MemoryRouter`, `Routes`, `Route`, `Link`, `NavLink`, `useLocation`, `useSearchParams` | Safe | all present unchanged in v7 |
+
+**Verdict: no source-code API changes required for any of the 10 files.** The dependency-change surface is only the version range bump(s) in package.json + lockfile regen.
+
+**4. Files that may need edits (plan only, do not execute):**
+- `apps/remote/package.json` and `apps/desktop/package.json` — `react-router-dom` version range `^6.25.0` → `^7.18.3+` (both files declare `^6.25.0`; the lockfile pins `6.30.6`)
+- Root `package.json` / lockfile — react-router family version bump propagated via pnpm workspace
+
+**5. Tests to re-run after the bump (do not execute now):**
+- `apps/remote/src/ShellRouter.test.tsx` — uses `MemoryRouter`/`BrowserRouter` + `Link`/`useLocation`
+- `apps/remote/src/App.test.tsx` — uses `BrowserRouter`
+- Full `pnpm -r test` baseline (2094 passed / 0 failed) + non-visual e2e batch (693 passed / 1 infra flake at `frame.spec.ts:64`) to confirm no regressions from router behavior change
+- Visual suite (56 failed / 16 passed) stays G1-gated — router change could alter rendering, so diff images must be reviewed by owner after any snapshot refresh
+
+**6. Why this is G3-blocking but not G1/G2-blocking:** only `react-router` ships in the deb/msi/nsis; the other 35 advisories / 15 packages are dev-only tooling and do not block release on their own.
+
+**Constraints honored:** no dependency install/upgrade performed, no lockfile touched, no `--update-snapshots`, no merge/push/publish, `main` untouched, pre-existing modified/untracked untouched. This round is documentation only.
+
 ## Round — Vulnerability triage: 39 advisories in 16 packages classified by severity and runtime impact (2026-12-29)
 
 - **Method (read-only):** parsed `/tmp/pnpm-audit.log` from round `ab070034` (`pnpm audit`, exit 1); traced each advisory's `Paths` provenance against `package.json` devDependencies/dependencies in root, `apps/desktop`, `apps/remote`, and `packages/*`. No install/update, no `--fix`, no lockfile change; pre-existing modified/untracked untouched.
