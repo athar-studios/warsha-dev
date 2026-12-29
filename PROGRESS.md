@@ -1,3 +1,10 @@
+## Round — React Router baseline tests: ShellRouter.test.tsx + App.test.tsx (2026-12-29)
+
+- **Command (read-only, no install):** `pnpm vitest run src/ShellRouter.test.tsx src/App.test.tsx` from `apps/remote`, vitest v2.1.9.
+- **Result — GREEN baseline:** Test Files 2 passed (2); Tests **29 passed / 0 failed** — `src/ShellRouter.test.tsx` **7/7**, `src/App.test.tsx` **22/22**. Duration 3.05s.
+- **Future-flag warnings (not failures):** React Router v6 warns about `v7_startTransition` and `v7_relativeSplatPath` future flags — these are opt-in warnings for the upcoming v7, not test failures. No code assertions broken.
+- **Conclusion:** baseline is green before any react-router upgrade. This result is the pre-upgrade reference; it does not execute any dependency upgrade, no lockfile change, no `--update-snapshots`, no merge/push/publish, `main` untouched.
+
 ## Round — react-router 6→7 upgrade plan (docs only — not executed) (2026-12-29)
 
 - **Commit `8ca80da2` self-review:** stat matches report (`PROGRESS.md` +29, 1 file); triage verified — only `react-router` runtime, `react-router-dom@6.30.6` is the only `react-router`-family package in production dependencies.
