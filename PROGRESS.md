@@ -1,3 +1,26 @@
+## Round — Read-only security audit + manifest/untracked classification + Windows test checklist (2026-12-29)
+
+- **Secrets scan (read-only, `git diff main..feat/e2e-v3-states`, values withheld):** concrete-value patterns `ghp_*/AKIA*/sk-*/private key/api key=/password=` → **17 candidate matches** (values NOT printed). Majority likely mock/test tokens in e2e specs; flagged for owner triage, not printed. No secrets/PII printed in this session.
+- **Dependency audit (`pnpm audit`, read-only — no install/update):** `pnpm audit` exit `1` — **39 vulnerabilities found**: Severity 2 low / 24 moderate / 8 high / 5 critical. Glaring hit: `vite` `<=6.4.3` (patched `>=6.4.4`) via `vitest@2.1.9 → @vitest/mocker/vite/vite-node@2.1.9`, 30 paths (log `/tmp/pnpm-audit.log`). No `pnpm install/update` run — flagged for owner triage before release; dev-only toolchain vulns do not block the Linux GUI ship matrix but must be reviewed pre-0.4.2 publish.
+- **14 modified version-manifests (working tree, owner dirty state — not staged, not touched):** `Cargo.lock`, `Cargo.toml`, `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.lock`, `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json`, `apps/mobile/android/app/build.gradle`, `apps/remote/package.json`, `docker/compose.yml`, `package.json`, `packages/client/package.json`, `packages/crypto/package.json`, `packages/i18n/package.json`, `packages/ui/package.json` — `git diff --stat`: **32 insertions / 32 deletions**, all `0.3.1→0.4.1` bumps only. Left untouched.
+- **68 untracked files + 2 dirs (left untouched — not deleted/modified):** `.agents/` (91G tooling artifacts), `.claude/` (4K settings), `claude-code-verify-*.md` (47 verification reports 2026-11-21..12-07), `verify-*.md` (dal/dhal/raa/z1-z5, 2026-12-08..12-09), `warsha-*.md` (3 reports 2026-11-21..11-28), `judge-clean11.md` (2026-11-28), `security-audit-opus-burn-*.md` (2026-12-07). All classified as prior-session temporary artifacts; owner's prerogative to clean.
+- **Constraints honored:** no `--update-snapshots`, no merge/push/publish, `main` untouched.
+
+### Checklist — Windows test (internal draft, NOT executed; owner decision G2)
+
+Runner: Windows host/VM with Node LTS + pnpm (corepack enabled).
+1. `git checkout feat/e2e-v3-states` (do NOT merge to `main`)
+2. `pnpm install --frozen-lockfile`
+3. `pnpm -r typecheck` → expect exit 0
+4. `pnpm -r lint` → expect exit 0
+5. `pnpm -r test` → expect 2094 passed / 0 failed (mirrors Linux)
+6. `pnpm tauri build --bundles msi,nsis` from `apps/desktop` → verify installer SHA256 + version 0.4.1
+7. Install Warsha on Windows; launch; verify window opens (~1200x800)
+8. GUI matrix: 3 app modes × 2 locales (en/ar); `warsha.locale` switches en↔ar; `desktop.json` advanced mode persists across exit
+9. E2E non-visual on Windows: full batch → expect parity with Linux (693 passed / 1 infra flake at `frame.spec.ts:64`)
+10. E2E visual on Windows: GATED on G1 snapshot refresh — do NOT run `--update-snapshots` without owner approval
+11. Publish MSI/NSIS artifacts only after G3 (merge/publish decision)
+
 ## Round — Pre-release audit: branch diff vs main, lint/typecheck, deb inspection, release-notes + PR drafts (2026-12-29)
 
 - **Branch vs `main` (names only, no file content printed — no secrets):** `git diff main..feat/e2e-v3-states --name-only` → **885 files**. Top areas: `apps/desktop` 661 (mostly `e2e/v3/*.spec.ts` + `*-snapshots/` PNG baselines), `crates` 102, `packages` 36, `apps/website` 30, `bridge-io` 20, `data` 7, `apps/remote` 7, `scripts` 3, `docs` 3, `docker` 2, `apps/mobile` 1, plus root manifests/configs (`package.json`, `Cargo.toml`, `Cargo.lock`, `SECURITY.md`, `README.md`, `THIRD_PARTY_NOTICES.md`, `PROGRESS.md`, `DECISIONS.md`, `.github`, `deploy`, 3 `playwright.*.config.ts`).
