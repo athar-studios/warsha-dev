@@ -51,6 +51,13 @@ Dependency upgrade decision (39 vulnerabilities, 16 packages) is also owner-gate
 
 - **Constraints honored:** no `--update-snapshots`, no merge/push/publish, `main` untouched.
 
+## Round — Windows test checklist script + decision-doc link verification (2026-12-29)
+
+- **Cross-doc link verification (commit `46ee85ce`):** all `D-RN-*` IDs referenced by the current `46ee85ce` round exist in `DECISIONS.md` — `D-RN-REVIEW-1` (G1/G2/G3 owner gates), `D-RN-E2E-V3-1`/`D-RN-E2E-V3-2` (v3 e2e parity), `D-RN-GUI-DEB-1` (Linux .deb rebuild + GUI test). Older IDs cited elsewhere in `PROGRESS.md` predate the current round and are unrelated to these gates. No link drift; `git diff --check` clean.
+- **Windows test checklist script:** `scripts/windows-test-checklist.ps1` — ready for later execution on Windows only (guard at top), not executed now. Steps: `git checkout feat/e2e-v3-states` → `pnpm install --frozen-lockfile` → `pnpm -r typecheck` → `pnpm -r lint` → `pnpm -r test` → `pnpm tauri build --bundles msi,nsis` → install + launch (~1200x800) → GUI matrix 3 modes × en/ar → e2e non-visual batch → visual snapshot refresh gated on G1 approval → dependency-upgrade review (39 vulns) → G2 approval → G3 approval for merge/publish 0.4.2. Each owner gate (`Confirm-Gate`) requires explicit `y` before proceeding; skips are recorded as awaiting owner approval.
+
+- **Constraints honored:** no `--update-snapshots`, no merge/push/publish, `main` untouched.
+
 ## Round — Secret candidates classification (17 matches) + vulnerability arrival table (39 findings) + upgrade plan proposal (2026-12-29)
 
 - **Secret candidates — read-only classification (`git diff main..feat/e2e-v3-states`, values NEVER printed, never copied):** combined pattern scan reported **17 pattern-family matches**; consistent line-level count **14 lines across 8 files** (some lines carry more than one family). No `ghp_*`, no `AKIA*`, no `sk-*`, no `private key`. Families and context:
