@@ -1,3 +1,20 @@
+## Round — Final delivery summary for owner gates G1/G2/G3 (2026-12-29)
+
+- **Commit `c787a1e6` self-review:** stat matches report (`PROGRESS.md` +6, 1 file); audit content verified — 887 files vs `main`, test numbers (unit 2094/0, non-visual 693+1 flake, v3 562/562, visual 56/16/72), deb SHA — all fresh, no corrections needed.
+
+### Delivery summary — owner decisions pending (NOT executed in this session)
+
+**Order: G1 → G2 → G3. G3 additionally requires the dependency-upgrade decision (39 vulnerabilities, 16 packages) resolved before publish.**
+
+| Gate | Exact requirement | Risk per step |
+|---|---|---|
+| **G1** Snapshot refresh | Approve regenerating the **56 stale visual baselines** (24 `project.spec.ts-snapshots/` + 32 `projects.spec.ts-snapshots/`, ≈2.09 MB) after reviewing the 5-batch plan (`gate` → `advanced` → `ready` → `failed`/`error` → `empty`). Execution: `--update-snapshots` ONLY after this approval. | Refuse → **56 @visual tests stay failed** (16/72 pass), branch not release-ready on visual axis. Approve without reviewing diff images → may mask real UI regressions (ToastProvider `aria-label`, SettingsNav roving arrows, home-route rendering). |
+| **G2** Windows test | Approve running `scripts/windows-test-checklist.ps1` on Windows: build MSI/NSIS, install, launch (~1200x800), GUI matrix 3 modes (`simple`/`factory`/`developers`) × en/ar (8-row PASS/FAIL table), e2e non-visual batch; the visual step inside is G1-gated. | Skip → Linux-only confidence (`Warsha_0.4.1_amd64.deb` verified under Xvfb); Windows regressions possible post-release. Run → needs Windows env + MSVC toolchain; script aborts safely off-Windows (`$env:OS` guard). |
+| **G3** Merge/publish 0.4.2 | Approve merge `feat/e2e-v3-states` → `main` + publish release with deb/msi/nsis artifacts. Prerequisite: G1 + G2 green **and** the 39-vulnerability upgrade decision resolved. | Skip → no 0.4.2 release; deb stays 0.4.1. Publish before the vuln decision → ships with 39 known vulnerabilities (5 critical). |
+
+- **Numbers verified fresh (no stale repeats):** visual 56/16/72 (round `eaaff86b`), vulnerabilities 39/16 packages (round `ab070034`), snapshots 24+32 files ≈2.09 MB (round `46ee85ce`), 887 files vs `main` (this session), 3 app modes from `Frame.tsx`. Commit count intentionally omitted — it drifts with every docs commit.
+- **Constraints honored:** no `--update-snapshots`, no merge/push/publish, `main` untouched; pre-existing modified/untracked untouched. G1/G2/G3 NOT executed.
+
 ## Round — b1517168 audit + independent test-number verification (2026-12-29)
 
 - **Commit `b1517168` self-review:** stat matches report (`PROGRESS.md` +13/−6, 1 file); draft fixes visible in diff.
