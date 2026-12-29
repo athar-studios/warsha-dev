@@ -1,3 +1,49 @@
+## Round — Pre-release audit: branch diff vs main, lint/typecheck, deb inspection, release-notes + PR drafts (2026-12-29)
+
+- **Branch vs `main` (names only, no file content printed — no secrets):** `git diff main..feat/e2e-v3-states --name-only` → **885 files**. Top areas: `apps/desktop` 661 (mostly `e2e/v3/*.spec.ts` + `*-snapshots/` PNG baselines), `crates` 102, `packages` 36, `apps/website` 30, `bridge-io` 20, `data` 7, `apps/remote` 7, `scripts` 3, `docs` 3, `docker` 2, `apps/mobile` 1, plus root manifests/configs (`package.json`, `Cargo.toml`, `Cargo.lock`, `SECURITY.md`, `README.md`, `THIRD_PARTY_NOTICES.md`, `PROGRESS.md`, `DECISIONS.md`, `.github`, `deploy`, 3 `playwright.*.config.ts`).
+- **Static checks:** `pnpm -r typecheck` → **exit 0**; `pnpm -r lint` → **exit 0** (logs `/tmp/root-typecheck.log`, `/tmp/root-lint.log`).
+- **Deb inspection (`Warsha_0.4.1_amd64.deb`, 18,937,680 bytes, SHA256 `3b3944442ed6b6953f2e0b71ed0cbc830c80301a5ffe56143736643c8c2f7842`):** `dpkg-deb --info` → Package `warsha`, Version `0.4.1`, Architecture `amd64`, Installed-Size `49390` KB, Depends `libwebkit2gtk-4.1-0, libayatana-appindicator3-1, librsvg2-common, libgtk-3-0` (`libwebkit2gtk-4.1-0` listed twice — cosmetic), Maintainer `warsha`. Contents: `usr/bin/warsha-desktop`, icons 32/128/256, `usr/share/applications/Warsha.desktop`. No maintainer scripts (control archive = `control` + `md5sums` only). `dpkg -V warsha` → exit 0 (all installed files match md5sums). Installed state: `install ok installed`.
+- **Owner gates before release:** G1 snapshot refresh (16 `@visual` tests pending) → G2 Windows installer test → G3 merge/publish `0.4.2`.
+
+### Draft — Release notes v0.4.2 (local draft only — not published)
+
+**Highlights**
+- v3 E2E parity: state/visual/a11y coverage across ar/en × light/dark × desktop/mobile viewports (885 changed files vs `main`, mostly e2e specs + baselines).
+- Accessibility: `ToastProvider` region labelled (`الإشعارات` / `Notifications`); `SettingsNav` layer radiogroup arrow-key roving; landmark checks in `screens.a11y.spec.ts`.
+- Frame mode persistence: config-selected app mode (`advanced`) survives the home route; arriving home from `factory`/`developers` still resets to `simple` (`Frame.tsx` previousArea guard + 2 new unit cases).
+- Test reliability: explicit `gates.list` fixtures; secretary wire shape `gate_approve`; spinner retarget; strengthened assertions (`p2` `groups===1`, factory floor pre-assertions).
+- Docs: corrected Rounds 41/42/44/45 entries.
+
+**Verification**
+- Unit: `pnpm -r test` → **2094 passed / 0 failed** (crypto 22, i18n 64, client 221+3 skip, ui 447, remote 234, desktop 1106).
+- Static: `pnpm -r typecheck` exit 0; `pnpm -r lint` exit 0.
+- E2E non-visual: 693 passed / 1 infra flake (`frame.spec.ts:64`, standalone 1.3s); v3 batch 562/562.
+- E2E visual: 16 pending snapshot refresh (G1).
+- Linux: `Warsha_0.4.1_amd64.deb` built from HEAD `35e2683d`, installed, launched under Xvfb (window 1200x800); GUI matrix 3 modes × 2 locales OK (en↔ar OCR-confirmed; `desktop.json` advanced persisted).
+- Independent reviewer: **VERDICT CLEAR** (14 INFO findings, 0 assertion weakening).
+
+**Known residuals:** visual snapshot refresh pending owner approval; Windows installer test pending (G2); `bench.spec.ts` standalone relies on default `gates.list=[]`; `frame.spec.ts:64` infra flake re-run in CI.
+
+### Draft — PR description: `feat/e2e-v3-states` → `main` (local only — not opened/pushed)
+
+**Title:** `feat(e2e): v3 state coverage, a11y parity, frame mode persistence`
+
+**Summary**
+- `Frame.tsx`: `previousAreaRef` guard preserves config-selected app mode on home route; forces `simple` when arriving home from another area; 2 new `Frame.test.tsx` cases.
+- `ToastProvider` `aria-label` via `frame.notifications_label` (ar/en).
+- `SettingsNav` layer radiogroup: roving tabindex + arrow keys (`39132789`).
+- e2e v3: 13 spec updates — fixtures (`PROJECT_GATE_FIXTURE`, `FACTORY_FIXTURE`, `PROJECT_FIXTURE`), secretary proposal shape `gate_approve`, `p2` `groups===1`, factory visual pre-assertions, developer label `Coder`.
+- Docs: `PROGRESS.md`/`DECISIONS.md` corrections; `D-RN-REVIEW-1`, `D-RN-E2E-V3-1/2`.
+- 885 files vs `main` (661 in `apps/desktop`, incl. snapshot baselines).
+
+**Testing**
+- `pnpm -r test`: 2094 passed / 0 failed; `pnpm -r typecheck` & `pnpm -r lint`: exit 0.
+- E2E: 693 passed / 1 infra flake; v3 batch 562/562; visual 16 pending G1.
+- `Warsha_0.4.1_amd64.deb` rebuilt from HEAD `35e2683d`; installed; Xvfb window 1200x800; GUI 3 modes × 2 locales OK.
+- Independent review: CLEAR (0 assertion weakening).
+
+**Constraints:** no `--update-snapshots`, no merge into `main`, no push, no publish; owner gates G1–G3 before merge.
+
 ## Round — Full unit tests + `.deb` rebuild from HEAD + untracked-files inventory (2026-12-29)
 
 - **Full unit tests (`pnpm -r test`):** all green, exit 0 — crypto 22, i18n 64, client 221 (3 skipped), ui 447, remote 234, desktop 1106; **2094 passed / 0 failed**. Log `/tmp/full-unit-tests.log`. `Frame.test.tsx` 35/35 included; no regressions vs prior run.
