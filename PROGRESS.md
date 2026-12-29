@@ -1,6 +1,13 @@
+## Round — Release-notes/PR draft reconciliation vs HEAD (2026-12-29)
+
+- **Commit `8ed229cc` self-review:** stat matches report (`PROGRESS.md` +8, `R0-4` +5/−2 = +10/−3); scope pinned to `5ea375a1..3163bd78`; table 12 rows matching `git log --format=%h --reverse 5ea375a1..3163bd78`.
+- **CJK claim re-verified (old rounds, NOT modified):** CJK remains only in pre-existing old rounds — now at lines 1597/1753/1807–1808 (drifted +6 from 1584/1740/1794–1795 when first measured because rounds are prepended at file top; line numbers keep drifting — re-verify with `grep -nP "[\x{4e00}-\x{9fff}]" PROGRESS.md`). Verified 5 lines incl. this session's own examples; no edits to the pre-existing lines.
+- **Release-notes/PR draft reconciled vs HEAD `8ed229cc` (draft written at `0128b8f4`, HEAD then `35e2683d`):** corrected stale claims — "16 `@visual` tests pending" → **56 failed / 16 passed (72 total)** in 3 places (owner-gates line, Release-notes Verification, PR Testing; the 16 figure described only the `project gate|projects advanced` subset tracked at review time); "885 changed files vs `main`" → **887** in 2 places (2 new files since: `scripts/windows-test-checklist.ps1`, `docs/zadloop/packets/R0-4-branch-review-feat-e2e-v3-states.md`). Deb claim "built from HEAD `35e2683d`" stays accurate — all commits after `35e2683d` are docs-only.
+- **Checks:** `git diff --check` exit 0; `node scripts/check-engineering-policy.mjs` → 8 checks, 0 failures. No `--update-snapshots`, no `main`, no push, no publish; pre-existing modified/untracked untouched.
+
 ## Round — Commit 3163bd78 audit + R0-4 count correction (2026-12-29)
 
-- **Commit `3163bd78` self-review:** diff matches claims (`PROGRESS.md` +16, `docs/.../R0-4-...md` +52 = 66 insertions); typo fixes confirmed (no `Sscript`/`moafter`/`類型`/`构建` remnants); all three files valid UTF-8; remaining CJK chars are pre-existing old rounds only (lines 1584/1740/1794–1795), untouched.
+- **Commit `3163bd78` self-review:** diff matches claims (`PROGRESS.md` +16, `docs/.../R0-4-...md` +52 = 66 insertions); typo fixes confirmed (no `Sscript`/`moafter`/`類型`/`构建` remnants); all three files valid UTF-8; remaining CJK chars are pre-existing old rounds only (lines 1590/1746/1800–1801; shifted +6 when this round was prepended), untouched.
 - **R0-4 correction (انحراف نطاق الـcommit):** `5ea375a1..HEAD` is **12 commits** (was 11 when packet drafted — `3163bd78` itself added the packet). Scope pinned to `5ea375a1..3163bd78`; table now has all 12 rows matching `git log --format=%h --reverse 5ea375a1..3163bd78`; PROGRESS pointer updated 11→12.
 - **Checks:** `git diff --check` exit 0; `node scripts/check-engineering-policy.mjs` → 8 checks, 0 failures. No `--update-snapshots`, no `main`, no push, no publish; pre-existing modified/untracked untouched.
 
@@ -159,12 +166,12 @@ Runner: Windows host/VM with Node LTS + pnpm (corepack enabled).
 - **Branch vs `main` (names only, no file content printed — no secrets):** `git diff main..feat/e2e-v3-states --name-only` → **885 files**. Top areas: `apps/desktop` 661 (mostly `e2e/v3/*.spec.ts` + `*-snapshots/` PNG baselines), `crates` 102, `packages` 36, `apps/website` 30, `bridge-io` 20, `data` 7, `apps/remote` 7, `scripts` 3, `docs` 3, `docker` 2, `apps/mobile` 1, plus root manifests/configs (`package.json`, `Cargo.toml`, `Cargo.lock`, `SECURITY.md`, `README.md`, `THIRD_PARTY_NOTICES.md`, `PROGRESS.md`, `DECISIONS.md`, `.github`, `deploy`, 3 `playwright.*.config.ts`).
 - **Static checks:** `pnpm -r typecheck` → **exit 0**; `pnpm -r lint` → **exit 0** (logs `/tmp/root-typecheck.log`, `/tmp/root-lint.log`).
 - **Deb inspection (`Warsha_0.4.1_amd64.deb`, 18,937,680 bytes, SHA256 `3b3944442ed6b6953f2e0b71ed0cbc830c80301a5ffe56143736643c8c2f7842`):** `dpkg-deb --info` → Package `warsha`, Version `0.4.1`, Architecture `amd64`, Installed-Size `49390` KB, Depends `libwebkit2gtk-4.1-0, libayatana-appindicator3-1, librsvg2-common, libgtk-3-0` (`libwebkit2gtk-4.1-0` listed twice — cosmetic), Maintainer `warsha`. Contents: `usr/bin/warsha-desktop`, icons 32/128/256, `usr/share/applications/Warsha.desktop`. No maintainer scripts (control archive = `control` + `md5sums` only). `dpkg -V warsha` → exit 0 (all installed files match md5sums). Installed state: `install ok installed`.
-- **Owner gates before release:** G1 snapshot refresh (16 `@visual` tests pending) → G2 Windows installer test → G3 merge/publish `0.4.2`.
+- **Owner gates before release:** G1 snapshot refresh (56 `@visual` tests pending) → G2 Windows installer test → G3 merge/publish `0.4.2`.
 
 ### Draft — Release notes v0.4.2 (local draft only — not published)
 
 **Highlights**
-- v3 E2E parity: state/visual/a11y coverage across ar/en × light/dark × desktop/mobile viewports (885 changed files vs `main`, mostly e2e specs + baselines).
+- v3 E2E parity: state/visual/a11y coverage across ar/en × light/dark × desktop/mobile viewports (887 changed files vs `main`, mostly e2e specs + baselines).
 - Accessibility: `ToastProvider` region labelled (`الإشعارات` / `Notifications`); `SettingsNav` layer radiogroup arrow-key roving; landmark checks in `screens.a11y.spec.ts`.
 - Frame mode persistence: config-selected app mode (`advanced`) survives the home route; arriving home from `factory`/`developers` still resets to `simple` (`Frame.tsx` previousArea guard + 2 new unit cases).
 - Test reliability: explicit `gates.list` fixtures; secretary wire shape `gate_approve`; spinner retarget; strengthened assertions (`p2` `groups===1`, factory floor pre-assertions).
@@ -174,7 +181,7 @@ Runner: Windows host/VM with Node LTS + pnpm (corepack enabled).
 - Unit: `pnpm -r test` → **2094 passed / 0 failed** (crypto 22, i18n 64, client 221+3 skip, ui 447, remote 234, desktop 1106).
 - Static: `pnpm -r typecheck` exit 0; `pnpm -r lint` exit 0.
 - E2E non-visual: 693 passed / 1 infra flake (`frame.spec.ts:64`, standalone 1.3s); v3 batch 562/562.
-- E2E visual: 16 pending snapshot refresh (G1).
+- E2E visual: 56 failed / 16 passed (72 total) — pending owner-approved refresh (G1).
 - Linux: `Warsha_0.4.1_amd64.deb` built from HEAD `35e2683d`, installed, launched under Xvfb (window 1200x800); GUI matrix 3 modes × 2 locales OK (en↔ar OCR-confirmed; `desktop.json` advanced persisted).
 - Independent reviewer: **VERDICT CLEAR** (14 INFO findings, 0 assertion weakening).
 
@@ -190,11 +197,11 @@ Runner: Windows host/VM with Node LTS + pnpm (corepack enabled).
 - `SettingsNav` layer radiogroup: roving tabindex + arrow keys (`39132789`).
 - e2e v3: 13 spec updates — fixtures (`PROJECT_GATE_FIXTURE`, `FACTORY_FIXTURE`, `PROJECT_FIXTURE`), secretary proposal shape `gate_approve`, `p2` `groups===1`, factory visual pre-assertions, developer label `Coder`.
 - Docs: `PROGRESS.md`/`DECISIONS.md` corrections; `D-RN-REVIEW-1`, `D-RN-E2E-V3-1/2`.
-- 885 files vs `main` (661 in `apps/desktop`, incl. snapshot baselines).
+- 887 files vs `main` (661 in `apps/desktop`, incl. snapshot baselines).
 
 **Testing**
 - `pnpm -r test`: 2094 passed / 0 failed; `pnpm -r typecheck` & `pnpm -r lint`: exit 0.
-- E2E: 693 passed / 1 infra flake; v3 batch 562/562; visual 16 pending G1.
+- E2E: 693 passed / 1 infra flake; v3 batch 562/562; visual 56 failed / 16 passed pending G1.
 - `Warsha_0.4.1_amd64.deb` rebuilt from HEAD `35e2683d`; installed; Xvfb window 1200x800; GUI 3 modes × 2 locales OK.
 - Independent review: CLEAR (0 assertion weakening).
 
