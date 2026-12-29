@@ -1,3 +1,9 @@
+## Round — Commit 3163bd78 audit + R0-4 count correction (2026-12-29)
+
+- **Commit `3163bd78` self-review:** diff matches claims (`PROGRESS.md` +16, `docs/.../R0-4-...md` +52 = 66 insertions); typo fixes confirmed (no `Sscript`/`moafter`/`類型`/`构建` remnants); all three files valid UTF-8; remaining CJK chars are pre-existing old rounds only (lines 1584/1740/1794–1795), untouched.
+- **R0-4 correction (انحراف نطاق الـcommit):** `5ea375a1..HEAD` is **12 commits** (was 11 when packet drafted — `3163bd78` itself added the packet). Scope pinned to `5ea375a1..3163bd78`; table now has all 12 rows matching `git log --format=%h --reverse 5ea375a1..3163bd78`; PROGRESS pointer updated 11→12.
+- **Checks:** `git diff --check` exit 0; `node scripts/check-engineering-policy.mjs` → 8 checks, 0 failures. No `--update-snapshots`, no `main`, no push, no publish; pre-existing modified/untracked untouched.
+
 ## Round — Windows checklist script review + manual GUI test checklist (2026-12-29)
 
 - **Commit `3df7720c` self-review (stat matches claims):** `PROGRESS.md` +7, `scripts/windows-test-checklist.ps1` +101 = 108 insertions; commit local on `feat/e2e-v3-states`, no `main`, no push, no publish, no `--update-snapshots`.
@@ -15,7 +21,7 @@
 | 7 | Switch locale en↔ar mid-session via `warsha.locale`; all strings swap without breaking RTL/LTR (data-ar/data-en per D-RN-HEALTH-1756). / التبديل بين en/ar أثناء الجلسة عبر `warsha.locale`; كل السلاسل تُستبدل بدون كسر RTL/LTR (mechanism بيانات بـ data-ar/data-en). | All labels translated; text direction correct (RTL ar / LTR en). / كل العناوين مترجمة؛ اتجاه النص correct (RTL للعربية / LTR للإنجليزية). | Some strings untranslated / layout breaks in Arabic. / بعض السلاسل غير مترجمة / تعطل التصميم بالعربية. |
 | 8 | Repeat rows 1–7 for the `ar` locale from a clean launch. / تكرار الصفوف 1–7 للغة العربية من Launch نظيف. | All checks pass for ar. / تُمرَّج كل الفحوصات للعربية. | Any ar-specific failure. / أي فشل مخصص بالعربية. |
 - **Working tree classification (pre-existing, untouched):** 14 modified manifest/lock files (version bump 0.3.1→0.4.1, e.g. `Cargo.toml`, `package.json`, `tauri.conf.json`) + 68 untracked (`.agents/`, `.claude/`, `claude-code-verify-*.md`) — left alone.
-- **Independent branch review packet (external reviewer, G1/G2/G3 NOT executed):** `docs/zadloop/packets/R0-4-branch-review-feat-e2e-v3-states.md` — 11 commits `5ea375a1..HEAD`, risks (56 stale visual snapshots, 39 dependency vulnerabilities, 14 uncommitted manifests + 68 untracked files), untested (Windows build/install/GUI matrix, publish 0.4.2), gate status table, and reviewer recommendations.
+- **Independent branch review packet (external reviewer, G1/G2/G3 NOT executed):** `docs/zadloop/packets/R0-4-branch-review-feat-e2e-v3-states.md` — 12 commits `5ea375a1..3163bd78`, risks (56 stale visual snapshots, 39 dependency vulnerabilities, 14 uncommitted manifests + 68 untracked files), untested (Windows build/install/GUI matrix, publish 0.4.2), gate status table, and reviewer recommendations.
 
 ## Round — Visual snapshot failure review (56 failed / 16 passed) + dependency upgrade compatibility read-only check (2026-12-29)
 

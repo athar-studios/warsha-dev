@@ -1,9 +1,9 @@
 # حزمة مراجعة مستقلة — الفرع feat/e2e-v3-states
 
-**النطاق:** commits `5ea375a1` .. `HEAD` (11 commit) على `feat/e2e-v3-states`. نقطة الانطلاق مع `main` عند `4c546cf9`؛ `main` غير ملموسة، لا push، لا publish.
+**النطاق:** commits `5ea375a1` .. `3163bd78` (12 commit) على `feat/e2e-v3-states` — النطاق مثبَّت على `3163bd78` (آخر commit عند تدقيق هذه الحزمة؛ commits التوثيق اللاحقة خارجه). نقطة الانطلاق مع `main` عند `4c546cf9`؛ `main` غير ملموسة، لا push، لا publish.
 **المراجع:** PROGRESS.md، DECISIONS.md (D-RN-REVIEW-1، D-RN-GUI-DEB-1، D-RN-HEALTH-1756)، scripts/windows-test-checklist.ps1.
 
-## 1. الـ11 commits من 5ea375a1 إلى HEAD
+## 1. الـ12 commits من 5ea375a1 إلى 3163bd78
 
 | Commit | النوع | محتوى |
 |---|---|---|
@@ -18,6 +18,7 @@
 | `46ee85ce` | docs | تصحيح حجم Payload snapshots (≈2.09 MB)، خطة دفعات المراجعة (56)، ملخص قرار G1/G2/G3 |
 | `3df7720c` | docs | إرفاق سكريبت قائمة اختبار Windows + التحقق من روابط وثائق القرار |
 | `cbf9959f` | docs | إصلاح OS Guard في سكريبت Windows (PS 5.1 متوافق) + قائمة اختبار GUI اليدوية (3 أوضاع × en/ar) |
+| `3163bd78` | docs | توسيع قائمة اختبار GUI (جدول خطوات PASS/FAIL) + إضافة هذه الحزمة R0-4 نفسها (نطاق مثبَّت على 3163bd78) |
 
 ## 2. المخاطر (Risks)
 
