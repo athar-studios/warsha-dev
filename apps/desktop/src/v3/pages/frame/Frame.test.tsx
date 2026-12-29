@@ -457,6 +457,51 @@ describe('Frame component', () => {
     expect(root?.getAttribute('data-density')).toBe('comfortable');
   });
 
+  it('preserves a config-selected advanced mode on home instead of forcing simple', async () => {
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'get_config' && args?.key === 'app_mode') return 'advanced';
+        return undefined;
+      },
+    };
+
+    const { container } = await renderFrame({ locale: 'en', initialMode: 'simple' });
+
+    // The stored app_mode ('advanced') is applied on the home route and the
+    // home forcing must not revert it: the density stays compact.
+    await waitFor(() => {
+      const root = container.querySelector('.v3-frame-root');
+      expect(root?.getAttribute('data-density')).toBe('compact');
+    });
+  });
+
+  it('forces simple when arriving home from a mode-specific area', async () => {
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'get_config' && args?.key === 'app_mode') return 'simple';
+        return undefined;
+      },
+    };
+
+    const { container } = await renderFrame({ locale: 'en', initialPath: '/factory' });
+
+    // The factory area sets the mode to factory (compact density).
+    await waitFor(() => {
+      const root = container.querySelector('.v3-frame-root');
+      expect(root?.getAttribute('data-density')).toBe('compact');
+    });
+
+    // Arriving home from factory must force the mode back to simple.
+    act(() => {
+      window.location.hash = '#/';
+      window.dispatchEvent(new Event('hashchange'));
+    });
+    await waitFor(() => {
+      const root = container.querySelector('.v3-frame-root');
+      expect(root?.getAttribute('data-density')).toBe('comfortable');
+    });
+  });
+
   it('wires ToastProvider to U2 notify() for error and success notifications', async () => {
     await renderFrame({ locale: 'en' });
 

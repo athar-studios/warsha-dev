@@ -20,6 +20,32 @@ const TERMINAL_URL = '/p/proj-ui/r/run-code/terminal';
 /** The stream a case passes so the page reads the call and the ending. */
 const STREAM_FIXTURES = { 'runs.subscribe': { result: AGENT_TOOL_STREAM } } as const;
 
+/** The fixtures a simple project page needs to render its run's feed: the project
+ *  itself plus at least one run for `proj-ui` (the feed only shows for the current run). */
+const PROJECT_RUN_FIXTURES = {
+  'projects.get': {
+    result: {
+      id: 'proj-ui',
+      name: 'Warsha UI',
+      createdAt: '2026-10-01T08:00:00.000Z',
+      updatedAt: '2026-10-02T09:30:00.000Z',
+    },
+  },
+  'runs.list': {
+    result: [
+      {
+        id: 'run-code',
+        projectId: 'proj-ui',
+        stage: 'code',
+        status: 'completed',
+        startedAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T09:45:00.000Z',
+        run_mode: 'agent',
+      },
+    ],
+  },
+} as const;
+
 test.describe('Agent tool round trip (R-EXT-2)', () => {
   test('@non-visual the Terminal tab shows the call requested, then approved, then succeeded', async ({
     page,
@@ -72,7 +98,11 @@ test.describe('Agent tool round trip (R-EXT-2)', () => {
   test('@non-visual the simple project page shows the run ending and still hides the tool calls', async ({
     page,
   }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en', mode: 'simple', fixtures: STREAM_FIXTURES });
+    await openV3(page, '/p/proj-ui', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: { ...STREAM_FIXTURES, ...PROJECT_RUN_FIXTURES },
+    });
 
     await expect(page.getByText('Run finished: completed')).toBeVisible();
     // Simple mode never showed a tool call and still does not.

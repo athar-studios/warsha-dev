@@ -36,7 +36,30 @@ const NO_RUN_CONTROLS_HEALTH = {
 
 /** Shared fixture for project pages (/p/proj-ui, /p/proj-store): project, runs, gates, health,
  * artifacts, budget, preview, and run events — everything the page hooks read on mount. */
+const RUN_CODE = {
+  id: 'run-code',
+  projectId: 'proj-ui',
+  stage: 'code',
+  status: 'running',
+  startedAt: '2026-10-05T08:00:00.000Z',
+  updatedAt: '2026-10-05T09:45:00.000Z',
+  run_mode: 'agent',
+} as const;
+
+const RUN_GATE_A = {
+  id: 'run-gate-a',
+  projectId: 'proj-store',
+  stage: 'gate_a',
+  status: 'awaiting_gate',
+  startedAt: '2026-10-05T08:00:00.000Z',
+  updatedAt: '2026-10-05T09:00:00.000Z',
+  run_mode: 'plan',
+} as const;
+
 const PROJECT_FIXTURE = {
+  // No interview in progress for these fixtures, so the Secretary interview sheet does not
+  // auto-open on entry and its scrim never intercepts the page's own action clicks.
+  'interview.status': { result: null },
   'projects.get': {
     result: {
       id: 'proj-ui',
@@ -46,26 +69,7 @@ const PROJECT_FIXTURE = {
     },
   },
   'runs.list': {
-    result: [
-      {
-        id: 'run-code',
-        projectId: 'proj-ui',
-        stage: 'code',
-        status: 'running',
-        startedAt: '2026-10-05T08:00:00.000Z',
-        updatedAt: '2026-10-05T09:45:00.000Z',
-        run_mode: 'agent',
-      },
-      {
-        id: 'run-gate-a',
-        projectId: 'proj-store',
-        stage: 'gate_a',
-        status: 'awaiting_gate',
-        startedAt: '2026-10-05T08:00:00.000Z',
-        updatedAt: '2026-10-05T09:00:00.000Z',
-        run_mode: 'plan',
-      },
-    ],
+    result: [RUN_CODE, RUN_GATE_A],
   },
   'gates.list': {
     result: [{ stage: 'gate_a', state: { state: 'pending' } }],
@@ -92,6 +96,13 @@ const PROJECT_FIXTURE = {
   'runs.events': {
     result: [],
   },
+} as const;
+
+/** Like PROJECT_FIXTURE but with the gate run first so pickCurrentRun lands on run-gate-a
+ * (stage gate_a, awaiting_gate) — needed for the /p/proj-store gate cases. */
+const PROJECT_GATE_FIXTURE = {
+  ...PROJECT_FIXTURE,
+  'runs.list': { result: [RUN_GATE_A, RUN_CODE] },
 } as const;
 
 const LOCALES = ['ar', 'en'] as const;
@@ -146,7 +157,7 @@ test.describe('Project journeys', () => {
   test('shows ONE decision card when a gate awaits at current stage with no request-changes/reject visible, and approve calls gates.approve then runs.advance', async ({
     page,
   }) => {
-    await openV3(page, '/p/proj-store', { lang: 'en', mode: 'simple', fixtures: PROJECT_FIXTURE });
+    await openV3(page, '/p/proj-store', { lang: 'en', mode: 'simple', fixtures: PROJECT_GATE_FIXTURE });
 
     const card = page.locator('[data-testid="project-decision-card"]');
     await expect(card).toHaveCount(1);
@@ -229,7 +240,7 @@ test.describe('Project journeys', () => {
 
 test.describe('Project action ids', () => {
   test('project.gate.approve approves gate and advances run', async ({ page }) => {
-    await openV3(page, '/p/proj-store', { lang: 'en', fixtures: PROJECT_FIXTURE });
+    await openV3(page, '/p/proj-store', { lang: 'en', fixtures: PROJECT_GATE_FIXTURE });
     await act(page, 'project.gate.approve');
     await expectRpc(page, 'gates.approve', { run_id: 'run-gate-a', stage: 'gate_a' });
     await expectRpc(page, 'runs.advance', { run_id: 'run-gate-a' });
@@ -240,7 +251,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_GATE_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.changes.open');
     await expect(page.locator('[data-testid="project-changes-textarea"] textarea')).toBeVisible();
@@ -251,7 +262,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_GATE_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.changes.open');
     await page.locator('[data-testid="project-changes-textarea"] textarea').fill('Revise spec');
@@ -268,7 +279,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_GATE_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.reject.open');
     await expect(page.locator('[data-testid="project-reject-dialog"]')).toBeVisible();
@@ -279,7 +290,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { ...PROJECT_FIXTURE, health: RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_GATE_FIXTURE, health: RUN_CONTROLS_HEALTH },
     });
     await act(page, 'project.gate.reject.open');
     await page.locator('[data-testid="project-reject-reason"] textarea').fill('Scope mismatch');
@@ -293,18 +304,21 @@ test.describe('Project action ids', () => {
 
   test('project.preview.start starts live preview', async ({ page }) => {
     await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
-    // Close the Secretary interview sheet if it auto-opened via interview.status (its scrim blocks clicks)
-    const secretarySheet = page.locator('[data-testid="project-secretary-sheet"]');
-    if (await secretarySheet.isVisible().catch(() => false)) {
-      await page.keyboard.press('Escape');
-      await expect(secretarySheet).toBeHidden();
-    }
     await act(page, 'project.preview.start');
     await expectRpc(page, 'preview.start', { project_id: 'proj-ui', command: 'pnpm dev' });
   });
 
   test('project.preview.stop stops active preview', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'en', fixtures: PROJECT_FIXTURE });
+    // Do not fixture preview.status: the daemon answers "no preview yet" until start
+    // creates an entry, then `starting` — which is exactly what makes the stop
+    // button render after `project.preview.start`.
+    await openV3(page, '/p/proj-ui', {
+      lang: 'en',
+      fixtures: {
+        ...PROJECT_FIXTURE,
+        'preview.status': undefined,
+      },
+    });
     await act(page, 'project.preview.start');
     await expect(page.locator('[data-action="project.preview.stop"]')).toBeVisible();
     await act(page, 'project.preview.stop');
@@ -434,7 +448,7 @@ test.describe('Project action ids', () => {
   }) => {
     await openV3(page, '/p/proj-store', {
       lang: 'en',
-      fixtures: { ...PROJECT_FIXTURE, health: NO_RUN_CONTROLS_HEALTH },
+      fixtures: { ...PROJECT_GATE_FIXTURE, health: NO_RUN_CONTROLS_HEALTH },
     });
 
     await expect(page.locator('[data-action="project.gate.approve"]')).toBeVisible();
@@ -534,7 +548,15 @@ test.describe('Project accessibility (@a11y)', () => {
       test(`pending gate project axe AA clean and keyboard complete in ${locale} ${theme} @a11y`, async ({
         page,
       }) => {
-        await openV3(page, '/p/proj-store', { lang: locale, theme, mode: 'simple', fixtures: PROJECT_FIXTURE });
+        await openV3(page, '/p/proj-store', {
+          lang: locale,
+          theme,
+          mode: 'simple',
+          fixtures: PROJECT_GATE_FIXTURE,
+        });
+
+        // The audited page must actually be the pending-gate state, not the plain run.
+        await expect(page.locator('[data-testid="project-decision-card"]')).toBeVisible();
 
         const axe = await runAxe(page);
         expect(axe.violations, `axe found WCAG AA violations:\n${describeAxe(axe)}`).toEqual([]);
@@ -637,7 +659,9 @@ test.describe('Project visual baselines (@visual)', () => {
                             ],
                           },
                         }
-                      : PROJECT_FIXTURE,
+                      : state === 'gate'
+                        ? PROJECT_GATE_FIXTURE
+                        : PROJECT_FIXTURE,
             });
 
             if (state === 'error') {

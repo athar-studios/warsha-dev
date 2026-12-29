@@ -19,7 +19,20 @@ test('P2 bench rail windows a 130-run project and Show more reveals the next win
   await openV3(page, '/p/proj-ui/r/run-n0/overview', {
     lang: 'en',
     mode: 'advanced',
-    fixtures: { 'runs.list': { result: runs } },
+    fixtures: {
+      // One project group so the rail windows the same 130 runs once (G = 1 below).
+      'projects.list': {
+        result: [
+          {
+            id: 'proj-ui',
+            name: 'Warsha Bench Window',
+            createdAt: '2026-10-01T08:00:00.000Z',
+            updatedAt: '2026-10-05T09:45:00.000Z',
+          },
+        ],
+      },
+      'runs.list': { result: runs },
+    },
   });
   // The `runs.list` override answers every project with the same 130 runs, so each project group
   // windows independently: with G groups the rail mounts G x window rows.
@@ -27,6 +40,8 @@ test('P2 bench rail windows a 130-run project and Show more reveals the next win
   const buttons = page.locator('[data-testid="bench-rail"] [data-action="bench.runs.show_more"]');
   await expect(buttons.first()).toBeVisible();
   const groups = await buttons.count();
+  // The fixture answers exactly one project, so the rail windows the 130 runs exactly once.
+  expect(groups).toBe(1);
   expect(groups).toBeGreaterThan(0);
   await expect(rows).toHaveCount(50 * groups);
   await expect(buttons.first()).toContainText('50 of 130');

@@ -1,5 +1,68 @@
 import { expect, test } from '@playwright/test';
+
 import { openV3, expectRpc, rpcCalls } from './support';
+
+const PROJECTS = [
+  {
+    id: 'proj-ui',
+    name: 'متجر ورشة للأثاث المكتبي',
+    createdAt: '2026-10-01T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:45:00.000Z',
+  },
+  {
+    id: 'proj-store',
+    name: 'Warsha Store',
+    createdAt: '2026-10-03T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:00:00.000Z',
+  },
+] as const;
+
+const PROJECT_RUNS = [
+  {
+    id: 'run-code',
+    projectId: 'proj-ui',
+    stage: 'code',
+    status: 'running',
+    startedAt: '2026-10-05T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:45:00.000Z',
+    run_mode: 'agent',
+  },
+  {
+    id: 'run-gate-a',
+    projectId: 'proj-store',
+    stage: 'gate_a',
+    status: 'awaiting_gate',
+    startedAt: '2026-10-05T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:00:00.000Z',
+    run_mode: 'plan',
+  },
+] as const;
+
+const PROJECT_GATES = [{ stage: 'gate_a', state: { state: 'pending' } }] as const;
+
+const PROJECT_BUDGET = {
+  project_id: 'proj-ui',
+  budget_cents: 1200,
+  spent_cents: 437,
+  remaining_cents: 763,
+} as const;
+
+/** Board fixture: projects.list (2 projects), runs.list filtered by projectId like the daemon,
+ * gates.list (gate_a pending), budget.show (proj-ui $4.37 spent). */
+const PROJECTS_FIXTURE = {
+  'projects.list': { result: PROJECTS },
+  'runs.list': {
+    result: (params: unknown) => {
+      const projectId =
+        typeof params === 'object' && params !== null && 'projectId' in params
+          ? String((params as { projectId?: unknown }).projectId)
+          : undefined;
+      return projectId ? PROJECT_RUNS.filter((run) => run.projectId === projectId) : PROJECT_RUNS;
+    },
+  },
+  'gates.list': { result: PROJECT_GATES },
+  'budget.show': { result: PROJECT_BUDGET },
+} as const;
 
 // Real shipped components, trusted browser interactions, credential-free RPC fixtures.
 test('Round14 model catalog survives reload, filters and adds multiple fetched models', async ({
@@ -143,14 +206,14 @@ test('Round14 engine command preview, live logs, and reprobe', async ({ page }) 
 });
 
 test('Round14 global Home leaves cross-project decisions in the Inbox only', async ({ page }) => {
-  await openV3(page, '/', { lang: 'en' });
+  await openV3(page, '/', { lang: 'en', fixtures: PROJECTS_FIXTURE });
   await expect(page.locator('[data-testid="home-projects-section"]')).toBeVisible();
   await expect(page.locator('[data-testid="home-inbox-banner"]')).toHaveCount(0);
   await expect(page.locator('[data-action="home.needs-you.open"]')).toHaveCount(0);
 });
 
 test('Round14 rejected gate resumes with feedback instead of a dead end', async ({ page }) => {
-  await openV3(page, '/inbox', { lang: 'en' });
+  await openV3(page, '/inbox', { lang: 'en', fixtures: PROJECTS_FIXTURE });
   await page.locator('[data-action="inbox.decision.open"]').first().click();
   await page
     .locator('[data-testid="inbox-reject-reason"] textarea')
@@ -206,6 +269,7 @@ test('Round14 decision controls remain visible, panel resizes and dismissal does
   await openV3(page, '/inbox', {
     lang: 'en',
     fixtures: {
+      ...PROJECTS_FIXTURE,
       health: {
         result: {
           status: 'ok',

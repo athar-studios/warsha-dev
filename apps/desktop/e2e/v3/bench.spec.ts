@@ -51,6 +51,37 @@ const NO_RUN_CONTROLS_HEALTH = {
 const BENCH_URL = '/p/proj-ui/r/run-code/overview';
 const GATE_WAITING_URL = '/p/proj-store/r/run-gate-a/overview';
 
+/** The `proj-ui` project with its two runs, so the rail's `bench.run.select` actions exist:
+ *  `openV3`'s defaults answer `projects.list` and `runs.list` with `[]`, and the rail only
+ *  renders a run-select button for a run it got from the daemon. */
+const PROJ_UI_RUNS_FIXTURE = {
+  'projects.list': {
+    result: [{ id: 'proj-ui', name: 'UI Project' }],
+  },
+  'runs.list': {
+    result: [
+      {
+        id: 'run-code',
+        projectId: 'proj-ui',
+        stage: 'code',
+        status: 'running',
+        startedAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T09:45:00.000Z',
+        run_mode: 'agent',
+      },
+      {
+        id: 'run-research',
+        projectId: 'proj-ui',
+        stage: 'research',
+        status: 'completed',
+        startedAt: '2026-10-05T08:00:00.000Z',
+        updatedAt: '2026-10-05T10:00:00.000Z',
+        run_mode: 'agent',
+      },
+    ],
+  },
+} as const;
+
 const TABS = [
   'overview',
   'plan',
@@ -218,7 +249,7 @@ test.describe('Workbench (U4) — Action ID contracts', () => {
   });
 
   test('action: bench.run.select switches active run', async ({ page }) => {
-    await openV3(page, BENCH_URL, { mode: 'advanced' });
+    await openV3(page, BENCH_URL, { mode: 'advanced', fixtures: PROJ_UI_RUNS_FIXTURE });
     await act(page, 'bench.run.select', { nth: 1 });
     await expect(page).toHaveURL(/#\/p\/proj-ui\/r\/run-research\/overview/);
   });
@@ -594,7 +625,12 @@ test.describe('Narrow Workbench (below 768px)', () => {
   test('bench.rail.open moves the rail into a Sheet, and a run choice closes it', async ({
     page,
   }) => {
-    await openV3(page, BENCH_URL, { lang: 'en', mode: 'advanced', viewport: PHONE });
+    await openV3(page, BENCH_URL, {
+      lang: 'en',
+      mode: 'advanced',
+      viewport: PHONE,
+      fixtures: PROJ_UI_RUNS_FIXTURE,
+    });
 
     // The rail left the layout: it is neither painted nor reachable beside the screen at 390.
     await expect(page.locator('[data-testid="bench-rail"]')).toHaveCount(0);

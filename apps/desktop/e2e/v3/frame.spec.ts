@@ -12,6 +12,45 @@ import { act, expectRpc, openV3, auditViewportFit, describeViewportFit, viewport
 
 const LOCALES = ['ar', 'en'] as const;
 const THEMES = ['light', 'dark'] as const;
+
+// Prevents the Secretary interview sheet (sheet scrim) from auto-showing and
+// intercepting pointer events on the project switcher trigger.
+const NO_INTERVIEW = { 'interview.status': { result: null } };
+
+const PROJECTS = [
+  { id: 'proj-ui', name: 'متجر ورشة للأثاث المكتبي', createdAt: '2026-10-01T08:00:00.000Z', updatedAt: '2026-10-05T09:45:00.000Z' },
+  { id: 'proj-store', name: 'Warsha Store', createdAt: '2026-10-03T08:00:00.000Z', updatedAt: '2026-10-05T09:00:00.000Z' },
+] as const;
+
+const PROJECT_RUNS = [
+  { id: 'run-code', projectId: 'proj-ui', stage: 'code', status: 'running', startedAt: '2026-10-05T08:00:00.000Z', updatedAt: '2026-10-05T09:45:00.000Z', run_mode: 'agent' },
+  { id: 'run-gate-a', projectId: 'proj-store', stage: 'gate_a', status: 'awaiting_gate', startedAt: '2026-10-05T08:00:00.000Z', updatedAt: '2026-10-05T09:00:00.000Z', run_mode: 'plan' },
+] as const;
+
+const PROJECT_GATES = [{ stage: 'gate_a', state: { state: 'pending' } }] as const;
+
+const FRAME_FIXTURE = {
+  ...NO_INTERVIEW,
+  'projects.list': { result: PROJECTS },
+};
+
+const FRAME_INBOX_FIXTURE = {
+  ...FRAME_FIXTURE,
+  'runs.list': {
+    result: (params: unknown) => {
+      const entry =
+        typeof params === 'object' && params !== null
+          ? ((params as Record<string, unknown>).projectId ??
+            (params as Record<string, unknown>).project_id)
+          : undefined;
+      const projectId = typeof entry === 'string' ? entry : null;
+      return projectId
+        ? PROJECT_RUNS.filter((run) => run.projectId === projectId)
+        : PROJECT_RUNS;
+    },
+  },
+  'gates.list': { result: PROJECT_GATES },
+};
 const VIEWPORTS = [
   { width: 1280, height: 800, name: '1280x800' },
   { width: 390, height: 844, name: '390x844' },
@@ -23,7 +62,7 @@ const VIEWPORTS = [
 
 test.describe('Frame journeys', () => {
   test('project switcher navigates across projects and creates new project', async ({ page }) => {
-    await openV3(page, '/p/proj-ui', { lang: 'ar' });
+    await openV3(page, '/p/proj-ui', { lang: 'ar', fixtures: FRAME_FIXTURE });
 
     // Displays the project name (never raw UUID)
     await expect(page.locator('[data-action="frame.project.open"]')).toContainText(
@@ -86,7 +125,7 @@ test.describe('Frame journeys', () => {
   }) => {
     // Harness has proj-store with run-gate-a at stage: 'gate_a' (1 pending gate at current stage),
     // and proj-ui with run-code at stage: 'code' (not a gate stage). Total should be 1.
-    await openV3(page, '/', { lang: 'en' });
+    await openV3(page, '/', { lang: 'en', fixtures: FRAME_INBOX_FIXTURE });
     const inboxBtn = page.locator('[data-action="frame.inbox.open"]');
     await expect(inboxBtn).toHaveAttribute('aria-label', 'Decisions waiting: 1');
     await expect(page.locator('.v3-frame-inbox-badge')).toHaveText('1');
@@ -97,6 +136,7 @@ test.describe('Frame journeys', () => {
     await openV3(page, '/', {
       lang: 'en',
       fixtures: {
+        ...FRAME_INBOX_FIXTURE,
         'runs.list': {
           result: (params: unknown) => {
             const projectId =
@@ -178,14 +218,14 @@ test.describe('Frame action ids', () => {
   });
 
   test('frame.project.switch switches project and updates URL', async ({ page }) => {
-    await openV3(page, '/');
+    await openV3(page, '/', { fixtures: FRAME_FIXTURE });
     await act(page, 'frame.project.open');
     await act(page, 'frame.project.switch', { nth: 1 });
     await expect(page).toHaveURL(/#\/p\/proj-store/);
   });
 
   test('frame.project.new navigates to root composer', async ({ page }) => {
-    await openV3(page, '/p/proj-ui');
+    await openV3(page, '/p/proj-ui', { fixtures: NO_INTERVIEW });
     await act(page, 'frame.project.open');
     await act(page, 'frame.project.new');
     await expect(page).toHaveURL(/#\//);

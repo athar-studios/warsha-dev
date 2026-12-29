@@ -38,6 +38,18 @@ async function runningAnimations(page: Page, selector: string): Promise<string[]
   }, selector);
 }
 
+/** The run `proj-store` is waiting on `gate_a` for: the Stepper case approves that gate, so the
+ * page needs the run and its pending gate to render the decision card at all. */
+const GATE_RUN = {
+  id: 'run-gate-a',
+  projectId: 'proj-store',
+  stage: 'gate_a',
+  status: 'awaiting_gate',
+  startedAt: '2026-10-05T08:00:00.000Z',
+  updatedAt: '2026-10-05T09:00:00.000Z',
+  run_mode: 'plan',
+} as const;
+
 test.describe('polish v3 — motion (R-UI-3 D1, E1)', () => {
   test('reduced motion leaves the Sheet and the Stepper static', async ({ page }) => {
     // `openV3` emulates `reducedMotion: reduce`, and the kill-switch is removed below, so the only rule
@@ -53,7 +65,19 @@ test.describe('polish v3 — motion (R-UI-3 D1, E1)', () => {
     expect(await runningAnimations(page, '.w-sheet-scrim')).toEqual([]);
 
     // A stage that becomes `done` runs w-step-done; under reduce the marker stays put.
-    await openV3(page, '/p/proj-store', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/p/proj-store', {
+      lang: 'en',
+      mode: 'simple',
+      fixtures: {
+        // The stub's `interview.status` answer opens the Secretary sheet, whose scrim swallows the
+        // click below — answer "no interview" instead.
+        'interview.status': { result: null },
+        // The stub board answers no run for this project, and without one neither the stepper's
+        // gate state nor `project.gate.approve` exists on the page.
+        'runs.list': { result: [GATE_RUN] },
+        'gates.list': { result: [{ stage: 'gate_a', state: { state: 'pending' } }] },
+      },
+    });
     await dropHarnessMotionKill(page);
     await expect(page.getByTestId('project-stepper')).toBeVisible();
     expect(await computedAnimationName(page, '.w-stepper__bar')).toBe('none');
@@ -67,17 +91,22 @@ test.describe('polish v3 — motion (R-UI-3 D1, E1)', () => {
   test('reduced motion leaves the spinner, the skeleton and the indeterminate bar static', async ({
     page,
   }) => {
-    // The budget save is held pending by a stalled `preferences.record`, so the button keeps its spinner.
-    await openV3(page, '/settings/general', {
+    // The project permissions save is held pending by a stalled `permissions.project.set`, so the
+    // sheet's save button keeps its spinner (the default-budget save no longer makes a daemon call
+    // at all — it writes the shell's own config file, so no stub can hold it).
+    await openV3(page, '/p/proj-ui', {
       lang: 'en',
       mode: 'simple',
-      fixtures: { 'preferences.record': { delayMs: 30000 } },
+      fixtures: {
+        'interview.status': { result: null },
+        'permissions.project.set': { delayMs: 30000 },
+      },
     });
     await dropHarnessMotionKill(page);
 
-    const budgetInput = page.locator('[data-testid="general-default-budget-input"] input');
-    await budgetInput.fill('50');
-    await act(page, 'settings.budget-default.save');
+    await page.locator('[data-action="project.permissions.open"]').click();
+    await expect(page.getByTestId('project-permissions-sheet')).toBeVisible();
+    await act(page, 'project.permissions.save');
     await expect(page.locator('.w-spinner svg').first()).toBeVisible();
     expect(await computedAnimationName(page, '.w-spinner svg')).toBe('none');
     expect(await runningAnimations(page, '.w-spinner svg')).toEqual([]);

@@ -17,6 +17,68 @@ const VIEWPORTS = [
   { width: 390, height: 844, name: '390x844' },
 ] as const;
 
+const PROJECTS = [
+  {
+    id: 'proj-ui',
+    name: 'متجر ورشة للأثاث المكتبي',
+    createdAt: '2026-10-01T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:45:00.000Z',
+  },
+  {
+    id: 'proj-store',
+    name: 'Warsha Store',
+    createdAt: '2026-10-03T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:00:00.000Z',
+  },
+] as const;
+
+const PROJECT_RUNS = [
+  {
+    id: 'run-code',
+    projectId: 'proj-ui',
+    stage: 'code',
+    status: 'running',
+    startedAt: '2026-10-05T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:45:00.000Z',
+    run_mode: 'agent',
+  },
+  {
+    id: 'run-gate-a',
+    projectId: 'proj-store',
+    stage: 'gate_a',
+    status: 'awaiting_gate',
+    startedAt: '2026-10-05T08:00:00.000Z',
+    updatedAt: '2026-10-05T09:00:00.000Z',
+    run_mode: 'plan',
+  },
+] as const;
+
+const PROJECT_GATES = [{ stage: 'gate_a', state: { state: 'pending' } }] as const;
+
+const PROJECT_BUDGET = {
+  project_id: 'proj-ui',
+  budget_cents: 1200,
+  spent_cents: 437,
+  remaining_cents: 763,
+} as const;
+
+/** Full board fixture for /projects: projects.list (2 projects), runs.list filtered by
+ * project_id like the daemon, gates.list (gate_a pending), budget.show (proj-ui $4.37 spent). */
+const PROJECTS_FIXTURE = {
+  'projects.list': { result: PROJECTS },
+  'runs.list': {
+    result: (params: unknown) => {
+      const projectId =
+        typeof params === 'object' && params !== null && 'projectId' in params
+          ? String((params as { projectId?: unknown }).projectId)
+          : undefined;
+      return projectId ? PROJECT_RUNS.filter((run) => run.projectId === projectId) : PROJECT_RUNS;
+    },
+  },
+  'gates.list': { result: PROJECT_GATES },
+  'budget.show': { result: PROJECT_BUDGET },
+} as const;
+
 // ---------------------------------------------------------------------------
 // Journeys
 // ---------------------------------------------------------------------------
@@ -25,7 +87,7 @@ test.describe('Projects journeys', () => {
   test('renders project board with name, stage, spend, last activity, and filters via search', async ({
     page,
   }) => {
-    await openV3(page, '/projects', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/projects', { lang: 'en', mode: 'simple', fixtures: PROJECTS_FIXTURE });
 
     const grid = page.locator('[data-testid="projects-grid"]');
     await expect(grid).toBeVisible();
@@ -61,7 +123,7 @@ test.describe('Projects journeys', () => {
   });
 
   test('opens a project card and navigates to new project composer', async ({ page }) => {
-    await openV3(page, '/projects', { lang: 'ar', mode: 'simple' });
+    await openV3(page, '/projects', { lang: 'ar', mode: 'simple', fixtures: PROJECTS_FIXTURE });
 
     await act(page, 'projects.open', { nth: 0 });
     await expect(page).toHaveURL(/#\/p\/proj-ui/);
@@ -72,7 +134,7 @@ test.describe('Projects journeys', () => {
   });
 
   test('Advanced mode renders DataTable and sorts projects via projects.sort', async ({ page }) => {
-    await openV3(page, '/projects', { lang: 'en', mode: 'advanced' });
+    await openV3(page, '/projects', { lang: 'en', mode: 'advanced', fixtures: PROJECTS_FIXTURE });
 
     const table = page.locator('[data-testid="projects-table"]');
     await expect(table).toBeVisible();
@@ -173,7 +235,7 @@ test.describe('Projects journeys', () => {
 
 test.describe('Projects action ids', () => {
   test('projects.open navigates to /p/:id', async ({ page }) => {
-    await openV3(page, '/projects');
+    await openV3(page, '/projects', { fixtures: PROJECTS_FIXTURE });
     await act(page, 'projects.open', { nth: 0 });
     await expect(page).toHaveURL(/#\/p\//);
   });
@@ -185,14 +247,14 @@ test.describe('Projects action ids', () => {
   });
 
   test('projects.search filters the project board', async ({ page }) => {
-    await openV3(page, '/projects', { lang: 'en' });
+    await openV3(page, '/projects', { lang: 'en', fixtures: PROJECTS_FIXTURE });
     await page.locator('[data-testid="projects-search-input"]').fill('Warsha Store');
     await act(page, 'projects.search');
     await expect(page.locator('[data-action="projects.open"]')).toHaveCount(1);
   });
 
   test('projects.sort reorders project rows in Advanced mode', async ({ page }) => {
-    await openV3(page, '/projects', { lang: 'en', mode: 'advanced' });
+    await openV3(page, '/projects', { lang: 'en', mode: 'advanced', fixtures: PROJECTS_FIXTURE });
     const firstCell = page.locator('[data-testid="projects-table"] tbody tr').first().locator('td').first();
     await expect(firstCell).toContainText('متجر ورشة للأثاث المكتبي');
 
@@ -250,7 +312,7 @@ test.describe('Projects accessibility (@a11y)', () => {
   test('keyboard traversal through new project, search, and project cards @a11y', async ({
     page,
   }) => {
-    await openV3(page, '/projects', { lang: 'en', mode: 'simple' });
+    await openV3(page, '/projects', { lang: 'en', mode: 'simple', fixtures: PROJECTS_FIXTURE });
 
     // Tab through skip link and top bar items
     await page.keyboard.press('Tab'); // skip link
@@ -316,7 +378,7 @@ test.describe('Projects visual baselines (@visual)', () => {
                 ? { 'projects.list': { error: 'Daemon offline' } }
                 : isEmpty
                   ? { 'projects.list': { result: [] } }
-                  : {},
+                  : PROJECTS_FIXTURE,
             });
 
             if (isError) {
