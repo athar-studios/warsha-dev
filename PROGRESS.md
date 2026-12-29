@@ -1,3 +1,9 @@
+## Round — b1517168 audit + independent test-number verification (2026-12-29)
+
+- **Commit `b1517168` self-review:** stat matches report (`PROGRESS.md` +13/−6, 1 file); draft fixes visible in diff.
+- **Independent re-verification vs current HEAD:** `git diff main..HEAD --name-only | wc -l` → **887** (matches draft); test numbers cross-checked against PROGRESS.md source rounds — unit **2094/0** (crypto 22, i18n 64, client 221+3 skip, ui 447, remote 234, desktop 1106); non-visual **693 passed / 1 infra flake** (`frame.spec.ts:64`, effectively 694/0 on test content) + v3 batch **562/562**; visual **56 failed / 16 passed (72 total)**; deb 18,937,680 bytes SHA256 `3b3944442ed6b6953f2e0b71ed0cbc830c80301a5ffe56143736643c8c2f7842`; reviewer CLEAR (14 INFO, 0 assertion weakening). No discrepancies found — no further correction needed.
+- **Checks:** `git diff --check` exit 0; `node scripts/check-engineering-policy.mjs` → 8 checks, 0 failures. No `--update-snapshots`, no `main`, no push, no publish; pre-existing untouched.
+
 ## Round — Release-notes/PR draft reconciliation vs HEAD (2026-12-29)
 
 - **Commit `8ed229cc` self-review:** stat matches report (`PROGRESS.md` +8, `R0-4` +5/−2 = +10/−3); scope pinned to `5ea375a1..3163bd78`; table 12 rows matching `git log --format=%h --reverse 5ea375a1..3163bd78`.
