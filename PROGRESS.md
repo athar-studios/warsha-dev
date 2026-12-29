@@ -1,3 +1,32 @@
+## Round — Visual snapshot failure review (56 failed / 16 passed) + dependency upgrade compatibility read-only check (2026-12-29)
+
+- **Visual snapshot review (`pnpm playwright test --project=desktop --grep "@visual" project.spec.ts projects.spec.ts --workers=1`, NO `--update-snapshots`):** log `/tmp/visual-fail.log`. Result: **72 @visual tests, 56 failed / 16 passed, exit 1**. Cause in all failures: `expect(page).toHaveScreenshot(expected)` — stale snapshot mismatch (rendered output differs from committed baseline). No locator/timeout failures; it is purely visual baselines.
+
+Failed list — `apps/desktop/e2e/v3/project.spec.ts:631` ("Project visual baselines") — 24 failed (state × 2 viewports × 4 locales):
+
+| State | Viewports | Locales | Count | File group |
+|---|---|---|---|---|
+| `project failed` | 1280x800, 390x844 | ar dark, ar light, en dark, en light | 8 | project.spec.ts-snapshots/project-failed-*.png |
+| `project gate` | 1280x800, 390x844 | ar dark, ar light, en dark, en light | 8 | project.spec.ts-snapshots/project-gate-*.png |
+| `project ready` | 1280x800, 390x844 | ar dark, ar light, en dark, en light | 8 | project.spec.ts-snapshots/project-ready-*.png |
+
+Failed list — `apps/desktop/e2e/v3/projects.spec.ts:365` ("Projects visual baselines") — 32 failed:
+
+| State | Viewports | Locales | Count | File group |
+|---|---|---|---|---|
+| `projects advanced` | 1280x800, 390x844 | ar dark, ar light, en dark, en light | 8 | projects.spec.ts-snapshots/projects-advanced-*.png |
+| `projects empty` | 1280x800, 390x844 | ar dark, ar light, en dark, en light | 8 | projects.spec.ts-snapshots/projects-empty-*.png |
+| `projects error` | 1280x800, 390x844 | ar dark, ar light, en dark, en light | 8 | projects.spec.ts-snapshots/projects-error-*.png |
+| `projects ready` | 1280x800, 390x844 | ar dark, ar light, en dark, en light | 8 | projects.spec.ts-snapshots/projects-ready-*.png |
+
+The 16 `@visual` tests that passed = `project empty` + `project error` in project.spec.ts (16). The previously-tracked subset of **16** (`project gate` 8 + `projects advanced` 8) is contained above.
+
+**Estimated impact of snapshot refresh (not performed — owner gate G1 only):** 56 snapshot PNG files need regeneration (24 under `project.spec.ts-snapshots/`, 32 under `projects.spec.ts-snapshots/`). Baseline regeneration only — no source/test changes. Estimated PNG payload: low single-digit MBs total (each baseline is a rendered viewport screenshot). Risk of blindly refreshing: may mask genuine UI regressions from ToastProvider `aria-label`, SettingsNav roving arrows, or home-route rendering changes — owner should review diff images before approval.
+
+**Dependency upgrade compatibility (read-only — `package.json` + `pnpm-lock.yaml` inspected, NO install/update):** root `devDependencies`: `@playwright/test@1.49.1`, `vitest@^2.0.0`; workspace `devDependencies`: `vite@^5.4.0` (desktop/remote/ui), `vitest@^2.0.0` (desktop/remote/client/crypto/i18n/ui). Lockfile shows installed versions: `vite@5.4.x`, `vitest@2.1.9`, `@vitest/mocker@2.1.9`, `esbuild@0.21.5`, `terser@5.51.2`, `@playwright/test@1.49.1` (dev chain); runtime/transitive: `react-router@6.30.6`, `cross-spawn@7.0.6`, `semver@7.8.5`, `ws@8.22.0`, `minimatch@10.2.6`, `glob@11.1.0`, `tinypool@1.1.1`, `tmp@0.0.33`, `uuid@9.0.1`, `parse5@7.3.0`. All 16 vulnerable packages have patched versions available, but most runtime ones require **Major version bumps** (react-router 6→7, uuid 9→11, tinypool 1→2, vite 5→6, vitest 2→4, playwright 1.49→1.55, minimatch 10→11, glob 11→13, parse5 7→8, tmp 0→0.2) — not a simple `pnpm update`; breaking-change review needed before pinning. Proposed sequence: dev chain first (`vite ≥6.4.6`, `vitest ≥4.1.11`, `@vitest/mocker ≥4.1.12`, `esbuild ≥0.25.0`, `terser ≥5.51.3`, `playwright ≥1.55.1`), then runtime chain with per-package breaking-change review, then `pnpm audit` (expect 0), then `pnpm -r typecheck/lint/test` green, then deb rebuild. Owner decision on upgrade window — not blocked by G1/G2/G3.
+
+- **Constraints honored:** no `--update-snapshots`, no merge/push/publish, `main` untouched.
+
 ## Round — Secret candidates classification (17 matches) + vulnerability arrival table (39 findings) + upgrade plan proposal (2026-12-29)
 
 - **Secret candidates — read-only classification (`git diff main..feat/e2e-v3-states`, values NEVER printed, never copied):** combined pattern scan reported **17 pattern-family matches**; consistent line-level count **14 lines across 8 files** (some lines carry more than one family). No `ghp_*`, no `AKIA*`, no `sk-*`, no `private key`. Families and context:
