@@ -1,3 +1,51 @@
+## Round — Secret candidates classification (17 matches) + vulnerability arrival table (39 findings) + upgrade plan proposal (2026-12-29)
+
+- **Secret candidates — read-only classification (`git diff main..feat/e2e-v3-states`, values NEVER printed, never copied):** combined pattern scan reported **17 pattern-family matches**; consistent line-level count **14 lines across 8 files** (some lines carry more than one family). No `ghp_*`, no `AKIA*`, no `sk-*`, no `private key`. Families and context:
+
+| File | Pattern family | Matches | Context |
+|---|---|---|---|
+| `apps/desktop/e2e/v3/onboarding.spec.ts` | `api_key` + `password` | 6 (5 api_key + 1 password) | e2e spec — test/mock |
+| `apps/desktop/src/v3/pages/settings/sections/ModelsSection.test.tsx` | `api_key` | 2 | unit test — test/mock |
+| `packages/i18n/src/v3/en/onboarding.ts` | `api_key` | 1 | i18n catalog — UI string |
+| `packages/i18n/src/v3/ar/onboarding.ts` | `api_key` | 1 | i18n catalog — UI string |
+| `crates/warsha-providers/src/anthropic.rs` | `api_key` | 1 | production Rust source |
+| `apps/desktop/src/v3/data/rpcErrors.e2e.test.ts` | `api_key` | 1 | e2e test — test/mock |
+| `docker/entrypoint.sh` | `password` | 1 | deployment script — production |
+| `PROGRESS.md` | `password` | 1 | documentation (pattern list itself) |
+
+Assessment: 4 production-adjacent files (anthropic.rs, i18n catalogs x2, entrypoint.sh) need owner triage; 5 test/spec files are mock fixtures; PROGRESS.md match is its own documented pattern list. No secrets committed to any file tracked or untracked in this session.
+
+- **Vulnerability arrival table (`pnpm audit --json`, 39 findings = 36 unique advisories / 16 packages):** every package has patched versions available; no fix required yet — owner decision on upgrade window.
+
+| Package | Severities | Patched version(s) | Paths | Type |
+|---|---|---|---|---|
+| `vite` | moderate/high/low/critical | >=6.4.2, >=6.4.3, >=6.4.4, >=6.4.6 | 270 | dev (via vitest/vite-node) |
+| `semver` | moderate | >=5.7.3, >=6.3.2, >=7.8.6 | 288 | runtime (transitive) |
+| `esbuild` | moderate | >=0.25.0 | 84 | dev (via vite) |
+| `cross-spawn` | critical/high | >=7.1.0, >=7.1.1 | 108 | runtime |
+| `tinypool` | critical | >=2.1.1, >=2.1.2 | 14 | runtime (via vitest) |
+| `vitest` | critical/moderate | >=3.2.6, >=4.1.11 | 14 | dev |
+| `@vitest/mocker` | moderate | >=4.1.11, >=4.1.12 | 14 | dev |
+| `react-router` | moderate/high | >=7.18.0, >=7.18.3 | 8 | runtime |
+| `ws` | high | >=8.23.0 | 35 | runtime |
+| `terser` | moderate | >=5.51.3 | 31 | dev (via vite) |
+| `minimatch` | moderate | >=11.0.1, >=11.0.8 | 40 | runtime |
+| `tmp` | low/high | >=0.2.4, >=0.2.6 | 2 | runtime |
+| `uuid` | moderate | >=11.1.1 | 1 | runtime |
+| `parse5` | high | >=8.1.1 | 8 | runtime |
+| `glob` | moderate | >=13.0.7 | 3 | runtime |
+| `playwright` | high | >=1.55.1 | 1 | dev |
+
+- **Upgrade plan proposal (no install/update executed):**
+  1. Owner reviews table above; selects upgrade window.
+  2. `pnpm -r update vite@>=6.4.6 vitest@>=4.1.11 @vitest/mocker@>=4.1.12 esbuild@>=0.25.0 terser@>=5.51.3 playwright@>=1.55.1` (dev-only toolchain chain).
+  3. Review runtime deps: `react-router@>=7.18.3`, `cross-spawn@>=7.1.1`, `semver@>=7.8.6`, `ws@>=8.23.0`, `minimatch@>=11.0.8`, `tmp@>=0.2.6`, `uuid@>=11.1.1`, `parse5@>=8.1.1`, `glob@>=13.0.7`, `tinypool@>=2.1.2` — check which are direct deps in workspace `package.json`s before pinning.
+  4. Re-run `pnpm audit` → expect 0 (or only transitive-unpatchable leftovers).
+  5. Re-run `pnpm -r typecheck`, `pnpm -r lint`, `pnpm -r test` → must stay green.
+  6. Rebuild `.deb` from updated HEAD; re-verify Xvfb launch; then G1/G2/G3 owner gates before publish.
+
+- **Constraints honored:** no `--update-snapshots`, no merge/push/publish, `main` untouched.
+
 ## Round — Read-only security audit + manifest/untracked classification + Windows test checklist (2026-12-29)
 
 - **Secrets scan (read-only, `git diff main..feat/e2e-v3-states`, values withheld):** concrete-value patterns `ghp_*/AKIA*/sk-*/private key/api key=/password=` → **17 candidate matches** (values NOT printed). Majority likely mock/test tokens in e2e specs; flagged for owner triage, not printed. No secrets/PII printed in this session.
