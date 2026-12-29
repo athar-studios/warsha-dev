@@ -21,7 +21,31 @@ Failed list — `apps/desktop/e2e/v3/projects.spec.ts:365` ("Projects visual bas
 
 The 16 `@visual` tests that passed = `project empty` + `project error` in project.spec.ts (16). The previously-tracked subset of **16** (`project gate` 8 + `projects advanced` 8) is contained above.
 
-**Estimated impact of snapshot refresh (not performed — owner gate G1 only):** 56 snapshot PNG files need regeneration (24 under `project.spec.ts-snapshots/`, 32 under `projects.spec.ts-snapshots/`). Baseline regeneration only — no source/test changes. Estimated PNG payload: low single-digit MBs total (each baseline is a rendered viewport screenshot). Risk of blindly refreshing: may mask genuine UI regressions from ToastProvider `aria-label`, SettingsNav roving arrows, or home-route rendering changes — owner should review diff images before approval.
+**Estimated impact of snapshot refresh (not performed — owner gate G1 only):** 56 snapshot PNG files need regeneration (24 under `project.spec.ts-snapshots/`, 32 under `projects.spec.ts-snapshots/`). Baseline regeneration only — no source/test changes. Verified on disk: 1.08 MB (24 project files) + 1.01 MB (32 projects files) = **≈2.09 MB total** (72 PNG files exist across both dirs — 40 project + 32 projects; 56 of them stale). Risk of blindly refreshing: may mask genuine UI regressions from ToastProvider `aria-label`, SettingsNav roving arrows, or home-route rendering changes — owner should review diff images before approval.
+
+### Batch review plan — 56 stale snapshots grouped by state → locale → viewport
+
+Each state batch = 8 snapshots: viewports `{1280x800, 390x844}` × locale/theme `{en-dark, en-light, ar-dark, ar-light}`. Recommended review order for owner approval before any regeneration:
+
+| Priority | Batch | Count | Rationale | Review order within batch |
+|---|---|---|---|---|
+| 1 | `project gate` | 8 | Core user flow; previously-tracked subset | en-light → en-dark → ar-light → ar-dark; 1280x800 then 390x844 |
+| 2 | `projects advanced` | 8 | Core user flow; previously-tracked subset | same as above |
+| 3 | `project ready` + `projects ready` | 16 | Happy-path run state | project ready first, then projects ready |
+| 4 | `project failed` + `projects error` | 16 | Degraded/error states | project failed first, then projects error |
+| 5 | `projects empty` | 8 | Empty state | same locale/viewport order |
+
+Total = 8 + 8 + 16 + 16 + 8 = **56**. Review English first, then Arabic (RTL check last); viewports ascending within each state.
+
+### Single decision summary — gates G1 / G2 / G3
+
+| Gate | Exact requirement from owner | Effect of choice |
+|---|---|---|
+| **G1 Snapshot refresh** | Approve regeneration of the 56 baselines after reviewing batches 1–5 diff images (no `--update-snapshots` without this approval) | Approve → visual suite green; genuine regressions remain visible. Refuse/skip → 56 @visual tests stay failed; branch not release-ready on visual axis |
+| **G2 Windows test** | Run Windows test checklist (installer build MSI/NSIS from `apps/desktop`, GUI matrix 3 modes × en/ar, e2e non-visual on Windows) | Approve → cross-platform confidence before publish. Skip → Linux-only confidence; Windows regressions possible post-release |
+| **G3 Merge/publish 0.4.2** | Approve merge `feat/e2e-v3-states` → `main` and publish release tag with deb/msi/nsis artifacts | Approve → 0.4.2 ships to users (requires G1+G2 green + dependency decision on the 39 vulnerabilities first). Skip → no 0.4.2 release; deb remains 0.4.1 from HEAD |
+
+Dependency upgrade decision (39 vulnerabilities, 16 packages) is also owner-gated but tracked separately below; it should be resolved before G3 publish, not after.
 
 **Dependency upgrade compatibility (read-only — `package.json` + `pnpm-lock.yaml` inspected, NO install/update):** root `devDependencies`: `@playwright/test@1.49.1`, `vitest@^2.0.0`; workspace `devDependencies`: `vite@^5.4.0` (desktop/remote/ui), `vitest@^2.0.0` (desktop/remote/client/crypto/i18n/ui). Lockfile shows installed versions: `vite@5.4.x`, `vitest@2.1.9`, `@vitest/mocker@2.1.9`, `esbuild@0.21.5`, `terser@5.51.2`, `@playwright/test@1.49.1` (dev chain); runtime/transitive: `react-router@6.30.6`, `cross-spawn@7.0.6`, `semver@7.8.5`, `ws@8.22.0`, `minimatch@10.2.6`, `glob@11.1.0`, `tinypool@1.1.1`, `tmp@0.0.33`, `uuid@9.0.1`, `parse5@7.3.0`. All 16 vulnerable packages have patched versions available, but most runtime ones require **Major version bumps** (react-router 6→7, uuid 9→11, tinypool 1→2, vite 5→6, vitest 2→4, playwright 1.49→1.55, minimatch 10→11, glob 11→13, parse5 7→8, tmp 0→0.2) — not a simple `pnpm update`; breaking-change review needed before pinning. Proposed sequence: dev chain first (`vite ≥6.4.6`, `vitest ≥4.1.11`, `@vitest/mocker ≥4.1.12`, `esbuild ≥0.25.0`, `terser ≥5.51.3`, `playwright ≥1.55.1`), then runtime chain with per-package breaking-change review, then `pnpm audit` (expect 0), then `pnpm -r typecheck/lint/test` green, then deb rebuild. Owner decision on upgrade window — not blocked by G1/G2/G3.
 
