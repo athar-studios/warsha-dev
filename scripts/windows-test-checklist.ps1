@@ -6,7 +6,9 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-if ($IsWindows -ne $true) {
+# OS guard: $env:OS works on both Windows PowerShell 5.1 and PowerShell 7+
+# ($IsWindows is undefined on 5.1 and would trip Set-StrictMode).
+if ($env:OS -ne 'Windows_NT') {
     Write-Host "ABORT: this script must run on Windows (PowerShell)." -ForegroundColor Red
     exit 1
 }
@@ -41,6 +43,7 @@ function Run-Step {
 
 # ---- Environment guards ----
 Write-Host "Guard: confirm on branch feat/e2e-v3-states, main untouched" -ForegroundColor Magenta
+Run-Step "verify branch feat/e2e-v3-states exists locally" "git rev-parse --verify feat/e2e-v3-states"
 Run-Step "git checkout feat/e2e-v3-states" "git checkout feat/e2e-v3-states"
 
 # ---- Step 1: install deps (frozen lockfile, no registry changes) ----

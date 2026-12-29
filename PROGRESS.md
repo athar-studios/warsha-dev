@@ -1,3 +1,10 @@
+## Round — Windows checklist script review + manual GUI test checklist (2026-12-29)
+
+- **Commit `3df7720c` self-review (stat matches claims):** `PROGRESS.md` +7, `scripts/windows-test-checklist.ps1` +101 = 108 insertions; commit local on `feat/e2e-v3-states`, no `main`, no push, no publish, no `--update-snapshots`.
+- **Sscript compatibility fix (same file):** guard changed from `$IsWindows -ne $true` (undefined on Windows PowerShell 5.1; would trip `Set-StrictMode`) to `$env:OS -ne 'Windows_NT'`; added `git rev-parse --verify feat/e2e-v3-states` guard before checkout.
+- **Manual GUI test checklist (3 modes: `simple` / `factory` / `developers`; × en/ar):** (a) Launch Warsha (~1200x800); home renders in default locale. (b) Toggle modes via segmented control (roving `aria-checked`); `simple` initial. (c) Navigate home → factory → developers; back home resets mode to `simple` (Frame.tsx guard). (d) Persistence: `desktop.json` `app_mode` survives exit/reopen (D-RN-GUI-DEB-1); i18n mechanism stays data-ar/data-en (D-RN-HEALTH-1756), `warsha.locale` switch en↔ar mid-session swaps all strings without breaking RTL/LTR. (e) Repeat for the `ar` locale from a clean launch.
+- **Working tree classification (pre-existing, untouched):** 14 modified manifest/lock files (version bump 0.3.1→0.4.1, e.g. `Cargo.toml`, `package.json`, `tauri.conf.json`) + 68 untracked (`.agents/`, `.claude/`, `claude-code-verify-*.md`) — left alone.
+
 ## Round — Visual snapshot failure review (56 failed / 16 passed) + dependency upgrade compatibility read-only check (2026-12-29)
 
 - **Visual snapshot review (`pnpm playwright test --project=desktop --grep "@visual" project.spec.ts projects.spec.ts --workers=1`, NO `--update-snapshots`):** log `/tmp/visual-fail.log`. Result: **72 @visual tests, 56 failed / 16 passed, exit 1**. Cause in all failures: `expect(page).toHaveScreenshot(expected)` — stale snapshot mismatch (rendered output differs from committed baseline). No locator/timeout failures; it is purely visual baselines.
