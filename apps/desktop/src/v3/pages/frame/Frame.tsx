@@ -144,13 +144,21 @@ export function Frame({ children }: FrameProps): React.ReactElement {
     }
   }, [setMode]);
 
-  // Keep mode in sync when route changes to a mode-specific area
+  // Keep mode in sync when route changes to a mode-specific area. The home
+  // forcing applies only when the route *arrives* at home from another area
+  // (factory/developers) — not on the home render right after the route settled,
+  // not when the stored app_mode has just been applied, and not when the user
+  // toggles the mode on home. Otherwise a config-selected or user-selected mode
+  // on home would be reverted every render.
+  const previousAreaRef = useRef<unknown>(null);
   useEffect(() => {
+    const previousArea = previousAreaRef.current;
+    previousAreaRef.current = area;
     if (area === 'factory' && mode !== 'factory') {
       setMode('factory');
     } else if (area === 'developers' && mode !== 'developers') {
       setMode('developers');
-    } else if (area === 'home' && mode !== 'simple') {
+    } else if (area === 'home' && previousArea !== 'home' && mode !== 'simple') {
       setMode('simple');
     }
   }, [area, mode, setMode]);
