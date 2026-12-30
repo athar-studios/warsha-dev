@@ -16,6 +16,28 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — Translation key parity ar↔en for apps/remote (watchdog-1152, 2026-12-30)
+
+Read-only review of `packages/i18n/src/v3/{ar,en}` locale files (consumed by apps/remote via `@warsha/i18n`):
+
+| Check | Result |
+|---|---|
+| Locale files compared | 15 files identical on both sides (bench, code, common, debug, developers, factory, frame, home, inbox, onboarding, project, projects, secretary, settings, startup) |
+| Keys per language | ar = 1424, en = 1424 |
+| Keys in ar missing in en | **0** |
+| Keys in en missing in ar | **0** |
+| Missing files either direction | none |
+
+**Result: ar and en catalogs are perfectly balanced — no missing key in either direction. No fix needed.**
+
+Secondary check — literal `t('...')` keys used in `apps/remote/src` (non-test files) against the merged catalogs (`translate()` falls back to returning the raw key when missing):
+- Literal keys used: **157**
+- Present in both catalogs: **4**
+- Missing in both ar and en: **153** (e.g. `nav.settings`, `common.back`, `bench.no_run`, `gates.title`, `settings.language`, `remote.run_title`) — they would render as raw keys.
+- These 153 are spread across many locale files and are not "one clear small fix" within this round's scope; logged only, no source touched, decision left to owner.
+
+No source file changed; pre-existing tree untouched (14 modified + 68 untracked).
+
 ## Round — Accessibility review apps/remote (watchdog-1137, 2026-12-30)
 
 Read-only review of `apps/remote/src` for a11y gaps:
