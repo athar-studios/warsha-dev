@@ -1,3 +1,22 @@
+## Round — TODO/FIXME + skipped-tests sweep; live-daemon skipIf activated (watchdog-1007, 2026-12-30)
+
+**TODO/FIXME sweep (tracked source only, read-only):**
+- `git grep TODO|FIXME|HACK|XXX` over tracked `*.rs/*.ts/*.tsx/*.js/*.cjs/*.mjs` (excl. e2e) → **zero real TODO/FIXME in source**. The only two hits are dummy test fixtures, not markers: `crates/warshad/tests/e2e_real_arabic_request.rs:381` (`placeholder="05XXXXXXXX"` phone placeholder) and `crates/warshad/tests/wave2_rpc.rs:562` (fake Slack webhook `…/T00/B00/XXXX`).
+- All other TODO mentions live in docs/journals (PROGRESS/DECISIONS/PLAN/`docs/`): `TODO(M20 wiring)` (Routines/BackendKitPanel stubs), `TODO(persistence)` (kits/agent-loop state in memory), `TODO(reaping)` (child processes) — architectural debts awaiting an owner decision, not small safe fixes.
+
+**Skipped/todo tests sweep:**
+- JS/TS: no `test.skip`/`test.todo`/`xit` anywhere. The only conditional skip is `describe.skipIf(BIN === '')` in `packages/client/src/live-daemon.test.ts:42` — by design: it needs a built `warshad` via `WARSHA_LIVE_DAEMON_BIN` (documented in the file header, lines 9–11). This is the source of the "3 skipped" in the client suite baseline.
+- Rust `#[ignore]`: all deliberate — `crates/warsha-backends/tests/opencode_live_capture.rs:44` (owner-authorized live model call only, needs `WARSHA_LIVE_OPENCODE` + `WARSHA_E2E_REAL`) and `#[ignore = "a child process, not a test"]` helpers in `warsha-pipeline`/`warshad`.
+- e2e: `frame.skip-to-main` matches are a UI skip-link, not skipped tests.
+
+**Action taken (small, safe, no owner decision needed):** activated the 3 conditionally-skipped client tests against the prebuilt daemon binary —
+```
+WARSHA_LIVE_DAEMON_BIN=/home/moe/Downloads/Warsha/target/debug/warshad pnpm --filter @warsha/client test:live
+```
+→ **1 file passed, 3 tests passed (320ms)**: RPC and `/events` on different listeners; a run start + gate decision pushed to `watchEvents` matching the stored `getRunEvents` set; and the RPC-base-only client gets a refused handshake (the defect the suite guards). First attempt with a relative `target/debug/warshad` path failed (spawn error from the package cwd — path must be absolute); no code was changed for this.
+
+**Result:** no TODO/FIXME fix is applicable (none exist in source); the only actionable skipped tests now pass live. No code modified; constraints honored (no `--update-snapshots`, no install/update, no merge/push/publish, `main` untouched, the 14 modified + 68 untracked untouched).
+
 ## Round — Pre-existing 68 untracked: classification + gitignore/commit/delete recommendations (watchdog-0922, 2026-12-29)
 
 Read-only inspection (`ls`, `head`, `git status`, `du`, `find`) of the 68 untracked entries — none touched, modified, deleted, or added.
