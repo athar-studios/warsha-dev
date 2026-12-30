@@ -526,4 +526,10 @@ export default {
   'theme.group': 'المظهر',
   'devices.title': 'الأجهزة',
   'devices.no_devices': 'لا توجد أجهزة',
+  'settings.language': 'اللغة',
+  'settings.language_hint': 'يمكنك تغيير اللغة في أي وقت.',
+  'settings.preferences': 'التفضيلات',
+  'settings.tabs': 'تبويبات الإعدادات',
+  'settings.current_locale': 'اللغة الحالية: {locale}',
+  'settings.devices_revoke': 'إلغاء الوصول',
 };

@@ -536,4 +536,10 @@ export default {
   'theme.group': 'Appearance',
   'devices.title': 'Devices',
   'devices.no_devices': 'No devices',
+  'settings.language': 'Language',
+  'settings.language_hint': 'You can change the language at any time.',
+  'settings.preferences': 'Preferences',
+  'settings.tabs': 'Settings tabs',
+  'settings.current_locale': 'Current language: {locale}',
+  'settings.devices_revoke': 'Revoke access',
 };

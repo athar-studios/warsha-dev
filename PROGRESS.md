@@ -34,6 +34,26 @@ No single file was eligible for one small fix (each warning is in a different fi
 
 المستخدم في `NeedsYouScreen.tsx` و`RunScreen.tsx` (قراءة فقط).
 
+## Round — settings.* keys (6) added to i18n v3 settings.ts (watchdog-1437, 2026-12-30)
+
+أصغر namespace متبقٍ بعد nav/common/app/gate/onboarding/review_apply/theme/devices/shell: `settings` (6 مفاتيح، ≤20)، فأضيف في `packages/i18n/src/v3/{ar,en}/settings.ts` (بجانب `devices.*`):
+
+| key | ar | en |
+|---|---|---|
+| `settings.language` | اللغة | Language |
+| `settings.language_hint` | يمكنك تغيير اللغة في أي وقت. | You can change the language at any time. |
+| `settings.preferences` | التفضيلات | Preferences |
+| `settings.tabs` | تبويبات الإعدادات | Settings tabs |
+| `settings.current_locale` | اللغة الحالية: {locale} | Current language: {locale} |
+| `settings.devices_revoke` | إلغاء الوصول | Revoke access |
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+المستخدم في `SettingsScreen.tsx` (قراءة فقط).
+
 ## Round — shell.* keys (2) added to i18n v3 common.ts (watchdog-1407, 2026-12-30)
 
 أصغر namespace متبقي بعد nav/common/app/gate/onboarding/review_apply/theme/devices: `shell` (مفاتيح 2، ≤20)، فأضيف:
