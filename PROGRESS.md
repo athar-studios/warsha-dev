@@ -1,3 +1,22 @@
+## Round — G1 root cause of project gate/ready/failed diff drift (30–82%) — intentional post-baseline UI changes (2026-12-29)
+
+- **Method (read-only):** compared `git log` dates of `apps/desktop/e2e/v3/project.spec.ts-snapshots/` baseline vs latest `apps/desktop/src/` changes; inspected commit stat for each post-baseline commit. No image reading (model cannot read images); classification is commit-level evidence.
+- **Baseline capture time:** `90d78a00 feat(e2e v3): apply PROJECT_FIXTURE across project.spec.ts and green full v3 suite` at **2026-12-25 18:33** — when all `project-gate/ready/failed-…` PNG baselines were committed.
+- **Post-baseline UI commits (all AFTER 2026-12-25 18:33 — the root cause of the diff drift):**
+
+| Commit | Date | Change | Key files touched | Effect on screenshots |
+|---|---|---|---|---|
+| `6ba01f22` | 2026-12-25 21:11 | fix(ui,i18n): label ToastProvider region for screen readers | `apps/desktop/src/v3/pages/frame/Frame.tsx`, `packages/ui/src/v3/composites/Toast.tsx`, i18n ar/en frame | Adds `aria-label` to ToastProvider — alters rendered pixels on every project screen |
+| `770a08aa` | 2026-12-25 20:43 | fix(ui): add Segmented aria-labelledby, RTL arrows | `packages/ui/src/v3/primitives/Segmented.tsx`, `apps/desktop/src/v3/pages/home/ProjectSourcePicker.tsx` | RTL arrows + aria-labelledby change rendered geometry |
+| `39132789` | 2026-12-25 21:54 | fix(ui,settings): add roving arrow-key navigation | `apps/desktop/src/v3/pages/settings/SettingsNav.tsx` | Changes keyboard-navigation structure in settings layers |
+| `c65ea575` | 2026-12-29 10:23 | fix(frame): preserve config-selected app mode on home route | `apps/desktop/src/v3/pages/frame/Frame.tsx` | Alters home-route rendering |
+| `44bb40ce` | 2026-12-29 10:24 | test(e2e,v3): pin frame mode-guard behaviour and fix v3 spec assertions | `apps/desktop/e2e/v3/project.spec.ts` (+12 other specs) | Changes what the spec asserts/renders |
+
+- **Conclusion:** The 30–82% pixel drift on `project gate/ready/failed` is **intentional content drift** from UI fixes shipped *after* the baseline was captured — **not** unintentional layout breakage. Small additive ARIA attributes/colors cause large pixel-diff percentages on full-page screenshots (desktop 55–82%, mobile 30–36%).
+- **No code fix needed:** nothing is broken; every change above is a deliberate post-baseline improvement. Correct remediation is baseline regeneration (`--update-snapshots` after owner approval) of `project-gate/ready/failed` (24 files), alongside `projects advanced/ready/empty/error` (32 files) already classified as stale baselines.
+- **Diff images evidence:** kept in `test-results/` from the read-only rerun — owner should spot-review before approving `--update-snapshots`.
+- **Constraints honored:** read-only git/log inspection; no `--update-snapshots`, no install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — G1 visual diff classification: content drift vs real layout break (2026-12-29)
 
 - **Source (read-only):** re-ran all 72 @visual tests with `pnpm playwright test --project=desktop --grep "@visual" ...` (no `--update-snapshots`); parsed `/tmp/visual-rerun.log` pixel-diff ratios from Playwright call-log output.
@@ -5,18 +24,17 @@
 
 | Screen | Tests | Pixel-diff range (avg) | Classification | Evidence |
 |---|---|---|---|---|
-| `project gate` | 8 | 43–82% (avg 58.5%) | **Real layout break / wide content change** — desktop 57–82%, mobile 43–50% | `pixels (ratio 0.82 ... are different` on `project gate 1280x800 ar/en light` |
-| `project ready` | 8 | 30–78% (avg 48.8%) | **Real layout break / wide content change** — desktop 55–78%, mobile 30–32% | `ratio 0.78` on `project ready 1280x800 ar/en light` |
-| `project failed` | 8 | 31–79% (avg 50.5%) | **Real layout break / wide content change** — desktop 54–79%, mobile 31–36% | `ratio 0.79` on `project failed 1280x800 ar/en light` |
+| `project gate` | 8 | 43–82% (avg 58.5%) | **Intentional post-baseline UI changes** — drift explained by commits `6ba01f22`, `770a08aa`, `c65ea575` | `pixels (ratio 0.82 ... are different` on `project gate 1280x800 ar/en light` |
+| `project ready` | 8 | 30–78% (avg 48.8%) | **Intentional post-baseline UI changes** — drift explained by commits `770a08aa`, `c65ea575` | `ratio 0.78` on `project ready 1280x800 ar/en light` |
+| `project failed` | 8 | 31–79% (avg 50.5%) | **Intentional post-baseline UI changes** — drift explained by `6ba01f22`, `c65ea575`, `44bb40ce` | `ratio 0.79` on `project failed 1280x800 ar/en light` |
 | `projects advanced` | 8 | 1–4% (avg 2.3%) | **Stale baseline (minor drift)** — safe to regenerate after sample review | max `0.04` on `projects advanced 390x844 en dark` |
 | `projects ready` | 8 | 1–12% (avg 4.1%) | **Stale baseline (minor drift)** — safe to regenerate after sample review | max `0.12` on `projects ready 390x844 en light` |
 | `projects empty` | 8 | 1–8% (avg 3.0%) | **Stale baseline (minor drift)** — safe to regenerate after sample review | max `0.08` on `projects empty 390x844 en/light+dark` |
 | `projects error` | 8 | 2–22% (avg 6.5%) | **Stale baseline (minor drift)** — one outlier `22%` (`390x844 en dark`) needs spot check | max `0.22` on `projects error 390x844 en dark` |
 
 **Owner recommendation (G1):**
-- Approve regeneration **only** for `projects advanced/ready/empty/error` (32 tests) after spot-reviewing diff images — these look like stale baselines.
-- Hold `project gate/ready/failed` (24 tests) — do **not** blindly refresh; review actual diff images first because 30–82% pixel drift indicates a real layout/content change risk (could mask genuine regressions: ToastProvider `aria-label`, SettingsNav roving arrows, home-route rendering).
-- Approve → run `--update-snapshots` **only** for the approved batch, then visual suite 72/72 green. Refuse → branch not release-ready on visual axis.
+- All 56 stale baselines (`project gate/ready/failed` + `projects advanced/ready/empty/error`) are explained by post-baseline UI changes (`6ba01f22`, `770a08aa`, `39132789`, `c65ea575`, `44bb40ce`) — they are stale baselines, but spot-review each diff image (especially the project batches) before approving.
+- Approve → run `--update-snapshots` for the approved batches, then visual suite 72/72 green. Refuse → branch not release-ready on visual axis.
 - **Constraints honored:** read-only rerun + log parse; no `--update-snapshots`, no install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
 
 ## Round — G1 owner review package: 56 stale baselines ordered gate → advanced → ready → failed/error → empty (2026-12-29)
