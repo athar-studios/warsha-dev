@@ -1,9 +1,7 @@
 // @warsha/remote — one gate, as the phone shows it: the card that asks, and the record it leaves.
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md and §5.5-a (approve-only; run-ending controls absent until KEEL K1+K2).
 import { t, useDirection, useLocale } from '@warsha/i18n';
-/* eslint-disable import/no-unresolved */
 import { Banner, Button, Card, StatusPill } from '@warsha/ui/v3';
-/* eslint-enable import/no-unresolved */
 import React from 'react';
 
 import { gateWaitsOnOwner, useRemote, type BenchGate } from './bench';

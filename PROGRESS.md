@@ -1,3 +1,12 @@
+## Round — Root lint on HEAD: 0 errors, 10 warnings → fixed one stale eslint-disable (watchdog-1022, 2026-12-30)
+
+`pnpm lint` (read-only baseline): **exit 0**.
+- packages/crypto, packages/i18n, packages/client, apps/desktop → `Done` (no output/warnings).
+- apps/remote → `Done`, but **10 warnings, 0 errors**: all `Unused eslint-disable directive (no problems were reported from 'import/no-unresolved')` in `apps/remote/src/{GatePlate,chrome,pairing,RunScreen,SettingsScreen}.tsx` and `apps/remote/src/{main}.tsx` (lines 3, 4, 15, 17, 2) + `apps/remote/src/screens/{GatesScreen,NeedsYouScreen,ProjectsScreen}.tsx` (lines 4, 5, 5) — stale disable directives, not errors.
+- **Applied the one small safe fix allowed by the task:** removed the stale `/* eslint-disable import/no-unresolved */` / `/* eslint-enable import/no-unresolved */` pair (old lines 4–6) from `apps/remote/src/GatePlate.tsx` — the rule no longer fires there.
+- Re-check: `pnpm --filter warsha-remote lint` → **9 problems (0 errors, 9 warnings)** — the GatePlate warning is gone; the other 9 are pre-existing in untouched files.
+- Test of the fix: `pnpm --filter warsha-remote test` → **17 files passed, 234 tests passed (0 failed)**, exit 0.
+
 ## Round — TODO/FIXME + skipped-tests sweep; live-daemon skipIf activated (watchdog-1007, 2026-12-30)
 
 **TODO/FIXME sweep (tracked source only, read-only):**
