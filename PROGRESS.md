@@ -155,6 +155,28 @@ git checkout -- apps/desktop/e2e/v3/project.spec.ts-snapshots apps/desktop/e2e/v
 
 Read-only evidence compilation; no `--update-snapshots` executed, no dependency install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
 
+## Final G1 decision register (watchdog-0936) — all pending decisions, no execution
+
+### Decision 1 — G1 visual snapshot regeneration (56 stale baselines)
+Evidence: 72 @visual tests total; 56 failed (project gate/ready/failed = 24; projects advanced/ready/error/empty = 32); 16 passed. Causes: projects screens = stale baseline (pixel diff 1–8%); project screens = intentional post-baseline UI drift (pixel diff 30–82%, explained by commits `770a08aa`, `6ba01f22`, `39132789`, `c65ea575`, `44bb40ce`).
+- **A) Approve** → run `pnpm playwright test --project=desktop --update-snapshots --grep "@visual"` (56 PNGs regenerate; 16 passing baselines untouched), then verify 72/72 green.
+- **B) Refuse** → 56 @visual tests stay failed; branch not release-ready on visual axis.
+
+### Decision 2 — 14 modified manifests (version bump 0.3.1 → 0.4.1)
+Evidence: all 14 diffs are one coherent version bump (32 insertions / 32 deletions), no dependency changes.
+- **A) Approve** → commit the 14 files as one release version bump (0.3.1 → 0.4.1).
+- **B) Refuse** → leave the 14 modified files uncommitted (pre-existing state preserved).
+
+### Decision 3 — 68 untracked files
+
+| Option | Scope | Action |
+|---|---|---|
+| **A) Delete/archive the audit/verify reports** | 67 `.md` files: `claude-code-verify-*.md` (53), `verify-*.md` (10), `warsha-*.md` (3), `judge-clean11.md` (1), `security-audit-opus-burn-2026-12-07.md` (1) | Remove from repo (archive off-repo). |
+| **B) Commit the `.claude/skills/playwright-ux-test/SKILL.md`** | 1 file, 4 KB (Playwright UX-testing skill) | Commit the skill so the team can use it. |
+| **C) Ignore + clean `.agents/`** | 1 dir, ~91 GB, ~997K files | Add `.agents/` to .gitignore and delete stale contents to free disk. |
+
+Choose per option (A/B/C) or a combination; none executed now.
+
 ## Round — G1 root cause of project gate/ready/failed diff drift (30–82%) — intentional post-baseline UI changes (2026-12-29)
 
 - **Method (read-only):** compared `git log` dates of `apps/desktop/e2e/v3/project.spec.ts-snapshots/` baseline vs latest `apps/desktop/src/` changes; inspected commit stat for each post-baseline commit. No image reading (model cannot read images); classification is commit-level evidence.
