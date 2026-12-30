@@ -16,6 +16,13 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — warsha-remote production build (watchdog-1122, 2026-12-30)
+
+`pnpm --filter warsha-remote build` → **exit 0** (`tsc && vite build && node scripts/generate-service-worker.mjs`).
+- Vite built in 1.63s; main chunk `dist/assets/index-…js` 528.85 kB (gzip 154.22 kB) — over the 500 kB chunk-size warning (warning only, not an error).
+- Service worker generated: `dist/sw.js` + `.map`, `workbox-…js` + `.map`; precaches 8 URLs, 597 kB.
+- No error to fix; no source file changed. `dist/` is gitignored; tree untouched (14 modified + 68 untracked).
+
 ## Round — warsha-remote typecheck clean (watchdog-1107, 2026-12-30)
 
 `pnpm --filter warsha-remote typecheck` → **exit 0** (`tsc --noEmit`, no output/errors). No error to fix; no source file changed. Pre-existing tree untouched (14 modified + 68 untracked).
