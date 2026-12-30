@@ -16,6 +16,21 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — Accessibility review apps/remote (watchdog-1137, 2026-12-30)
+
+Read-only review of `apps/remote/src` for a11y gaps:
+
+| Check | Result |
+|---|---|
+| `<img` without alt | **0 images** in remote src — nothing to fix |
+| raw `<input` | **0** — all inputs are `@warsha/ui/v3` `TextField` with `label` prop: `ProjectsScreen.tsx` 279/293/321, `RunScreen.tsx` 568 (`remote.followup_label`), `pairing.tsx` 87 (`remote.pair_link_label`) |
+| `<button` empty/icon-only | 4 UI buttons: GatesScreen 152 / ProjectsScreen 203 / RunScreen 214 render `ListRow` with text titles; SettingsScreen 111 `role="tab"` with `aria-selected`/`aria-controls`/`aria-labelledby` + translated text — all have accessible names |
+| links (`Link`/`NavLink`/`a`) without text | all carry translated text; skip link `App.tsx:220` `{t('app.skip_to_bench')}`; chrome NavLink children `<span>{t(item.key)}</span>`; Badge `aria-hidden` |
+| SVG brand mark `chrome.tsx:71` | `aria-hidden="true" focusable="false"` — decorative, fine |
+| sections/regions | `aria-label` present throughout (e.g. NeedsYouScreen queue/approvals/glance) |
+
+**Result: no clear a11y defect found — no fix applied, no source touched.** Pre-existing tree untouched (14 modified + 68 untracked).
+
 ## Round — warsha-remote production build (watchdog-1122, 2026-12-30)
 
 `pnpm --filter warsha-remote build` → **exit 0** (`tsc && vite build && node scripts/generate-service-worker.mjs`).
