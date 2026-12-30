@@ -1,3 +1,43 @@
+## Round — Pre-existing dirty-tree classification: 14 modified + 68 untracked (watchdog-0852, 2026-12-29)
+
+Read-only review of `git status --short` on HEAD `8a9c6a6d`: 14 modified + 68 untracked, all pre-existing — none touched, modified, deleted, or added in this round.
+
+**Modified (14) — manifests/config files (candidate real changes, no build artifacts):**
+
+| Path | Kind | Assessment |
+|---|---|---|
+| `Cargo.lock`, `Cargo.toml` | root Rust manifest + lock | manifest change — possible dep update, real change, owner review needed |
+| `package.json` | root package manifest | manifest change — real change, owner review needed |
+| `docker/compose.yml` | Docker Compose config | config change — real change, owner review needed |
+| `apps/desktop/package.json` | workspace manifest | manifest change — real change, owner review needed |
+| `apps/remote/package.json` | workspace manifest | manifest change — real change, owner review needed |
+| `packages/client/package.json` | workspace manifest | manifest change — real change, owner review needed |
+| `packages/crypto/package.json` | workspace manifest | manifest change — real change, owner review needed |
+| `packages/i18n/package.json` | workspace manifest | manifest change — real change, owner review needed |
+| `packages/ui/package.json` | workspace manifest | manifest change — real change, owner review needed |
+| `apps/desktop/src-tauri/Cargo.lock` | Tauri manifest + lock | manifest change — real change, owner review needed |
+| `apps/desktop/src-tauri/Cargo.toml` | Tauri manifest | manifest change — real change, owner review needed |
+| `apps/desktop/src-tauri/tauri.conf.json` | Tauri app config | config change — real change, owner review needed |
+| `apps/mobile/android/app/build.gradle` | Android Gradle config | config change — real change, owner review needed |
+
+Build artifacts among modified: none. All 14 are text manifests/config files — candidate real changes; do not commit without owner review.
+
+**Untracked (68) — review/audit reports and agent config dirs, not build outputs:**
+
+| Category | Count | Examples | Assessment |
+|---|---|---|---|
+| `claude-code-verify-*.md` | 53 | `claude-code-verify-round*.md`, `claude-code-verify-clean*.md` | audit/verify session reports — artifacts |
+| `verify-*.md` | 10 | `verify-dal`, `verify-dhal`, `verify-raa`, `verify-z1`..`z5` | audit/verify reports — artifacts |
+| `warsha-*.md` | 3 | `warsha-design-pass`, `warsha-gui-retest3`, `warsha-hands-on-retest-clean10` | design/retest reports — artifacts |
+| `judge-clean11.md` | 1 | `judge-clean11.md` | review report — artifact |
+| `security-audit-opus-burn-2026-12-07.md` | 1 | `security-audit-opus-burn-2026-12-07.md` | security audit report — artifact |
+| `.claude/` | 1 dir | `.claude/` | agent config dir — setup artifact |
+| `.agents/` | 1 dir | `.agents/` | agent config dir — setup artifact |
+
+Build artifacts among untracked: none (no `node_modules`, `dist`, `target`, or image outputs). All 68 are reports/config dirs — safe to leave untouched; owner may clean audit `.md` reports if desired.
+
+**Constraints honored:** read-only `git status` only; no file modified/deleted/added; no `--update-snapshots`, no dependency install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — HEAD verification: unit tests + typecheck on current HEAD (watchdog-0836, 2026-12-29)
 
 No executable task remains before the owner G1 decision (snapshot refresh is gated; G3 react-router upgrade requires installing dependencies — forbidden; G2 Windows out of scope; merge/publish forbidden). Ran effective verification on current HEAD instead:
