@@ -1,3 +1,34 @@
+## Round — Pre-existing 68 untracked: classification + gitignore/commit/delete recommendations (watchdog-0922, 2026-12-29)
+
+Read-only inspection (`ls`, `head`, `git status`, `du`, `find`) of the 68 untracked entries — none touched, modified, deleted, or added.
+
+**Classification:**
+
+| Group | Count | Nature (evidence) | Recommendation |
+|---|---|---|---|
+| Verification/audit reports `claude-code-verify-*.md` | 53 | External verifier session reports (Claude Code independent verification, dated 2026-11-19 → 2026-12-07; e.g. "CLEAN-1 independent verification — r-next/integration @ f0af034") | **gitignore + archive off-repo (or delete)** — historical audit trail, no executable value; do NOT commit |
+| Verification reports `verify-*.md` | 10 | Verifier verdicts (e.g. `verify-dal-2026-12-08.md`: "VERDICT: CLEAR … Verifier: main agent (Muse)") | **gitignore + archive off-repo (or delete)** — same as above |
+| Work reports `warsha-*.md` | 3 | Design-pass/GUI-retest session reports (e.g. `warsha-design-pass-2026-11-21.md`: "Claude design pass (2026-11-21) … local commits only") | **gitignore + archive off-repo (or delete)** — same as above |
+| `judge-clean11.md` | 1 | Judge verdict report ("JUDGE PASS 100/100 … owner CLEAN-11 order") | **gitignore + archive (or delete)** |
+| `security-audit-opus-burn-2026-12-07.md` | 1 | Security audit report | **gitignore + archive (or delete)** |
+| `.claude/` (dir, 1 file) | 1 dir | `skills/playwright-ux-test/SKILL.md` (4 KB) — a Playwright UX-testing skill definition | **commit** if the owner wants to share the skill with the team; otherwise gitignore `.claude/` — small, documentation-style, no secrets |
+| `.agents/` (dir, ~91 GB, ~997K files) | 1 dir | Build/run artifacts: `a5-evidence/`, `cargo-home/`, `pnpm-home/`, `warsha-wt/`, dozens of `*.txt` cargo/vitest logs (`devices-clippy.txt`, `roles-diff.txt`, `sessions-test.txt` …). `.gitignore` currently only excludes `.agents/worktrees/` (line 85) | **gitignore the whole `.agents/` and delete stale contents** to free ~91 GB — never commit |
+
+**Suggested .gitignore additions (owner decision, not executed now):**
+```
+.claude/
+.agents/
+claude-code-verify-*.md
+verify-*.md
+warsha-*.md
+judge-*.md
+security-audit-*.md
+```
+
+**Summary:** 67 of 68 are dated audit/verify reports (archive-then-delete or ignore); `.claude/` is one small skill file (commit or ignore); `.agents/` is a ~91 GB artifact tree (ignore whole dir + clean disk). No build outputs are tracked; none of these files belong in the release.
+
+**Constraints honored:** read-only inspection; no file modified/deleted/added; no `--update-snapshots`, no dependency install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — Pre-existing 14 modified manifests: single coherent version bump 0.3.1 → 0.4.1 (watchdog-0907, 2026-12-29)
 
 Read-only `git diff` of the 14 modified manifests/config files against HEAD: **all 14 are one coherent version bump `0.3.1` → `0.4.1`** — no dependency-version changes, no config-behavior changes beyond version metadata.
