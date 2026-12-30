@@ -16,6 +16,30 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — advanced.* keys (10) added to i18n v3 common.ts (watchdog-1452, 2026-12-30)
+
+أصغر namespace متبقٍ بعد nav/common/app/gate/onboarding/review_apply/theme/devices/shell/simple: `advanced` (مفاتيح 10، ≤20)، فأضيف في `packages/i18n/src/v3/{ar,en}/common.ts` (بجانب `simple.*` و`shell.*`):
+
+| key | ar | en |
+|---|---|---|
+| `advanced.logs_loading` | جارٍ تحميل السجلات | Loading logs |
+| `advanced.logs_failed` | فشل تحميل السجلات | Logs failed |
+| `advanced.logs_empty` | لا توجد سجلات | No logs |
+| `advanced.runs_failed` | بعض السجلات فشلت | Some runs failed |
+| `advanced.state_running` | الحالة: جاري | State: running |
+| `advanced.cost_none` | لا توجد تكلفة مسجلة | No cost recorded |
+| `advanced.stream_label` | التدفق | Stream |
+| `advanced.no_events` | لا توجد أحداث | No events |
+| `advanced.terminal_label` | الطرفي | Terminal |
+| `advanced.terminal_hint` | تفاصيل الطرفي الأوامر | Details of the terminal output |
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+المستخدم في `RunScreen.tsx` (قراءة فقط).
+
 ## Round — simple.* keys (2) added to i18n v3 common.ts (watchdog-1422, 2026-12-30)
 
 أصغر namespace متبقٍ بعد nav/common/app/gate/onboarding/review_apply/theme/devices/shell: `simple` (مفاتيح 2، ≤20)، فأضيف:
