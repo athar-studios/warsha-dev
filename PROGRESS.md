@@ -16,6 +16,40 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — Added 6 missing nav/common keys to i18n v3 catalogs (watchdog-1207, 2026-12-30)
+
+جمعت 153 مفتاح `t('...')` ناقص من `apps/remote/src` (non-test) حسب الـprefix:
+
+| prefix | count | prefix | count |
+|---|---|---|---|
+| gate | 1 | onboarding | 1 |
+| review_apply | 1 | theme | 1 |
+| devices | 2 | shell | 2 |
+| simple | 2 | common | 3 |
+| nav | 3 | app | 4 |
+| settings | 6 | advanced | 10 |
+| projects | 10 | run | 12 |
+| bench | 13 | gates | 13 |
+| remote | 69 | **total** | **153** |
+
+أصغر مجموعة متماسكة beginnen بـnav/common (3+3=6 ≤20)، فأضفت ترجمات عربية وإنجليزية طبيعية في كتالوجات i18n v3:
+
+| key | ar | en | file |
+|---|---|---|---|
+| common.back | عودة | Back | ar/en `common.ts` |
+| common.send | إرسال | Send | ar/en `common.ts` |
+| common.escape_hint | اضغط على زر الخروج للعودة | Press exit to return | ar/en `common.ts` |
+| nav.dashboard | الرئيسية | Dashboard | ar/en `frame.ts` |
+| nav.projects | المشاريع | Projects | ar/en `frame.ts` |
+| nav.settings | الإعدادات | Settings | ar/en `frame.ts` |
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+لم أُمس أيًا من الـ14 ملف manifest معدل مسبقًا ولا الـ68 untracked.
+
 ## Round — Translation key parity ar↔en for apps/remote (watchdog-1152, 2026-12-30)
 
 Read-only review of `packages/i18n/src/v3/{ar,en}` locale files (consumed by apps/remote via `@warsha/i18n`):

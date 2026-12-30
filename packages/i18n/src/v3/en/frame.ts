@@ -29,4 +29,7 @@ export default {
   'frame.quota_gauge.tightest': 'Tightest quota: {name}',
   'frame.quota_alert.exhaustion': 'Quota for {name} is nearly exhausted',
   'frame.quota_alert.spend_cap': 'Project {name} is close to its spend cap',
+  'nav.dashboard': 'Dashboard',
+  'nav.projects': 'Projects',
+  'nav.settings': 'Settings',
 };
