@@ -59,4 +59,6 @@ export default {
   'review_apply.summary': 'عدد {count} ملفات متغيرة',
   'shell.gate_bell_loading': 'جارٍ التحميل',
   'shell.open_gates': 'عرض جميع الأبواب',
+  'simple.stream_retry': 'إعادة الاتصال',
+  'simple.stream_offline': 'انقطع الاتصال بالبث',
 };

@@ -59,4 +59,6 @@ export default {
   'review_apply.summary': '{count} files changed',
   'shell.gate_bell_loading': 'Loading',
   'shell.open_gates': 'Open all gates',
+  'simple.stream_retry': 'Reconnect',
+  'simple.stream_offline': 'Stream offline',
 };
