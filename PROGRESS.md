@@ -16,6 +16,10 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — warsha-remote typecheck clean (watchdog-1107, 2026-12-30)
+
+`pnpm --filter warsha-remote typecheck` → **exit 0** (`tsc --noEmit`, no output/errors). No error to fix; no source file changed. Pre-existing tree untouched (14 modified + 68 untracked).
+
 ## Round — Removed 9 unused eslint-disable directives; lint now zero warnings (watchdog-1052, 2026-12-30)
 
 Removed every remaining `Unused eslint-disable directive (import/no-unresolved)` warning from watched files — mechanical removal only, no logic touched:
