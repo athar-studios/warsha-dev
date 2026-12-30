@@ -1,3 +1,23 @@
+## Round — G1 visual failure breakdown: 56 failed / 16 passed by file and screen (2026-12-29)
+
+- **Evidence (read-only):** parsed `/tmp/visual-fail.log` (72 @visual tests total: 56 ✘ failures, 16 ✓ passes). No test run performed this round.
+- **Failure breakdown (8 tests per state/screen):**
+
+| File | Screen/state | Count |
+|---|---|---|
+| `project.spec.ts` | project gate | 8 |
+| `project.spec.ts` | project ready | 8 |
+| `project.spec.ts` | project failed | 8 |
+| `projects.spec.ts` | projects advanced | 8 |
+| `projects.spec.ts` | projects ready | 8 |
+| `projects.spec.ts` | projects error | 8 |
+| `projects.spec.ts` | projects empty | 8 |
+
+Total **56** (project 24, projects 32); passing 16; all tests were at 2 viewports × 4 locale/theme combinations.
+- **Cause:** all failures are `expect(page).toHaveScreenshot(expected)` — stale snapshot mismatch (rendered output differs from committed baseline). No locator/timeout failures; purely visual baselines.
+- **Recommendation:** approve G1 = regenerate the 56 stale baseline PNG files (24 under `project.spec.ts-snapshots/`, 32 under `projects.spec.ts-snapshots/`, ≈2.09 MB) after reviewing diff images for each state batch in the documented order (`project gate` → `projects advanced` → `project ready` + `projects ready` → `project failed` + `projects error` → `projects empty`). Approve → visual suite green (72/72). Refuse/skip → 56 @visual tests stay failed; branch not release-ready on visual axis; risk of blind refresh: may mask genuine UI regressions (ToastProvider `aria-label`, SettingsNav roving arrows, home-route rendering).
+- **Constraints honored:** read-only log parse; no `--update-snapshots`, no install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — React Router baseline tests: ShellRouter.test.tsx + App.test.tsx (2026-12-29)
 
 - **Command (read-only, no install):** `pnpm vitest run src/ShellRouter.test.tsx src/App.test.tsx` from `apps/remote`, vitest v2.1.9.
