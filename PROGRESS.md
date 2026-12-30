@@ -1,3 +1,17 @@
+## Round — HEAD verification: unit tests + typecheck on current HEAD (watchdog-0836, 2026-12-29)
+
+No executable task remains before the owner G1 decision (snapshot refresh is gated; G3 react-router upgrade requires installing dependencies — forbidden; G2 Windows out of scope; merge/publish forbidden). Ran effective verification on current HEAD instead:
+
+- **Unit tests:** `pnpm -r test` → **2094 passed / 0 failed** (3 skipped in packages/client). Matches documented baseline exactly:
+  - packages/crypto: 22 passed (1 file)
+  - packages/i18n: 64 passed (2 files)
+  - packages/client: 221 passed / 3 skipped (2 files, 1 skipped)
+  - packages/ui: 447 passed (62 files)
+  - apps/remote: 234 passed (17 files)
+  - apps/desktop: 1106 passed (112 files)
+- **Typecheck:** `pnpm typecheck` → exit 0, all 7 workspace projects Done (tsc --noEmit clean on client/crypto/ui/i18n/remote/desktop incl. tsconfig.e2e.json).
+- No code changed; no `--update-snapshots`, no install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — G1 final owner decision package for the 56 @visual baselines (watchdog-0820, 2026-12-29)
 
 ### Evidence (read-only, compiled from prior rounds — no test run this round)
