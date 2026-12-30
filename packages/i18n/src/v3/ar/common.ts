@@ -2,6 +2,9 @@ export default {
   'gate.artifacts': 'المخرجات المطلوب اعتمادها',
   'gate.artifacts_expand': 'عرض المخرج كاملًا',
   'gate.artifacts_unavailable': 'لا يوجد مخرج متاح لهذا القرار بعد.',
+  'gate.device_record': 'سجل الجهاز',
+
+  'common.app_name': 'ورشة',
 
   'common.app_name': 'ورشة',
   'app.name': 'ورشة',

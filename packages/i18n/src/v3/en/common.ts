@@ -2,6 +2,9 @@ export default {
   'gate.artifacts': 'Artifacts for approval',
   'gate.artifacts_expand': 'Expand full artifact',
   'gate.artifacts_unavailable': 'No artifact is available for this decision yet.',
+  'gate.device_record': 'Device record',
+
+  'common.app_name': 'Warsha',
 
   'common.app_name': 'Warsha',
   'app.name': 'Warsha',
