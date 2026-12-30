@@ -7,7 +7,7 @@ Read-only inspection (`ls`, `head`, `git status`, `du`, `find`) of the 68 untrac
 | Group | Count | Nature (evidence) | Recommendation |
 |---|---|---|---|
 | Verification/audit reports `claude-code-verify-*.md` | 53 | External verifier session reports (Claude Code independent verification, dated 2026-11-19 → 2026-12-07; e.g. "CLEAN-1 independent verification — r-next/integration @ f0af034") | **gitignore + archive off-repo (or delete)** — historical audit trail, no executable value; do NOT commit |
-| Verification reports `verify-*.md` | 10 | Verifier verdicts (e.g. `verify-dal-2026-12-08.md`: "VERDICT: CLEAR … Verifier: main agent (Muse)") | **gitignore + archive off-repo (or delete)** — same as above |
+| Verification reports `verify-*.md` | 8 | Verifier verdicts (e.g. `verify-dal-2026-12-08.md`: "VERDICT: CLEAR … Verifier: main agent (Muse)") | **gitignore + archive off-repo (or delete)** — same as above |
 | Work reports `warsha-*.md` | 3 | Design-pass/GUI-retest session reports (e.g. `warsha-design-pass-2026-11-21.md`: "Claude design pass (2026-11-21) … local commits only") | **gitignore + archive off-repo (or delete)** — same as above |
 | `judge-clean11.md` | 1 | Judge verdict report ("JUDGE PASS 100/100 … owner CLEAN-11 order") | **gitignore + archive (or delete)** |
 | `security-audit-opus-burn-2026-12-07.md` | 1 | Security audit report | **gitignore + archive (or delete)** |
@@ -25,7 +25,7 @@ judge-*.md
 security-audit-*.md
 ```
 
-**Summary:** 67 of 68 are dated audit/verify reports (archive-then-delete or ignore); `.claude/` is one small skill file (commit or ignore); `.agents/` is a ~91 GB artifact tree (ignore whole dir + clean disk). No build outputs are tracked; none of these files belong in the release.
+**Summary:** 66 of 68 are dated audit/verify reports (archive-then-delete or ignore); `.claude/` is one small skill file (commit or ignore); `.agents/` is a ~91 GB artifact tree (ignore whole dir + clean disk). No build outputs are tracked; none of these files belong in the release.
 
 **Constraints honored:** read-only inspection; no file modified/deleted/added; no `--update-snapshots`, no dependency install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
 
@@ -83,7 +83,7 @@ Build artifacts among modified: none. All 14 are text manifests/config files —
 | Category | Count | Examples | Assessment |
 |---|---|---|---|
 | `claude-code-verify-*.md` | 53 | `claude-code-verify-round*.md`, `claude-code-verify-clean*.md` | audit/verify session reports — artifacts |
-| `verify-*.md` | 10 | `verify-dal`, `verify-dhal`, `verify-raa`, `verify-z1`..`z5` | audit/verify reports — artifacts |
+| `verify-*.md` | 8 | `verify-dal`, `verify-dhal`, `verify-raa`, `verify-z1`..`z5` | audit/verify reports — artifacts |
 | `warsha-*.md` | 3 | `warsha-design-pass`, `warsha-gui-retest3`, `warsha-hands-on-retest-clean10` | design/retest reports — artifacts |
 | `judge-clean11.md` | 1 | `judge-clean11.md` | review report — artifact |
 | `security-audit-opus-burn-2026-12-07.md` | 1 | `security-audit-opus-burn-2026-12-07.md` | security audit report — artifact |
@@ -171,7 +171,7 @@ Evidence: all 14 diffs are one coherent version bump (32 insertions / 32 deletio
 
 | Option | Scope | Action |
 |---|---|---|
-| **A) Delete/archive the audit/verify reports** | 67 `.md` files: `claude-code-verify-*.md` (53), `verify-*.md` (10), `warsha-*.md` (3), `judge-clean11.md` (1), `security-audit-opus-burn-2026-12-07.md` (1) | Remove from repo (archive off-repo). |
+| **A) Delete/archive the audit/verify reports** | 66 `.md` files: `claude-code-verify-*.md` (53), `verify-*.md` (8), `warsha-*.md` (3), `judge-clean11.md` (1), `security-audit-opus-burn-2026-12-07.md` (1) | Remove from repo (archive off-repo). |
 | **B) Commit the `.claude/skills/playwright-ux-test/SKILL.md`** | 1 file, 4 KB (Playwright UX-testing skill) | Commit the skill so the team can use it. |
 | **C) Ignore + clean `.agents/`** | 1 dir, ~91 GB, ~997K files | Add `.agents/` to .gitignore and delete stale contents to free disk. |
 
