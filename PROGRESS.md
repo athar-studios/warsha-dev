@@ -1,3 +1,24 @@
+## Round — G1 visual diff classification: content drift vs real layout break (2026-12-29)
+
+- **Source (read-only):** re-ran all 72 @visual tests with `pnpm playwright test --project=desktop --grep "@visual" ...` (no `--update-snapshots`); parsed `/tmp/visual-rerun.log` pixel-diff ratios from Playwright call-log output.
+- **Constraint / caveat:** this session's model cannot read image files (`read_image` unsupported), so classification below is **based on Playwright pixel-diff percentages only**, not on visual inspection of the diff images. Owner **must** review the actual diff images under `test-results/` before approving regeneration.
+
+| Screen | Tests | Pixel-diff range (avg) | Classification | Evidence |
+|---|---|---|---|---|
+| `project gate` | 8 | 43–82% (avg 58.5%) | **Real layout break / wide content change** — desktop 57–82%, mobile 43–50% | `pixels (ratio 0.82 ... are different` on `project gate 1280x800 ar/en light` |
+| `project ready` | 8 | 30–78% (avg 48.8%) | **Real layout break / wide content change** — desktop 55–78%, mobile 30–32% | `ratio 0.78` on `project ready 1280x800 ar/en light` |
+| `project failed` | 8 | 31–79% (avg 50.5%) | **Real layout break / wide content change** — desktop 54–79%, mobile 31–36% | `ratio 0.79` on `project failed 1280x800 ar/en light` |
+| `projects advanced` | 8 | 1–4% (avg 2.3%) | **Stale baseline (minor drift)** — safe to regenerate after sample review | max `0.04` on `projects advanced 390x844 en dark` |
+| `projects ready` | 8 | 1–12% (avg 4.1%) | **Stale baseline (minor drift)** — safe to regenerate after sample review | max `0.12` on `projects ready 390x844 en light` |
+| `projects empty` | 8 | 1–8% (avg 3.0%) | **Stale baseline (minor drift)** — safe to regenerate after sample review | max `0.08` on `projects empty 390x844 en/light+dark` |
+| `projects error` | 8 | 2–22% (avg 6.5%) | **Stale baseline (minor drift)** — one outlier `22%` (`390x844 en dark`) needs spot check | max `0.22` on `projects error 390x844 en dark` |
+
+**Owner recommendation (G1):**
+- Approve regeneration **only** for `projects advanced/ready/empty/error` (32 tests) after spot-reviewing diff images — these look like stale baselines.
+- Hold `project gate/ready/failed` (24 tests) — do **not** blindly refresh; review actual diff images first because 30–82% pixel drift indicates a real layout/content change risk (could mask genuine regressions: ToastProvider `aria-label`, SettingsNav roving arrows, home-route rendering).
+- Approve → run `--update-snapshots` **only** for the approved batch, then visual suite 72/72 green. Refuse → branch not release-ready on visual axis.
+- **Constraints honored:** read-only rerun + log parse; no `--update-snapshots`, no install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — G1 owner review package: 56 stale baselines ordered gate → advanced → ready → failed/error → empty (2026-12-29)
 
 - **Source (read-only):** `/tmp/visual-fail.log` (56 failed / 16 passed) + on-disk snapshot inventory of `apps/desktop/e2e/v3/{project,projects}.spec.ts-snapshots/`. No test run, no `--update-snapshots`.
