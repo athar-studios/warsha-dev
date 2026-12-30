@@ -1,3 +1,28 @@
+## Round — Pre-existing 14 modified manifests: single coherent version bump 0.3.1 → 0.4.1 (watchdog-0907, 2026-12-29)
+
+Read-only `git diff` of the 14 modified manifests/config files against HEAD: **all 14 are one coherent version bump `0.3.1` → `0.4.1`** — no dependency-version changes, no config-behavior changes beyond version metadata.
+
+| File | Change |
+|---|---|
+| `Cargo.toml` | `[workspace.package] version 0.3.1 → 0.4.1` |
+| `Cargo.lock` | 10 internal workspace crates (`warsha-backends`, `warsha-cli`, `warsha-core`, `warsha-git`, `warsha-pipeline`, `warsha-providers`, `warsha-relay`, `warsha-remote`, `warsha-store`, `warshad`) `0.3.1 → 0.4.1` — only internal versions, no dependency bumps |
+| `package.json` | root `version 0.3.1 → 0.4.1` |
+| `docker/compose.yml` | image tag `warsha/warshad:0.3.1 → 0.4.1` |
+| `apps/desktop/package.json` | `version 0.3.1 → 0.4.1` |
+| `apps/remote/package.json` | `version 0.3.1 → 0.4.1` |
+| `packages/client/package.json` | `version 0.3.1 → 0.4.1` |
+| `packages/crypto/package.json` | `version 0.3.1 → 0.4.1` |
+| `packages/i18n/package.json` | `version 0.3.1 → 0.4.1` |
+| `packages/ui/package.json` | `version 0.3.1 → 0.4.1` |
+| `apps/desktop/src-tauri/Cargo.toml` | `[package] version 0.3.1 → 0.4.1` |
+| `apps/desktop/src-tauri/Cargo.lock` | 9 internal crates (`warsha-backends`, `warsha-core`, `warsha-desktop`, `warsha-git`, `warsha-pipeline`, `warsha-providers`, `warsha-remote`, `warsha-store`, `warshad`) `0.3.1 → 0.4.1` — only internal versions |
+| `apps/desktop/src-tauri/tauri.conf.json` | `version 0.3.1 → 0.4.1` |
+| `apps/mobile/android/app/build.gradle` | `versionCode 301 → 401`, `versionName 0.3.1 → 0.4.1` |
+
+**Assessment:** coherent single release-version bump (0.3.1 → 0.4.1) across all JS/Rust/Tauri/Docker/Android manifests; not an unrelated set of edits and not a dependency change. Diff stat: 14 files, 32 insertions / 32 deletions. Owner should review and commit (or discard) these pre-existing changes as one unit; this round did not modify any of them.
+
+**Constraints honored:** read-only `git diff` only; no file modified/deleted/added; no `--update-snapshots`, no dependency install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — Pre-existing dirty-tree classification: 14 modified + 68 untracked (watchdog-0852, 2026-12-29)
 
 Read-only review of `git status --short` on HEAD `8a9c6a6d`: 14 modified + 68 untracked, all pre-existing — none touched, modified, deleted, or added in this round.
