@@ -1,3 +1,50 @@
+## Round — G1 final owner decision package for the 56 @visual baselines (watchdog-0820, 2026-12-29)
+
+### Evidence (read-only, compiled from prior rounds — no test run this round)
+
+| Fact | Value |
+|---|---|
+| Total @visual tests | 72 (56 failed ✘, 16 passed ✓) |
+| Failed screens | `project gate` 8 + `project ready` 8 + `project failed` 8 + `projects advanced` 8 + `projects ready` 8 + `projects error` 8 + `projects empty` 8 |
+| Snapshot inventory (stale, needing regeneration) | 56 PNGs ≈ 2.09 MB across `project.spec.ts-snapshots/` (24) and `projects.spec.ts-snapshots/` (32) |
+| Already green (do NOT touch) | `project-empty-…` and `project-error-…` baselines, 16 PNGs ≈ 305 KB |
+| Root cause of `project gate/ready/failed` drift | Intentional UI fixes committed **after** baseline capture (2026-12-25 18:33): `770a08aa`, `6ba01f22`, `39132789`, `c65ea575`, `44bb40ce` |
+| Drift level | project screens 30–82%; projects screens 1–22% |
+
+### Precise proposed command (to run **only after owner approval** — NOT now)
+
+From repo root:
+```
+pnpm playwright test --project=desktop --update-snapshots --grep "@visual"
+```
+- This regenerates exactly the 56 stale baseline PNGs (24 under `project.spec.ts-snapshots/`, 32 under `projects.spec.ts-snapshots/`). The 16 already-passing baselines stay untouched.
+
+### Verification steps after regeneration
+
+1. Re-run visual suite **without** `--update-snapshots`: expect **72/72 passed**, 0 failed.
+2. `git status --short` / `git diff --stat` on both snapshot dirs: confirm exactly 56 PNG files changed and the 16 passing baselines unchanged.
+3. Re-run baseline unit tests (`ShellRouter.test.tsx` + `App.test.tsx`, 29/29 green) plus the full unit/e2e baseline to confirm no side effects from any accompanying code path.
+
+### Rollback if needed
+
+If any regenerated baseline introduces a genuine regression, restore that file only:
+```
+git checkout -- apps/desktop/e2e/v3/project.spec.ts-snapshots/<file> apps/desktop/e2e/v3/projects.spec.ts-snapshots/<file>
+```
+Or roll back the whole visual batch:
+```
+git checkout -- apps/desktop/e2e/v3/project.spec.ts-snapshots apps/desktop/e2e/v3/projects.spec.ts-snapshots
+```
+
+### Decision needed from owner
+
+- **Approve** → run the precise command above for all 56 baselines, then run verification steps; branch becomes release-ready on visual axis (72/72).
+- **Refuse** → keep baselines as-is; 56 @visual tests stay failed; branch **not** release-ready on visual axis.
+
+### Constraints honored
+
+Read-only evidence compilation; no `--update-snapshots` executed, no dependency install/update, no merge/push/publish, `main` untouched, pre-existing untouched.
+
 ## Round — G1 root cause of project gate/ready/failed diff drift (30–82%) — intentional post-baseline UI changes (2026-12-29)
 
 - **Method (read-only):** compared `git log` dates of `apps/desktop/e2e/v3/project.spec.ts-snapshots/` baseline vs latest `apps/desktop/src/` changes; inspected commit stat for each post-baseline commit. No image reading (model cannot read images); classification is commit-level evidence.
