@@ -533,4 +533,5 @@ export default {
   'settings.coding_engines.test_not_installed': 'Executable not found in system PATH',
   'settings.coding_engines.test_timeout': 'Health check timed out (fail-closed)',
   'settings.coding_engines.test_failed': 'Health check failed: {error}',
+  'theme.group': 'Appearance',
 };

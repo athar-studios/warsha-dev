@@ -523,4 +523,5 @@ export default {
   'settings.coding_engines.test_not_installed': 'الملف التنفيذي غير موجود في مسار النظام',
   'settings.coding_engines.test_timeout': 'انتهت مهلة فحص الجاهزية (مغلق احترازيًا)',
   'settings.coding_engines.test_failed': 'فشل فحص الجاهزية: {error}',
+  'theme.group': 'المظهر',
 };

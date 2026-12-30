@@ -16,6 +16,23 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — theme.group key (1) added to i18n v3 settings.ts (watchdog-1337, 2026-12-30)
+
+أصغر namespace متبقي بعد nav/common/app/gate/onboarding/review_apply: `theme` (مفتاح واحد، ≤20)، فأضفته لترجمتين طبيعيتين في `packages/i18n/src/v3/{ar,en}/settings.ts` (المفاتيح هناك рядом مع `settings.coding_engines.*`):
+
+| key | ar | en |
+|---|---|---|
+| `theme.group` | المظهر | Appearance |
+
+المستخدم في `apps/remote/src/screens/SettingsScreen.tsx` كعنوان مجموعة التفضيلات واسم aria (قراءة فقط).
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+لم تُمس أيًا من الـ14 ملف manifest معدل مسبقًا ولا الـ68 untracked.
+
 ## Round — review_apply.summary key (1) added to i18n v3 common.ts (watchdog-1322, 2026-12-30)
 
 أصغر namespace متبقي بعد nav/common/app/gate/onboarding: `review_apply` (مفتاح واحد، ≤20)، فأضفته بترجمة عربية وإنجليزية طبيعة في `packages/i18n/src/v3/{ar,en}/common.ts` (بجانب keys `common.*` و `gate.*`):
