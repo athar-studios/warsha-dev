@@ -56,4 +56,5 @@ export default {
   'events.tool_call.phase.failed': 'فشل',
   'events.tool_call.answer_inbox': 'أجِب عنه من صندوق القرارات',
   'events.unknown': 'حدث غير معروف',
+  'review_apply.summary': 'عدد {count} ملفات متغيرة',
 };

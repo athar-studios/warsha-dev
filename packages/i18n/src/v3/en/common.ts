@@ -56,4 +56,5 @@ export default {
   'events.tool_call.phase.failed': 'failed',
   'events.tool_call.answer_inbox': 'Answer it in the Inbox',
   'events.unknown': 'Unknown event',
+  'review_apply.summary': '{count} files changed',
 };
