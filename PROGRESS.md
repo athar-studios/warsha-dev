@@ -1,3 +1,21 @@
+## Round — Remaining 9 lint warnings classification (watchdog-1037, 2026-12-30)
+
+After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` reports 9 warnings, all of the same kind, each in a different file:
+
+| File:Line | Type |
+|---|---|
+| `apps/remote/src/chrome.tsx`: 3:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/main.tsx`: 15:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/main.tsx`: 17:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/pairing.tsx`: 4:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/screens/GatesScreen.tsx`: 5:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/screens/NeedsYouScreen.tsx`: 5:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/screens/ProjectsScreen.tsx`: 4:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/screens/RunScreen.tsx`: 2:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+| `apps/remote/src/screens/SettingsScreen.tsx`: 2:1 | Unused eslint-disable directive (no problems were reported from 'import/no-unresolved') |
+
+No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
+
 ## Round — Root lint on HEAD: 0 errors, 10 warnings → fixed one stale eslint-disable (watchdog-1022, 2026-12-30)
 
 `pnpm lint` (read-only baseline): **exit 0**.
