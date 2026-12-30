@@ -4,6 +4,10 @@ export default {
   'gate.artifacts_unavailable': 'No artifact is available for this decision yet.',
 
   'common.app_name': 'Warsha',
+  'app.name': 'Warsha',
+  'app.tagline': 'Turn your app idea into a working product, with a team of AI agents and you in charge.',
+  'app.skip_to_bench': 'Skip to the bench',
+  'app.bench_label': 'The bench',
   'common.loading': 'Loading',
   'common.error': 'An unexpected error occurred',
   'common.retry': 'Retry',

@@ -16,6 +16,26 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — Added app.* keys (4) to i18n v3 common.ts (watchdog-1222, 2026-12-30)
+
+Completed the remaining prefix group `app.*` (4 keys, ≤20):
+
+| key | ar | en | file |
+|---|---|---|---|
+| `app.name` | ورشة | Warsha | ar/en `common.ts` |
+| `app.tagline` | حوّل فكرتك إلى منتج ناجح، مع فريق من الوكيلات الذكية وأنت المسؤول عنه. | Turn your app idea into a working product, with a team of AI agents and you in charge. | ar/en `common.ts` |
+| `app.skip_to_bench` | تخطّ إلى الوحدة | Skip to the bench | ar/en `common.ts` |
+| `app.bench_label` | وحدة العمل | The bench | ar/en `common.ts` |
+
+Placed beside the existing `common.app_name` in `common.ts`.
+
+Verification:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+No source files other than the two `common.ts` locale files were touched.
+
 ## Round — Added 6 missing nav/common keys to i18n v3 catalogs (watchdog-1207, 2026-12-30)
 
 جمعت 153 مفتاح `t('...')` ناقص من `apps/remote/src` (non-test) حسب الـprefix:

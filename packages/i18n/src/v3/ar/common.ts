@@ -4,6 +4,10 @@ export default {
   'gate.artifacts_unavailable': 'لا يوجد مخرج متاح لهذا القرار بعد.',
 
   'common.app_name': 'ورشة',
+  'app.name': 'ورشة',
+  'app.tagline': 'حوّل فكرتك إلى منتج ناجح، مع فريق من الوكيلات الذكية وأنت المسؤول عنه.',
+  'app.skip_to_bench': 'تخط إلى الوحدة',
+  'app.bench_label': 'وحدة العمل',
   'common.loading': 'جارٍ التحميل',
   'common.error': 'حدث خطأ غير متوقّع',
   'common.retry': 'إعادة المحاولة',
