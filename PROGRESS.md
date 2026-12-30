@@ -16,6 +16,24 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — devices.* keys (2) added to i18n v3 settings.ts (watchdog-1352, 2026-12-30)
+
+أصغر namespace متبقي بعد nav/common/app/gate/onboarding/review_apply/theme: `devices` (مفاتيح 2، ≤20)، فأضيف:
+
+| key | ar | en |
+|---|---|---|
+| `devices.title` | الأجهزة | Devices |
+| `devices.no_devices` | لا توجد أجهزة | No devices |
+
+في `packages/i18n/src/v3/{ar,en}/settings.ts` (بجانب `theme.group` و`settings.*`).
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+المستخدم في `apps/remote/src/screens/SettingsScreen.tsx` (قراءة فقط).
+
 ## Round — theme.group key (1) added to i18n v3 settings.ts (watchdog-1337, 2026-12-30)
 
 أصغر namespace متبقي بعد nav/common/app/gate/onboarding/review_apply: `theme` (مفتاح واحد، ≤20)، فأضفته لترجمتين طبيعيتين في `packages/i18n/src/v3/{ar,en}/settings.ts` (المفاتيح هناك рядом مع `settings.coding_engines.*`):

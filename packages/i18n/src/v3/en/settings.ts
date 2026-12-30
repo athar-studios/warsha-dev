@@ -534,4 +534,6 @@ export default {
   'settings.coding_engines.test_timeout': 'Health check timed out (fail-closed)',
   'settings.coding_engines.test_failed': 'Health check failed: {error}',
   'theme.group': 'Appearance',
+  'devices.title': 'Devices',
+  'devices.no_devices': 'No devices',
 };

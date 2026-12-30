@@ -524,4 +524,6 @@ export default {
   'settings.coding_engines.test_timeout': 'انتهت مهلة فحص الجاهزية (مغلق احترازيًا)',
   'settings.coding_engines.test_failed': 'فشل فحص الجاهزية: {error}',
   'theme.group': 'المظهر',
+  'devices.title': 'الأجهزة',
+  'devices.no_devices': 'لا توجد أجهزة',
 };
