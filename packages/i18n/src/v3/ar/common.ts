@@ -57,4 +57,6 @@ export default {
   'events.tool_call.answer_inbox': 'أجِب عنه من صندوق القرارات',
   'events.unknown': 'حدث غير معروف',
   'review_apply.summary': 'عدد {count} ملفات متغيرة',
+  'shell.gate_bell_loading': 'جارٍ التحميل',
+  'shell.open_gates': 'عرض جميع الأبواب',
 };

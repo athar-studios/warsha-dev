@@ -16,6 +16,24 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — shell.* keys (2) added to i18n v3 common.ts (watchdog-1407, 2026-12-30)
+
+أصغر namespace متبقي بعد nav/common/app/gate/onboarding/review_apply/theme/devices: `shell` (مفاتيح 2، ≤20)، فأضيف:
+
+| key | ar | en |
+|---|---|---|
+| `shell.gate_bell_loading` | جارٍ التحميل | Loading |
+| `shell.open_gates` | عرض جميع الأبواب | Open all gates |
+
+في `packages/i18n/src/v3/{ar,en}/common.ts` (بجانب `review_apply.summary` و`gate.*`).
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+المستخدم في `apps/remote/src/screens/GatesScreen.tsx` و`NeedsYouScreen.tsx` و`RunScreen.tsx` (قراءة فقط).
+
 ## Round — devices.* keys (2) added to i18n v3 settings.ts (watchdog-1352, 2026-12-30)
 
 أصغر namespace متبقي بعد nav/common/app/gate/onboarding/review_apply/theme: `devices` (مفاتيح 2، ≤20)، فأضيف:

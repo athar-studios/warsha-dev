@@ -57,4 +57,6 @@ export default {
   'events.tool_call.answer_inbox': 'Answer it in the Inbox',
   'events.unknown': 'Unknown event',
   'review_apply.summary': '{count} files changed',
+  'shell.gate_bell_loading': 'Loading',
+  'shell.open_gates': 'Open all gates',
 };
