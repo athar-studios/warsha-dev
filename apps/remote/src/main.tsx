@@ -12,9 +12,7 @@ import App from './App';
 import ShellRouter from './ShellRouter';
 import { registerShellWorker } from './offline';
 import { applyStoredTheme } from './theme';
-// eslint-disable-next-line import/no-unresolved
 import '@warsha/ui/v3/fonts.css';
-// eslint-disable-next-line import/no-unresolved
 import '@warsha/ui/v3/tokens/tokens.css';
 import './index.css';
 
