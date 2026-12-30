@@ -63,4 +63,5 @@ export default {
   'onboarding.repo_path_label': 'مسار مستودع Git (اختياري)',
   'onboarding.repo_path_placeholder': 'مسار المجلد المحلي',
   'onboarding.repo_path_hint': 'مسار مستودع Git محلي موجود للعمل عليه.',
+  'onboarding.test_detail': 'تفاصيل الاختبار',
 };

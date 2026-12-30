@@ -16,6 +16,21 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — onboarding.test_detail key (1) added to i18n v3 onboarding.ts (watchdog-1307, 2026-12-30)
+
+بعد إضافة nav(3)، common(3) و app(4) و gate(1)، بقيت 142 مفاتيح ناقصة. أصغر namespace متبقي بعدها هو `onboarding` (مفتاح واحد، ≤20)، فأضيف `onboarding.test_detail` بترجمة عربية وإنجليزية طبيعة في `packages/i18n/src/v3/{ar,en}/onboarding.ts`:
+
+| key | ar | en |
+|---|---|---|
+| `onboarding.test_detail` | تفاصيل الاختبار | Test details |
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+المستخدم في `apps/remote/src/GatePlate.tsx` (قراءة فقط).
+
 ## Round — gate.* key (1) added to i18n v3 common.ts (watchdog-1252, 2026-12-30)
 
 مفاتيح t() الناقصة الباقية بعد watchdog-1222: 143، موزعة على: gate(1), onboarding(1), review_apply(1), theme(1), devices(2), shell(2), simple(2), settings(6), advanced(10), projects(10), run(12), bench(13), gates(13), remote(69).

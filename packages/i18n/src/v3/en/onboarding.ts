@@ -64,4 +64,5 @@ export default {
   'onboarding.repo_path_label': 'Git repository path (optional)',
   'onboarding.repo_path_placeholder': 'e.g. /home/user/my-project',
   'onboarding.repo_path_hint': 'Path to an existing git repository to work on.',
+  'onboarding.test_detail': 'Test details',
 };
