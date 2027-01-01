@@ -30,6 +30,40 @@ describe('i18n v3', () => {
     expect(translate('en', 'common.welcome', { name: 'Ali' })).toBe('Welcome Ali');
   });
 
+  it('interpolates ICU plural messages per locale (ar/en)', () => {
+    const ar = (count: number) => translate('ar', 'remote.queue_pending', { count });
+    const en = (count: number) => translate('en', 'remote.queue_pending', { count });
+    expect(ar(0)).toBe('لا بوّابات بانتظارك');
+    expect(ar(1)).toBe('بوّابة واحدة بانتظارك');
+    expect(ar(2)).toBe('بوّابتان بانتظارك');
+    expect(ar(3)).toBe('3 بوّابات بانتظارك');
+    expect(ar(4)).toBe('4 بوّابات بانتظارك');
+    expect(ar(11)).toBe('11 بوّابةً بانتظارك');
+    expect(ar(100)).toBe('100 بوّابة بانتظارك');
+    expect(en(0)).toBe('no gates waiting on you');
+    expect(en(1)).toBe('1 gate waiting on you');
+    expect(en(2)).toBe('2 gates waiting on you');
+    expect(en(4)).toBe('4 gates waiting on you');
+  });
+
+  it('formats plural messages without key context', () => {
+    expect(interpolate('{count, plural, one {# item} other {# items}}', { count: 1 }, 'en')).toBe('1 item');
+    expect(interpolate('{count, plural, one {# item} other {# items}}', { count: 3 }, 'en')).toBe('3 items');
+    expect(
+      interpolate('{count, plural, one {عنصر واحد} other {# عناصر}}', { count: 5 }, 'ar')
+    ).toBe('5 عناصر');
+  });
+
+  it('falls back to key name when plural option set is empty', () => {
+    expect(translate('en', 'non.existent.key', { count: 1 })).toBe('non.existent.key');
+  });
+
+  it('keeps simple interpolation unchanged', () => {
+    expect(interpolate('{min}…{max}', { min: 2, max: 5 })).toBe('2…5');
+    expect(interpolate('{count}', { count: 7 })).toBe('7');
+    expect(interpolate('Missing {foo}', { count: 1 })).toBe('Missing {foo}');
+  });
+
   it('falls back to key name when translation is missing', () => {
     expect(translate('ar', 'non.existent.key')).toBe('non.existent.key');
   });

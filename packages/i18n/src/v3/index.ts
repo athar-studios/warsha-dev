@@ -125,11 +125,108 @@ export function writeStoredLocale(locale: Locale, storage?: LocaleStorage | null
   }
 }
 
-export function interpolate(pattern: string, vars?: Record<string, string | number>): string {
+function findClosingBrace(text: string, openIndex: number): number {
+  let depth = 0;
+  for (let i = openIndex; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function pluralCategory(locale: Locale, count: number): string {
+  try {
+    return new Intl.PluralRules(locale).select(count);
+  } catch {
+    return count === 1 ? 'one' : 'other';
+  }
+}
+
+interface PluralOption {
+  selector: string;
+  message: string;
+}
+
+function parsePluralOptions(body: string): PluralOption[] | null {
+  const options: PluralOption[] = [];
+  let i = 0;
+  while (i < body.length) {
+    while (i < body.length && /\s/.test(body[i])) i += 1;
+    if (i >= body.length) break;
+    let j = i;
+    while (j < body.length && !/[\s{]/.test(body[j])) j += 1;
+    const selector = body.slice(i, j);
+    while (j < body.length && /\s/.test(body[j])) j += 1;
+    if (body[j] !== '{') return null;
+    const close = findClosingBrace(body, j);
+    if (close < 0) return null;
+    options.push({ selector, message: body.slice(j + 1, close) });
+    i = close + 1;
+  }
+  return options;
+}
+
+function formatPlural(
+  inner: string,
+  vars: Record<string, string | number>,
+  locale: Locale
+): string | null {
+  const firstComma = inner.indexOf(',');
+  if (firstComma < 0) return null;
+  const name = inner.slice(0, firstComma).trim();
+  if (!(name in vars)) return null;
+  const rest = inner.slice(firstComma + 1).trimStart();
+  if (!rest.startsWith('plural')) return null;
+  const secondComma = rest.indexOf(',');
+  if (secondComma < 0) return null;
+  const options = parsePluralOptions(rest.slice(secondComma + 1));
+  if (options === null || options.length === 0) return null;
+  const count = Number(vars[name]);
+  const exact = `=${String(count)}`;
+  const chosen =
+    options.find((o) => o.selector === exact) ??
+    options.find((o) => o.selector === pluralCategory(locale, count)) ??
+    options.find((o) => o.selector === 'other');
+  if (chosen === undefined) return null;
+  return interpolate(chosen.message.replace(/#/g, String(vars[name])), vars, locale);
+}
+
+export function interpolate(
+  pattern: string,
+  vars?: Record<string, string | number>,
+  locale: Locale = 'ar'
+): string {
   if (!vars) return pattern;
-  return pattern.replace(/\{(\w+)\}/g, (_, key: string) => {
-    return key in vars ? String(vars[key]) : `{${key}}`;
-  });
+  let out = '';
+  let i = 0;
+  while (i < pattern.length) {
+    const open = pattern.indexOf('{', i);
+    if (open < 0) {
+      out += pattern.slice(i);
+      break;
+    }
+    out += pattern.slice(i, open);
+    const close = findClosingBrace(pattern, open);
+    if (close < 0) {
+      out += pattern.slice(open);
+      break;
+    }
+    const inner = pattern.slice(open + 1, close);
+    if (inner.includes(',') && inner.includes('plural')) {
+      const plural = formatPlural(inner, vars, locale);
+      if (plural !== null) {
+        out += plural;
+        i = close + 1;
+        continue;
+      }
+    }
+    out += inner in vars ? String(vars[inner]) : `{${inner}}`;
+    i = close + 1;
+  }
+  return out;
 }
 
 export function translate(
@@ -142,7 +239,7 @@ export function translate(
   if (raw === undefined) {
     return key;
   }
-  return interpolate(raw, vars);
+  return interpolate(raw, vars, locale);
 }
 
 interface I18nContextValue {

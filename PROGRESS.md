@@ -16,6 +16,21 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — limited ICU plural support in i18n v3 interpolate()/translate() + tests (watchdog-0821, 2027-01-01)
+
+أضفت دعم ICU plural محدودًا لـ v3 كي يعمل `remote.queue_pending` عبر v3 نفسها (لا عبر legacy فقط):
+
+- `interpolate()` الآن يمر على النمط token-by-token: أي `{name, plural, ...}` يُحل عبر `Intl.PluralRules(locale)` مع دعم المحددات الحرفية `=N` وفئات ar (zero/one/two/few/many/other) و`#` (العدد) وfallback إلى `other`؛ الباقي `{word}` كما كان.
+- `translate()` يمرر locale إلى interpolate؛ التوقيع القديم محفوظ (الافتراضي 'ar' للتوافق).
+- ملفات: `packages/i18n/src/v3/index.ts` + 4 اختبارات جديدة في `packages/i18n/src/v3/index.test.ts` (ar: 0/1/2/3/11/100، en: 0/1/2/4، ومقارنات interpolate مباشرة).
+
+التحقق:
+- `pnpm --filter @warsha/i18n test` → **68 passed** (كانت 64؛ +4 جديدة)
+- `pnpm --filter @warsha/i18n typecheck` → exit 0
+- `pnpm -r lint` → exit 0
+- `pnpm -r test` → exit 0 (2098 passed، 3 skipped: crypto 22، client 224، i18n 68، ui 447، remote 234، desktop 1106)
+- مفاتيح ناقصة: `used: 157; missing in ar: 0; missing in en: 0` (1577 = 1577 parity)
+
 ## Round — fleet fill of remaining 107 remote t() keys: bench/run/gates/remote + catalog wiring (watchdog-0750, 2027-01-01)
 
 وزّعت بقية المفاتيح الناقصة (107 مفتاحًا في 4 namespaces) على الأسطول: 4 وكلاء بالتوازي، كل واحد مالك namespace وملفاته (بدون تضارب)، ثم ربطت الاستيرادات بنفسي في `packages/i18n/src/v3/index.ts` (arGates/arRemote/arRun + enGates/enRemote/enRun في `arCatalog`/`enCatalog`).
