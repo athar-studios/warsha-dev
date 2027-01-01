@@ -3343,7 +3343,7 @@ input[type='range']:active::-webkit-slider-thumb {
 
   .track {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 2px;
+    gap: var(--warsha-space-0-5);
   }
 
   .node {

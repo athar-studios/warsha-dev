@@ -11984,3 +11984,10 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Deferred:** `.track` responsive `gap: 2px` was left literal: its compact grid track spacing has a visually meaningful role and requires further context review; all other numerical coincidences, breakpoints, test/e2e/story/reset and z-index findings remain deferred. No token definitions or snapshots changed.
 - **Measured result:** website `style.css` 228 → 227; full scan 282 → 281; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token suite passed (61/61); `git diff --check` passed. Full scan 281, website file 227, scoped v3 7 (exit 1 for remaining hits). No merge/push/publish; unrelated dirty files unchanged.
+
+## Round — watchdog-1637-end: responsive track gap token substitution (2027-01-01)
+
+- **Smallest safe group:** responsive `.track` in `apps/website/style.css` changes `gap: 2px` to `var(--warsha-space-0-5)`, the existing spacing token with exactly 2px value. Declaration role and computed layout value are unchanged.
+- **Deferred:** remaining checker hits have no confirmed token match with both exact value and semantic role; do not rewrite other dimensions or media-query breakpoints, test/e2e/story/reset strings, or production stacking values. No token definitions added; no snapshots or baselines updated.
+- **Measured result:** website `style.css` 227 → 226; full scan 281 → 280; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token tests passed (61/61); `git diff --check` passed. Full scan 280, website file 226, scoped v3 7 (exit 1 for remaining findings). No merge/push/publish; unrelated dirty files remain untouched.

@@ -4778,3 +4778,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** leave `.track` responsive `gap: 2px` unchanged until its compact-grid role is reviewed further; do not mechanically replace all equal numbers. Keep other dimension/color/breakpoint/infrastructure/z-index findings as previously classified. No tokens or snapshots added.
 - **Measured:** website `style.css` 228 → 227; full scan 282 → 281; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan 281, website 227, scoped v3 7 (expected exit 1 from remaining findings). No merge, push or publish; unrelated dirty files untouched.
+
+## 2027-01-01 — watchdog-1637-end: responsive track spacing token
+
+- **Decision:** use existing `--warsha-space-0-5: 2px` for `.track`'s remaining responsive `gap: 2px`. This is a spacing property with an exact value match; no visual/layout change.
+- **Deferred:** remaining literals have not been converted unless an existing token is both value-exact and semantically appropriate. Keep breakpoints, infrastructure strings/resets and production stacking untouched. No new token definitions and no snapshot/baseline edits.
+- **Measured:** website `style.css` 227 → 226; full scan 281 → 280; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan 280, website 226, scoped v3 7 (expected exit 1 for remaining findings). No merge, push or publish; unrelated dirty files untouched.
