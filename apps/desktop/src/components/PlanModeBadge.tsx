@@ -8,7 +8,7 @@
 // The bench reading (§1): Agent mode *is* the owner's queue — the agent may write, and the owner is the
 // one who can put it back — so Agent takes the lit signal and Plan takes the quiet plate. The state is
 // never colour alone: the hollow ring vs the filled dot, `aria-pressed`, and the word all say it (§9).
-// Every word is `@warsha/i18n` (`agent_workflow.mode.*`).
+// Every word is `@warsha/i18n/v3` (`agent_workflow.mode.*`).
 import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import React from 'react';
 

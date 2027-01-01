@@ -16,7 +16,7 @@
 //     scrolls inside itself instead of widening the page (§10);
 //   * a conflict starts unchecked (§7: the state that needs the owner is the state that is not assumed).
 //
-// Every word is `@warsha/i18n` (`review_apply.*`): the local `{ ar, en }` table and the
+// Every word is `@warsha/i18n/v3` (`review_apply.*`): the local `{ ar, en }` table and the
 // `translated === key ? fallback` shim are gone.
 import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Chip, DiffView, Ledger, Panel } from '@warsha/ui';

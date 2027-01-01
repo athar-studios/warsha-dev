@@ -13,7 +13,7 @@
 //     direction the document already declares rather than from a second `rtl` flag;
 //   * every option clears the 44px touch floor (§9) and says what it does in its `title`.
 //
-// The words are all `@warsha/i18n` (`theme.*`): the local `{ ar, en }` label tables and the
+// The words are all `@warsha/i18n/v3` (`theme.*`): the local `{ ar, en }` label tables and the
 // `translated === key ? fallback : translated` shim they needed are gone, so a missing key shows its own
 // name instead of turning into English copy inside an Arabic session.
 import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';

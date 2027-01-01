@@ -13,7 +13,7 @@
 // owner's hand (§1), so a paused routine reads `idle` and a failed one reads `fail`. The word beside the
 // dot is what the owner actually reads.
 //
-// Every word comes from `@warsha/i18n` (`routines.*`). The `{ ar, en }` tables and the
+// Every word comes from `@warsha/i18n/v3` (`routines.*`). The `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim are gone, so no Arabic screen can fall back into
 // English copy.
 import { translate, useDirection, useLocale } from '@warsha/i18n/v3';

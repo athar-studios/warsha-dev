@@ -6,7 +6,7 @@
 //
 // The bench reading (§1, §9): which interface the daemon binds is machine truth, so the badge says it in
 // a word and a shape — the icon is the colour-free channel, and an exposed socket is called out in the
-// hint rather than signalled in red. Every word is `@warsha/i18n` (`run_modes.*`).
+// hint rather than signalled in red. Every word is `@warsha/i18n/v3` (`run_modes.*`).
 import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import React from 'react';
 

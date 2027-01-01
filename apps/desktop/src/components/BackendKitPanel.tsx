@@ -17,7 +17,7 @@
 //   * the payments gate is a `Chip` with a glyph and its words — an approval that has not happened is
 //     stated, not coloured (§7: an error or a block names the next action).
 //
-// Every word comes from `@warsha/i18n` (`backend_kit.*`): the `{ ar, en }` copy table and the
+// Every word comes from `@warsha/i18n/v3` (`backend_kit.*`): the `{ ar, en }` copy table and the
 // `translated === key ? fallback : translated` shim are gone.
 import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Chip, radioActivation, Text } from '@warsha/ui';

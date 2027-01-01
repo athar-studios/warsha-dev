@@ -1,3 +1,12 @@
+## Round — delete the last i18n wrappers; route readStoredLocale/applyLocale/Locale through v3 (watchdog-1222-end, 2027-01-01)
+
+- **Residue review:** after the hook migration the only legacy i18n surface left in desktop+remote was the two `src/i18n.ts` wrappers (raw-storage `readStoredLocale`, `applyLocale` re-export, `Locale` type re-export) imported by 4 files: desktop `ErrorBoundary.tsx` + `main.tsx`, remote `format.ts` + `main.tsx`. No imports of the legacy `@warsha/i18n` root, no `LocaleProvider`/`useLocaleControl` references remained.
+- **v3 hardening (needed for parity):** `packages/i18n/src/v3/index.ts` now guards `window.localStorage` access behind `rawLocalStorage()` (try/catch) in `readStoredLocale`/`writeStoredLocale`, matching the wrappers' safe-storage behavior (a blocked localStorage returns `'ar'` / is a no-op instead of throwing at boot).
+- **Deletion:** both wrappers removed; the 4 importers take `readStoredLocale`/`applyLocale`/`type Locale` from `@warsha/i18n/v3` directly. 16 component-header comments updated from `` `@warsha/i18n` `` to `` `@warsha/i18n/v3` ``.
+- **Not touched:** app theme code (`applyStoredTheme`/`ThemeProvider`) — not i18n; no legacy root package deletion; screen polish deferred.
+- **Verification:** desktop typecheck EXIT 0, eslint EXIT 0, prettier clean; remote typecheck EXIT 0, eslint EXIT 0, prettier clean; arch 5 rules 0 violations; desktop **112 files / 1106 tests green**; remote **17 files / 234 tests green**; i18n **2 files / 69 tests green**.
+- **Not touched:** unrelated dirty files (version bumps, Cargo). No merge, no push, no publish.
+
 ## Round — context hooks (LocaleProvider/useLocale/useDirection/useLocaleControl) move to v3; wrappers shrink to readStoredLocale/applyLocale (watchdog-1152-end, 2027-01-01)
 
 - **Hook batch:** all call sites importing `LocaleProvider`, `useLocale`, `useDirection`, `useLocaleControl` from the desktop/remote wrappers now use the v3 package. `LocaleProvider` → `I18nProvider`; `const locale = useLocale()` → `const { locale } = useLocale()`; `useLocaleControl()`'s `setLocale` comes from v3 `useLocale()`. Duplicate v3 imports merged per file; `storage={...}` props (ShellBench.test, App.test) removed; remote testkit's `renderRemote` routes storage via `setLocaleStorageForTesting(localeStore)` so the `warsha.locale` assertions still hold.

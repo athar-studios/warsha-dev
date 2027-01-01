@@ -8,7 +8,7 @@
 // failing check is readable without colour, and the count is machine data in mono (§11). The plate takes
 // no shadow: only the gate card is allowed to interrupt the bench (§1.1).
 //
-// Every word is `@warsha/i18n` (`status_strip.preflight.*`): the local `{ ar, en }` tables, the
+// Every word is `@warsha/i18n/v3` (`status_strip.preflight.*`): the local `{ ar, en }` tables, the
 // `translated === key ? fallback` shim and the `locale === 'ar' ? … : …` count line are gone.
 import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';

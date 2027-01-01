@@ -9,7 +9,7 @@
 //
 // What the redraw changed, and what it deliberately did not:
 //
-//   * every word now resolves through `@warsha/i18n` (`router.setup.*`). The old local
+//   * every word now resolves through `@warsha/i18n/v3` (`router.setup.*`). The old local
 //     `Record<Locale, string>` tables are gone: they were 20+ literals the catalog could not audit
 //     (AUDIT-1 §3.3, REDESIGN §13), and a wizard that keeps its own strings is a wizard that ships
 //     Arabic copy in one place and English in another;

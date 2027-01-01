@@ -10,7 +10,7 @@
 // can read. The `working` lamp breathes, and only because `tokens.css` gates that animation on
 // `prefers-reduced-motion: no-preference` (§8); there is no spinner to own here.
 //
-// Every word is `@warsha/i18n` (`status_strip.*`): the local `{ ar, en }` tables and the
+// Every word is `@warsha/i18n/v3` (`status_strip.*`): the local `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim they needed are gone.
 import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Lamp, type LampState } from '@warsha/ui';

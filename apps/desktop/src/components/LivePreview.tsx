@@ -13,7 +13,7 @@
 //     left-to-right even inside an Arabic paragraph (§11);
 //   * the empty, error and picking states are objects with their own words and a next action, not
 //     decoration (§7);
-//   * every word comes from `@warsha/i18n` (`live_preview.*`). The local `labels` table and the
+//   * every word comes from `@warsha/i18n/v3` (`live_preview.*`). The local `labels` table and the
 //     `translated === key ? fallback : translated` shim are gone, so the Arabic panel can no longer fall
 //     back into English copy.
 //

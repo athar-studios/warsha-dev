@@ -8,7 +8,7 @@
 // says so with `aria-busy` plus the working lamp's own breathe, which `tokens.css` already stops under
 // `prefers-reduced-motion`. There is no spinner to animate and no colour-only signal: the status line
 // beside the button repeats the state in words inside a `role="status"` region, so the owner is told, not
-// shown. Every word is `@warsha/i18n` (`status_strip.deploy.*`).
+// shown. Every word is `@warsha/i18n/v3` (`status_strip.deploy.*`).
 import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 

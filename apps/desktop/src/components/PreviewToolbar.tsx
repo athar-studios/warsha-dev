@@ -11,7 +11,7 @@
 //     direction the document declares, never from a copy of the layout (§9, §11);
 //   * the lit control is the one the owner is being asked to press (`Run` when nothing runs), because a
 //     signal lamp means "this needs the owner's hand" and nothing else does (§1);
-//   * every word, hint and blocked reason comes from `@warsha/i18n` (`live_preview.*`). The `{ ar, en }`
+//   * every word, hint and blocked reason comes from `@warsha/i18n/v3` (`live_preview.*`). The `{ ar, en }`
 //     tables and the `translated === key ? fallback : translated` shim are gone.
 import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';

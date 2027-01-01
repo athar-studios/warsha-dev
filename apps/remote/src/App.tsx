@@ -11,7 +11,7 @@
 // `screen` by path, `project` and `run` as query — so a link a teammate sends opens the same bench the
 // sender was looking at (§4's deep-linkable state), and the browser's back button keeps working.
 //
-// Every string here is `@warsha/i18n` copy in both locales: this file used to carry
+// Every string here is `@warsha/i18n/v3` copy in both locales: this file used to carry
 // `t('nav.settings') || 'Settings'` and a `translate(locale, 'nav.dashboard', {}) || 'Dashboard'`, and the
 // fallbacks are gone — a missing key is a failing catalog test, not English appearing inside Arabic.
 import type { ProjectId, RunId } from '@warsha/client';

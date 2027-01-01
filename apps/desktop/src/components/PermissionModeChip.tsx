@@ -4,7 +4,7 @@
 //
 // The bench reading (§1, §9): a standing choice, not the owner's queue, so it gets no lamp and no yellow.
 // The word carries the state, the hint says what the choice costs, and the control keeps the 44px floor
-// the row-shaped controls use. Every word is `@warsha/i18n` (`work_protection.*`).
+// the row-shaped controls use. Every word is `@warsha/i18n/v3` (`work_protection.*`).
 import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';
 

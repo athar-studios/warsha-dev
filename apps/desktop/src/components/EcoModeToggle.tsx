@@ -11,7 +11,7 @@
 //   * the power/network line is machine data: mono, tabular numerals, isolated left-to-right inside an
 //     Arabic paragraph (§11). The plain-language reason the router gives is prose and stays in the
 //     document's own direction;
-//   * every word comes from `@warsha/i18n` (`router.eco.*`, `eco.*`). The local `{ ar, en }` tables and
+//   * every word comes from `@warsha/i18n/v3` (`router.eco.*`, `eco.*`). The local `{ ar, en }` tables and
 //     the `translated === key ? fallback : translated` shim they needed are gone.
 import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';

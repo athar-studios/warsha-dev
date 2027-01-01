@@ -112,8 +112,17 @@ export function setLocaleStorageForTesting(storage: LocaleStorage | null): void 
   mockStorage = storage;
 }
 
+/** The real `window.localStorage`, or `null` when the browser blocks or drops it. */
+function rawLocalStorage(): LocaleStorage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readStoredLocale(storage?: LocaleStorage | null): Locale {
-  const s = storage ?? mockStorage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const s = storage ?? mockStorage ?? rawLocalStorage();
   if (!s) return 'ar';
   try {
     const stored = s.getItem(LOCALE_STORAGE_KEY);
@@ -124,7 +133,7 @@ export function readStoredLocale(storage?: LocaleStorage | null): Locale {
 }
 
 export function writeStoredLocale(locale: Locale, storage?: LocaleStorage | null): void {
-  const s = storage ?? mockStorage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const s = storage ?? mockStorage ?? rawLocalStorage();
   if (!s) return;
   try {
     s.setItem(LOCALE_STORAGE_KEY, locale);
