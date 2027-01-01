@@ -4662,3 +4662,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Decision 2 (fix, local and safe):** change only `Projects.test.tsx:222` to `name: 'Projects Board'` (locale `en`). No catalog or component change — no user-visible text moves, no translation gap introduced.
 - **Verification:** `Projects.test.tsx` **14/14**; full `warsha-desktop` vitest **112 files / 1106 tests all green**; eslint exit 0; prettier clean on the modified file.
 - **Forbidden actions not taken:** no merge, no push, no publish. `main` untouched; unrelated dirty files untouched.
+
+## 2027-01-01 — watchdog-1044-end: dynamic-key legacy files audit — no action needed
+
+- **Decision 1 (premise re-checked):** `ErrorBoundary.tsx`, `RoutineRow.tsx`, `routines.ts`, `main.tsx` do not import from legacy `@warsha/i18n` anymore (all via the `../i18n` / `./i18n` wrapper since watchdog-0936). `git grep` confirms no legacy importer remains outside the two wrapper files and the `scripts/check-arch.mjs` fixture; the `.agents/`/`.qoder/` worktrees are old snapshots, untouched.
+- **Decision 2 (dynamic keys are verbatim-equal to legacy):** an automated parity check confirmed all 22 keys feeding the dynamic lookups — `error.boundary_{title,message_fallback,reload,retry}` and `routines.state.{idle,running,paused,failed}` + `routines.action.{run,pause,resume}` (11 keys × ar/en) — match the legacy values exactly in `packages/i18n/src/v3/{ar,en}/desktop.ts`. No missing and no divergent v3 values; no v3 additions required.
+- **Decision 3 (focused tests already exist and pass):** `ErrorBoundary.test.tsx` (8 cases) + `RoutineRow.test.tsx` (7 cases) → 15/15; full `warsha-desktop` 112 files / 1106 tests green (including watchdog-1036's ProjectsPage heading fix).
+- **Decision 4 (no code change):** the task's requested conversion was already done in earlier rounds, so this round is documentation only. No merge, no push, no publish. Unrelated dirty files untouched.

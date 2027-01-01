@@ -1,3 +1,11 @@
+## Round — dynamic-key legacy files audit: already converted, keys verbatim-equal (watchdog-1044-end, 2027-01-01)
+
+- **Audit (the task's premise re-checked first):** `ErrorBoundary.tsx` و`RoutineRow.tsx` و`routines.ts` و`main.tsx` لا تستورد legacy بعد — كلها عبر الغلاف (`../i18n` / `./i18n`) منذ دورة 0936. `git grep` أثبت أنه **لا مستورد لـ `@warsha/i18n` يبقى خارج الغلافين** في `apps/desktop/src` (و`apps/remote/src` كذلك).
+- **Dynamic keys verified:** `ErrorBoundary.tsx` يستخدم مفاتيح `error.boundary_title`، `error.boundary_message_fallback`، `error.boundary_reload`، `error.boundary_retry` (قيم bilingual حسب تصميم الكرت) و`RoutineRow.tsx` يستخدم `routines.state.{idle,running,paused,failed}` + `routines.action.{run,pause,resume}` عبر جداول `STATE_KEY`/`ACTION_KEY`. فحص parity آلي (سكربت `/tmp/parity.js`) أثبت أن **22 مفتاحًا (11 keys × ar/en) متماثلان حرفيًا** بين legacy `index.tsx` و`v3/{ar,en}/desktop.ts` — لا قيم مغايرة ولا ناقصة.
+- **مفاتيح v3 الناقصة:** صفر — كل المفاتيح الديناميكية المطلوبة موجودة في الكتالوجين (الملء تم في دورة 0936).
+- **اختبارات مركزة موجودة وتمر:** `ErrorBoundary.test.tsx` (8 cases) + `RoutineRow.test.tsx` (7 cases) → **15/15**؛ ملفات أخرى بيقول `t(\`…${x}\`)` تمر ضمن الجولة الخضراء الكاملة (112 files / 1106 tests).
+- **الخلاصة:** التحويل آمن وتم سابقًا؛ لا تغيير كود في هذه الدورة — وانتقلنا. No merge/push/publish؛ dirty files untouched.
+
 ## Round — root-cause + fix of the pre-existing ProjectsPage heading failure (watchdog-1036-end, 2027-01-01)
 
 - **Root cause (stale test assertion, not a component/catalog bug):** `apps/desktop/src/v3/pages/projects/index.tsx:429` renders `<h1 className="v3-projects-title">{t('projects.title')}</h1>`. Both catalogs (v3 `packages/i18n/src/v3/en/projects.ts` and legacy `packages/i18n/src/index.tsx`) say `en 'projects.title' = 'Projects Board'` (`ar = 'لوحة المشاريع'`). The test `apps/desktop/src/v3/pages/projects/Projects.test.tsx:222` asserted an h1 named `'Projects'` (in the `locale: 'en'` render) — a wording stale since the catalog says `Projects Board`. Component and catalogs agree, so the test had to change, not user-visible copy (`Projects Board` is also the legacy contract).
