@@ -11963,3 +11963,10 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Deferred:** remaining numerically equal values were checked against token roles; no other semantically exact candidate was found. Keep unrelated dimensions, colors, breakpoints, resets, test/e2e/story data and production z-index findings unchanged; no new token definitions or snapshots.
 - **Measured result:** full scan 285 → 284; `apps/website/style.css` 230 → 229; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token tests passed (61/61); `git diff --check` passed. Full scan reports 284, target file 229, scoped v3 scan 7 (exit 1 for remaining hits). No merge/push/publish; `main` untouched.
+
+## Round — watchdog-1536-end: desktop chrome layer token substitution (2027-01-01)
+
+- **Smallest safe group:** `apps/desktop/src/index.css` `.bench-topbar` `z-index: 100` → `var(--warsha-layer-chrome)`, whose declared value is 100. The rule is the sticky top chrome, matching the token semantics. No layer ordering or visible behavior changed.
+- **Deferred:** `bench-skip` 200 remains literal because it is a skip-link accessibility overlay, not a banner layer despite equal numeric values. Other production z-index values and remaining literals have no confirmed exact semantic token match; breakpoint/test/e2e/story/reset findings remain untouched. No new tokens or snapshots.
+- **Measured result:** full scan 284 → 283; `apps/desktop/src/index.css` 12 → 11; scoped v3 scan remains 7.
+- **Verification:** `node scripts/check-ds-v3.mjs --self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token suite passed (61/61); `git diff --check` passed. Full scan measured 283, target file 11, scoped v3 scan 7 (exit 1 from remaining findings). No merge/push/publish; unrelated dirty files left unchanged.

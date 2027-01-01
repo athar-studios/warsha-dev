@@ -4757,3 +4757,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** inspection of remaining checker hits against existing token catalogs found no other exact semantic match. Do not alter legacy literals, non-matching dimensions, breakpoints, test/e2e/story assertions/resets or z-index stacking; no new tokens and no snapshots/baselines.
 - **Measured:** full `apps packages` scan 285 → 284; `apps/website/style.css` 230 → 229; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan reports 284, target file 229 and scoped v3 scan 7 (expected exit 1 for remaining hits). No merge, push or publish; `main` untouched.
+
+## 2027-01-01 — watchdog-1536-end: topbar layer token substitution
+
+- **Decision:** `.bench-topbar` is sticky top chrome and its z-index `100` exactly matches `--warsha-layer-chrome: 100`; replace with that existing semantic token. Keep the topbar's current stacking unchanged.
+- **Deferred:** `.bench-skip` value `200` is not converted to `--warsha-layer-banner` merely on numeric match: it is a focus skip-link accessibility layer. No other discovered hit has an equally clear existing token role. Leave remaining z-index/literal findings, breakpoints and infrastructure assertions as-is; add no tokens or snapshots.
+- **Measured:** full scan 284 → 283; desktop `index.css` 12 → 11; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token suite passed (61/61); `git diff --check` passed. Full scan reports 283, desktop `index.css` 11, scoped v3 scan 7 (expected exit 1 for remaining findings). No merge, push or publish; unrelated dirty files remain untouched.
