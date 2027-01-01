@@ -11977,3 +11977,10 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Deferred:** other 2px spacing literals remain pending review of component semantics; exact numeric equality alone is not treated as sufficient. All remaining dimensions/colors/breakpoints and test/e2e/story/reset/z-index findings are untouched. No token definitions added and no snapshots/baselines updated.
 - **Measured result:** `apps/website/style.css` 229 → 228; full scan 283 → 282; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token suite passed (61/61); `git diff --check` passed. Full scan 282, website file 228, scoped v3 7 (exit 1 for remaining findings). No merge/push/publish; unrelated dirty files left unchanged.
+
+## Round — watchdog-1622-end: rail-row spacing token substitution (2027-01-01)
+
+- **Smallest safe group:** `.rail-row` `margin-block-end: 2px` → `var(--warsha-space-0-5)`, the existing 2px spacing token. It remains the same spacing role and computed value.
+- **Deferred:** `.track` responsive `gap: 2px` was left literal: its compact grid track spacing has a visually meaningful role and requires further context review; all other numerical coincidences, breakpoints, test/e2e/story/reset and z-index findings remain deferred. No token definitions or snapshots changed.
+- **Measured result:** website `style.css` 228 → 227; full scan 282 → 281; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token suite passed (61/61); `git diff --check` passed. Full scan 281, website file 227, scoped v3 7 (exit 1 for remaining hits). No merge/push/publish; unrelated dirty files unchanged.

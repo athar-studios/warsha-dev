@@ -2391,7 +2391,7 @@ input[type='range']:active::-webkit-slider-thumb {
   gap: var(--w-space-2);
   inline-size: 100%;
   padding: var(--w-space-2) var(--w-space-3);
-  margin-block-end: 2px;
+  margin-block-end: var(--warsha-space-0-5);
   background: transparent;
   border: 0;
   border-radius: var(--w-radius-sm);

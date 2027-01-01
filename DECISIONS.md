@@ -4771,3 +4771,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** do not bulk-replace remaining 2px declarations unless the property and component role match spacing; retain other dimensional/line/border literals, breakpoints, test/e2e/story/reset data and production stacking findings. No token definitions or snapshot updates.
 - **Measured:** website `style.css` 229 → 228; full scan 283 → 282; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan 282, website 228, scoped v3 7 (expected exit 1 from remaining findings). No merge, push or publish; unrelated dirty files untouched.
+
+## 2027-01-01 — watchdog-1622-end: rail-row spacing token
+
+- **Decision:** `.rail-row` `margin-block-end: 2px` is spacing and matches existing `--warsha-space-0-5: 2px`; use the token with identical computed output.
+- **Deferred:** leave `.track` responsive `gap: 2px` unchanged until its compact-grid role is reviewed further; do not mechanically replace all equal numbers. Keep other dimension/color/breakpoint/infrastructure/z-index findings as previously classified. No tokens or snapshots added.
+- **Measured:** website `style.css` 228 → 227; full scan 282 → 281; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan 281, website 227, scoped v3 7 (expected exit 1 from remaining findings). No merge, push or publish; unrelated dirty files untouched.
