@@ -9,7 +9,8 @@
 // `packages/i18n/src/index.test.ts` pins every key this file names, so a missing string is a failing
 // test rather than `gates.label.gate_b` printed on a phone.
 import type { GateState } from '@warsha/client';
-import { t, type Locale } from '@warsha/i18n';
+
+import { t, type Locale } from './i18n';
 // The gate's *state* is the daemon's shape (`{ state: 'rejected', reason, by, at }`), while the moves it
 // answers to are the design system's (`approve` / `reject` / `changes_requested`). Both packages name a
 // type `GateState`, so the client's is imported by name.

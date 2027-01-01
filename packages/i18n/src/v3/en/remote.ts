@@ -12,8 +12,9 @@ export default {
   'remote.create_project_title': 'Add a project',
   'remote.daemon_checking': 'connecting to the daemon',
   'remote.daemon_version': 'daemon version',
-  'remote.decision_failed':
-    'The daemon did not answer the decision; the gate still waits on you.',
+  'remote.decision_done': 'decision recorded',
+  'remote.decision_failed': 'The daemon did not answer the decision; the gate still waits on you.',
+  'remote.decision_saving': 'recording the decision',
   'remote.estimate_line': 'Pre-run estimate: from {min} to {max}',
   'remote.estimate_loading': 'Estimating cost…',
   'remote.estimate_unavailable': 'No estimate available right now.',
@@ -35,6 +36,7 @@ export default {
   'remote.handoff_create': 'Prepare a handoff bundle',
   'remote.handoff_path_label': 'bundle on the server',
   'remote.nav.needs_you': 'Needs you',
+  'remote.nav.run': 'Run',
   'remote.nav_label': 'Bench navigation',
   'remote.no_llm_keys':
     'Model keys live on your Warsha server — manage them on Desktop or via server environment variables.',
@@ -43,6 +45,12 @@ export default {
   'remote.open_run': 'Open the run',
   'remote.pair_link_hint': 'Paste the link the “Pair new device” dialog shows on the desktop.',
   'remote.pair_link_label': 'Pairing link',
+  'remote.pair_reason.missing': 'Paste the pairing link first.',
+  'remote.pair_reason.token': 'The link carries no pairing token.',
+  'remote.pair_reason.url':
+    'The daemon address must start with http:// or https:// and name a host.',
+  'remote.pair_reason.userinfo':
+    'That daemon address embeds a user name or a password; credentials never travel in the address.',
   'remote.pair_submit': 'Start the session',
   'remote.project_create_submit': 'Create the project',
   'remote.project_desc_label': 'Project description',
@@ -50,6 +58,7 @@ export default {
   'remote.projects_hint': 'Pick a project and its run and its waiting decisions appear here.',
   'remote.queue_pending':
     '{count, plural, =0 {no gates waiting on you} one {# gate waiting on you} other {# gates waiting on you}}',
+  'remote.queue_source_daemon': 'read from the gates list',
   'remote.queue_source_stage': 'read from the run stage',
   'remote.queue_title': 'What waits on your decision',
   'remote.run_cancel': 'Cancel the run',
@@ -61,6 +70,8 @@ export default {
   'remote.run_state_cancelled': 'cancelled',
   'remote.run_state_paused': 'paused',
   'remote.run_title': 'Current run',
+  'remote.session_end': 'End this device session',
+  'remote.session_end_confirm': 'Yes, end the session',
   'remote.session_end_hint':
     'The token is dropped from this browser and the device must pair again to return.',
   'remote.session_ended': 'the session ended on this device',
@@ -75,6 +86,7 @@ export default {
   'remote.settings_device': 'this device',
   'remote.settings_intro':
     'On the phone: language, theme and the pairing session. The rest of the settings stay on the desktop bench.',
+  'remote.settings.tab_about': 'About',
   'remote.stage_gate_waiting': 'The run stops at this stage until the owner records a decision.',
   'remote.start_run_title': 'Start a new run',
 };

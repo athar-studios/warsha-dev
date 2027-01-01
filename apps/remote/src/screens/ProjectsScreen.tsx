@@ -1,6 +1,5 @@
 // The projects ledger — rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { CostEstimate } from '@warsha/client';
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import {
   Banner,
   Button,
@@ -17,6 +16,7 @@ import { Link } from 'react-router-dom';
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, money, shortId } from '../format';
+import { t, useDirection, useLocale } from '../i18n';
 import { UnpairedScreen } from '../pairing';
 
 export function ProjectsScreen() {
@@ -47,7 +47,9 @@ export function ProjectsScreen() {
   // length and recomputed on each edit. A refused estimate (or a daemon that does
   // not serve `runs.estimate`) shows nothing — never an invented number.
   const [estimate, setEstimate] = useState<CostEstimate | null>(null);
-  const [estimateState, setEstimateState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  const [estimateState, setEstimateState] = useState<'idle' | 'loading' | 'ready' | 'failed'>(
+    'idle'
+  );
 
   useEffect(() => {
     const trimmed = idea.trim();
@@ -56,7 +58,7 @@ export function ProjectsScreen() {
       setEstimateState('idle');
       return undefined;
     }
-    
+
     let cancelled = false;
     const handler = setTimeout(() => {
       setEstimateState('loading');
@@ -95,7 +97,9 @@ export function ProjectsScreen() {
 
   // The ledger is the session's; without one the phone says so and offers the pairing plate (§7).
   if (session === null) {
-    return <UnpairedScreen heading={t('projects.title', {}, locale)} testId="remote-screen-projects" />;
+    return (
+      <UnpairedScreen heading={t('projects.title', {}, locale)} testId="remote-screen-projects" />
+    );
   }
 
   const submitProject = (event: React.FormEvent) => {
@@ -154,7 +158,12 @@ export function ProjectsScreen() {
         <Banner
           variant="danger"
           action={
-            <Button variant="secondary" size="sm" onClick={reloadAll} data-testid="remote-retry-projects">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={reloadAll}
+              data-testid="remote-retry-projects"
+            >
               {t('common.retry', {}, locale)}
             </Button>
           }
@@ -232,7 +241,9 @@ export function ProjectsScreen() {
                             }}
                           >
                             <StatusPill
-                              status={selected && waitingHere ? 'waiting' : selected ? 'running' : 'idle'}
+                              status={
+                                selected && waitingHere ? 'waiting' : selected ? 'running' : 'idle'
+                              }
                               label={
                                 selected && waitingHere
                                   ? t('projects.awaiting_gate', {}, locale)
@@ -263,7 +274,12 @@ export function ProjectsScreen() {
 
           {projects.length > 0 && (
             <div dir={dir} style={{ marginBlockStart: 'var(--w-space-3)' }}>
-              <Link to="/run" dir={dir} className="remote-link" data-testid="remote-projects-open-run">
+              <Link
+                to="/run"
+                dir={dir}
+                className="remote-link"
+                data-testid="remote-projects-open-run"
+              >
                 {t('remote.open_run', {}, locale)}
               </Link>
             </div>
@@ -275,7 +291,13 @@ export function ProjectsScreen() {
       {createNewProject !== null && (
         <section aria-label={t('remote.create_project_title', {}, locale)}>
           <Card title={t('remote.create_project_title', {}, locale)} variant="default">
-            <form noValidate onSubmit={submitProject} dir={dir} className="remote-form" data-testid="remote-create-project-form">
+            <form
+              noValidate
+              onSubmit={submitProject}
+              dir={dir}
+              className="remote-form"
+              data-testid="remote-create-project-form"
+            >
               <TextField
                 id={nameId}
                 ref={nameInputRef}
@@ -317,7 +339,13 @@ export function ProjectsScreen() {
       {hasStartRun && (
         <section aria-label={t('remote.start_run_title', {}, locale)}>
           <Card title={t('remote.start_run_title', {}, locale)} variant="default">
-            <form noValidate onSubmit={submitRun} dir={dir} className="remote-form" data-testid="remote-start-run-form">
+            <form
+              noValidate
+              onSubmit={submitRun}
+              dir={dir}
+              className="remote-form"
+              data-testid="remote-start-run-form"
+            >
               <TextField
                 id={ideaId}
                 ref={ideaInputRef}
@@ -343,9 +371,11 @@ export function ProjectsScreen() {
                 <Machine>{t('remote.estimate_unavailable', {}, locale)}</Machine>
               )}
               {estimateState === 'ready' && estimate !== null && (
-                <span data-testid="remote-run-estimate"><Machine>
-                  {`${t('remote.estimate_line', { min: money(estimate.minCents / 100), max: money(estimate.maxCents / 100) }, locale)}`}
-                </Machine></span>
+                <span data-testid="remote-run-estimate">
+                  <Machine>
+                    {`${t('remote.estimate_line', { min: money(estimate.minCents / 100), max: money(estimate.maxCents / 100) }, locale)}`}
+                  </Machine>
+                </span>
               )}
             </form>
           </Card>
@@ -357,7 +387,12 @@ export function ProjectsScreen() {
         <Banner
           variant="danger"
           action={
-            <Button variant="secondary" size="sm" onClick={clearActionError} data-testid="remote-action-dismiss">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={clearActionError}
+              data-testid="remote-action-dismiss"
+            >
               {t('common.close', {}, locale)}
             </Button>
           }

@@ -53,7 +53,8 @@ export default {
   'developers.burn': 'سرعة الإنفاق: {rate}',
   'developers.export.receipt': 'تصدير الإيصال',
   'developers.cost.packet': 'تكلفة كل حزمة مدمجة: {value}',
-  'developers.cost.packet_def': 'تكلفة الحزمة المدمجة = تكلفة التشغيل ÷ المهام الفرعية الناجحة. الشرطة تعني أنه لم تُدمج حزمة بعد.',
+  'developers.cost.packet_def':
+    'تكلفة الحزمة المدمجة = تكلفة التشغيل ÷ المهام الفرعية الناجحة. الشرطة تعني أنه لم تُدمج حزمة بعد.',
   'developers.swarm.banner': 'تشغيل سرب: {count} وكلاء فرعيين',
   'developers.error': 'تعذر تحميل بيانات المطورين',
   'developers.provisioning.title': 'ما أُعطي لكل وكيل',

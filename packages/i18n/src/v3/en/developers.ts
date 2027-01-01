@@ -4,7 +4,8 @@ export default {
   'developers.loading': 'Loading sessions…',
   'developers.detail': 'Session details',
   'developers.no_sessions': 'No sessions to show',
-  'developers.no_sessions.desc': 'Pick a project and a run; their agent sessions appear here as soon as they start.',
+  'developers.no_sessions.desc':
+    'Pick a project and a run; their agent sessions appear here as soon as they start.',
   'developers.filter.all': 'All',
   'developers.filter.project': 'Project',
   'developers.filter.run': 'Run',
@@ -53,7 +54,8 @@ export default {
   'developers.burn': 'Burn rate: {rate}',
   'developers.export.receipt': 'Export receipt',
   'developers.cost.packet': 'Cost per merged packet: {value}',
-  'developers.cost.packet_def': 'Cost per merged packet = run cost ÷ succeeded subtasks. — means no packet merged yet.',
+  'developers.cost.packet_def':
+    'Cost per merged packet = run cost ÷ succeeded subtasks. — means no packet merged yet.',
   'developers.swarm.banner': 'Swarm run: {count} sub-agents',
   'developers.error': 'Could not load developer data',
   'developers.provisioning.title': 'What each agent was given',

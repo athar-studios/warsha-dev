@@ -1,3 +1,14 @@
+## Round — remote v3: compat layer `t()` → `translate()` + missing keys filled + legacy-value alignment (watchdog-0835, 2027-01-01)
+
+- **Goal:** نقل تشغيل remote من `t()` legacy إلى v3 `translate()` تدريجيًا وبأمان، مع اختبارات، وملء أي مفاتيح عربية/إنجليزية ناقصة في الطريق. بدون merge/push/publish.
+- **`apps/remote/src/i18n.ts` (جديد):** طبقة توافق تُصدّر `t(key, values, locale)` التي تحوّل إلى `translate(locale, key, values)` من `@warsha/i18n/v3`، مع إعادة تصدير `applyLocale`/`LocaleProvider`/`readStoredLocale`/`useDirection`/`useLocale`/`useLocaleControl` و`Locale` من legacy `@warsha/i18n` (الواجهة العامة للـremote لم تتغير).
+- **تحويل الاستيرادات:** 11 ملفًا بدأت تستورد `t` من `../i18n` أو `./i18n` بدل `@warsha/i18n`: screens/{GatesScreen,NeedsYouScreen,ProjectsScreen,RunScreen,SettingsScreen}.tsx + App.tsx + GatePlate.tsx + chrome.tsx + pairing.tsx + labels.ts + gatePlate.test.tsx. بقية الملفات ما زالت legacy مباشرة (خارج هذه الجولة).
+- **مفاتيح ناقصة أُضيفت إلى v3 (ar+en):** `role.*` 13 (ملفان جديدان `v3/{ar,en}/role.ts`)، `gates.label.gate_a..d` + `gates.pending_desc/reject/record/reason_*/request_changes/word`، `run.stage.*` 14 (idea, gate_a..d, research, prd_spec, design, plan_tasks, code, review_qa_security, release, launch_drafts, feedback)، `nav.gates`، `gate.approve`، `remote.{queue_source_daemon,session_end,session_end_confirm,settings.tab_about,nav.run,decision_done,decision_saving,pair_reason.missing/token/url/userinfo}`، `theme.{light,dark,system,hint.*}` 6.
+- **مواءمة قيم v3 مع legacy:** قيم 113 مفتاحًا مشتركًا (56 ar + 57 en) كانت v3 تحمل صياغة مختلفة عن legacy، فأُعيدت إلى نص legacy حرفيًا كي تبقى نصوص remote كما كانت قبل الهجرة (الاختبارات تثبّت نصوص legacy). صُحّح كذلك `gates.pending` العربي إلى `في الانتظار` و`gates.changes_requested` إلى `Changes Requested` و`en run.state_running` إلى `running` صغيرة و`gates.approve` العربي إلى `موافقة`.
+- **lint:** 26 خطأ `import/order` من مسارات الاستيراد النسبية الجديدة، أُصلح بـ `eslint --fix` ثم lint خضن (exit 0). prettier ـwrite على الملفات المعدلة فقط (بقية v3 غير مسّها).
+- **Result:** `pnpm --filter warsha-remote typecheck` exit 0؛ `pnpm --filter warsha-remote test` **234 passed / 0 failed** (17 files، كان 65 فاشلًا قبل هذه الجولة)؛ `pnpm --filter @warsha/i18n test` **68 passed**؛ eslint remote exit 0؛ prettier ـcheck على كل الملفات المعدلة نظيف.
+- **غير معدَّل:** لا merge/push/publish؛ `main` untouched؛ باقي الملفات dirty (14 `0.4.1` manifests + untracked) تركت كما هي؛ الملفات legacy `packages/i18n/src/index.tsx` لم تُمسّ.
+
 ## Round — Remaining 9 lint warnings classification (watchdog-1037, 2026-12-30)
 
 After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` reports 9 warnings, all of the same kind, each in a different file:

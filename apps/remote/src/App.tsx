@@ -15,12 +15,12 @@
 // `t('nav.settings') || 'Settings'` and a `t('nav.dashboard', {}, locale) || 'Dashboard'`, and the
 // fallbacks are gone — a missing key is a failing catalog test, not English appearing inside Arabic.
 import type { ProjectId, RunId } from '@warsha/client';
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Route, Routes, useSearchParams } from 'react-router-dom';
 
 import { RemoteProvider, useRemote, type BenchApi, type EventStreamOpener } from './bench';
 import { BenchNav, BenchStrip, BenchTopbar } from './chrome';
+import { t, useDirection, useLocale } from './i18n';
 import { GatesScreen } from './screens/GatesScreen';
 import { NeedsYouScreen } from './screens/NeedsYouScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
@@ -47,7 +47,11 @@ const RUN_PARAM = 'run';
 /** The address a session was read out of, so the shell can take it back out again. */
 function currentLocation(): { search: string; pathname: string; hash: string } {
   if (typeof window === 'undefined') return { search: '', pathname: '/', hash: '' };
-  return { search: window.location.search, pathname: window.location.pathname, hash: window.location.hash };
+  return {
+    search: window.location.search,
+    pathname: window.location.pathname,
+    hash: window.location.hash,
+  };
 }
 
 /**
@@ -225,7 +229,13 @@ function Bench({ initialSession, store, api, openEvents }: AppProps) {
         <BenchStrip />
 
         <div dir={dir} className="app-body">
-          <main id="app-main" dir={dir} tabIndex={-1} className="app-main" aria-label={t('app.bench_label', {}, locale)}>
+          <main
+            id="app-main"
+            dir={dir}
+            tabIndex={-1}
+            className="app-main"
+            aria-label={t('app.bench_label', {}, locale)}
+          >
             <Routes>
               <Route path="/" element={<NeedsYouScreen />} />
               <Route path="/gates" element={<GatesScreen />} />

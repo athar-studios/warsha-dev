@@ -1,7 +1,6 @@
 // The gates ledger — the owner's queue read whole, not only the top of it.
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { Stage } from '@warsha/client';
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import {
   Banner,
   Button,
@@ -19,6 +18,7 @@ import { GatePlate } from '../GatePlate';
 import { gateWaitsOnOwner, useRemote, type BenchGate } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { shortId } from '../format';
+import { t, useDirection, useLocale } from '../i18n';
 import { gateStateWord, stageWord } from '../labels';
 import { UnpairedScreen } from '../pairing';
 
@@ -61,7 +61,12 @@ export function GatesScreen() {
     <div dir={dir} className="remote-screen" data-testid="remote-screen-gates">
       <div dir={dir} className="remote-title">
         {/* §4: every pushed screen keeps a back control at the inline start, returning to its parent. */}
-        <Link to={back} dir={dir} className="remote-link remote-back" data-testid="remote-gates-back">
+        <Link
+          to={back}
+          dir={dir}
+          className="remote-link remote-back"
+          data-testid="remote-gates-back"
+        >
           {t('common.back', {}, locale)}
         </Link>
         <ScreenTitle>{t('gates.title', {}, locale)}</ScreenTitle>
@@ -84,7 +89,12 @@ export function GatesScreen() {
         <Banner
           variant="danger"
           action={
-            <Button variant="secondary" size="sm" onClick={reloadGates} data-testid="remote-retry-gates">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={reloadGates}
+              data-testid="remote-retry-gates"
+            >
               {t('common.retry', {}, locale)}
             </Button>
           }
@@ -124,10 +134,20 @@ export function GatesScreen() {
           ) : gates.length === 0 ? (
             <EmptyState
               title={t('gates.empty', {}, locale)}
-              description={run === null ? t('remote.gates_no_run', {}, locale) : t('gates.empty_desc', {}, locale)}
+              description={
+                run === null
+                  ? t('remote.gates_no_run', {}, locale)
+                  : t('gates.empty_desc', {}, locale)
+              }
               action={
-                <Link to={run === null ? '/projects' : '/'} dir={dir} className="warsha-control remote-action">
-                  {run === null ? t('remote.open_projects', {}, locale) : t('remote.nav.needs_you', {}, locale)}
+                <Link
+                  to={run === null ? '/projects' : '/'}
+                  dir={dir}
+                  className="warsha-control remote-action"
+                >
+                  {run === null
+                    ? t('remote.open_projects', {}, locale)
+                    : t('remote.nav.needs_you', {}, locale)}
                 </Link>
               }
             />
@@ -217,7 +237,11 @@ export function GatesScreen() {
                 minInlineSize: 0,
               }}
             >
-              {t(decision.status === 'saving' ? 'remote.decision_saving' : 'remote.decision_done', {}, locale)}
+              {t(
+                decision.status === 'saving' ? 'remote.decision_saving' : 'remote.decision_done',
+                {},
+                locale
+              )}
             </span>
           )}
 

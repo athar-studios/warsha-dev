@@ -1,11 +1,11 @@
 // @warsha/remote — one gate, as the phone shows it: the card that asks, and the record it leaves.
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md and §5.5-a (approve-only; run-ending controls absent until KEEL K1+K2).
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Banner, Button, Card, StatusPill } from '@warsha/ui/v3';
 import React from 'react';
 
 import { gateWaitsOnOwner, useRemote, type BenchGate } from './bench';
 import { Machine } from './chrome';
+import { t, useDirection, useLocale } from './i18n';
 import { gateRecordNote, gateRecordWord, gateStateWord, stageWord } from './labels';
 
 /**
@@ -94,7 +94,9 @@ export function GatePlate({ gate }: { gate: BenchGate }) {
             <Machine title={gate.stage}>{gate.stage}</Machine>
           )
         }
-        headerEnd={<StatusPill status={statusPillState} label={gateStateWord(gate.state, locale)} />}
+        headerEnd={
+          <StatusPill status={statusPillState} label={gateStateWord(gate.state, locale)} />
+        }
         data-testid="remote-gate-decided"
       >
         <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-2)', minInlineSize: 0 }}>

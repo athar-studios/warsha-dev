@@ -1,7 +1,6 @@
 // The phone's primary screen — "what waits on me, and can I decide it in ten seconds"
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { Stage } from '@warsha/client';
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import {
   Banner,
   Button,
@@ -21,6 +20,7 @@ import { GatePlate } from '../GatePlate';
 import { gateWaitsOnOwner, useRemote, type BenchGate } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, hasCeiling, money, percent, shortId } from '../format';
+import { t, useDirection, useLocale } from '../i18n';
 import { gateStateWord, runStatusWord, stageWord } from '../labels';
 import { UnpairedScreen } from '../pairing';
 
@@ -86,13 +86,19 @@ export function NeedsYouScreen() {
 
   // The permission state owns the screen: nothing is readable until this device holds a session (§7).
   if (session === null) {
-    return <UnpairedScreen heading={t('remote.nav.needs_you', {}, locale)} testId="remote-screen-needs-you" />;
+    return (
+      <UnpairedScreen
+        heading={t('remote.nav.needs_you', {}, locale)}
+        testId="remote-screen-needs-you"
+      />
+    );
   }
 
   const spentCents = events.reduce((sum, event) => sum + (event.costCents ?? 0), 0);
   const runStage: Stage | null = run === null ? null : run.stage;
 
-  const acted = decision.stage === null ? null : gates.find((gate) => gate.stage === decision.stage) ?? null;
+  const acted =
+    decision.stage === null ? null : (gates.find((gate) => gate.stage === decision.stage) ?? null);
   const front = acted ?? topPendingGate;
 
   return (
@@ -103,7 +109,12 @@ export function NeedsYouScreen() {
         <Banner
           variant="danger"
           action={
-            <Button variant="secondary" size="sm" onClick={reloadAll} data-testid="remote-retry-daemon">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={reloadAll}
+              data-testid="remote-retry-daemon"
+            >
               {t('common.retry', {}, locale)}
             </Button>
           }
@@ -117,7 +128,12 @@ export function NeedsYouScreen() {
         <Banner
           variant="attention"
           action={
-            <Button variant="secondary" size="sm" onClick={reconnectStream} data-testid="remote-reconnect-stream">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={reconnectStream}
+              data-testid="remote-reconnect-stream"
+            >
               {t('simple.stream_retry', {}, locale)}
             </Button>
           }
@@ -141,7 +157,11 @@ export function NeedsYouScreen() {
                   minInlineSize: 0,
                 }}
               >
-                {t(decision.status === 'saving' ? 'remote.decision_saving' : 'remote.decision_done', {}, locale)}
+                {t(
+                  decision.status === 'saving' ? 'remote.decision_saving' : 'remote.decision_done',
+                  {},
+                  locale
+                )}
               </span>
             )}
 
@@ -221,7 +241,12 @@ export function NeedsYouScreen() {
                 )}
 
                 <div dir={dir}>
-                  <Link to="/gates" dir={dir} className="remote-link" data-testid="remote-open-gates">
+                  <Link
+                    to="/gates"
+                    dir={dir}
+                    className="remote-link"
+                    data-testid="remote-open-gates"
+                  >
                     {t('remote.open_all_gates', {}, locale)}
                   </Link>
                 </div>
@@ -240,9 +265,7 @@ export function NeedsYouScreen() {
                 <Skeleton variant="text" />
               </div>
             ) : approvalsState === 'failed' ? (
-              <Banner variant="danger">
-                {t('remote.approvals_failed', {}, locale)}
-              </Banner>
+              <Banner variant="danger">{t('remote.approvals_failed', {}, locale)}</Banner>
             ) : approvals.length === 0 ? (
               <Machine>{t('remote.approvals_empty', {}, locale)}</Machine>
             ) : (
@@ -278,7 +301,10 @@ export function NeedsYouScreen() {
                         flexWrap: 'wrap',
                       }}
                     >
-                      <StatusPill status="waiting" label={t('remote.approvals_waiting', {}, locale)} />
+                      <StatusPill
+                        status="waiting"
+                        label={t('remote.approvals_waiting', {}, locale)}
+                      />
                       <span style={{ color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
                         {ask.tool}
                       </span>
@@ -333,11 +359,16 @@ export function NeedsYouScreen() {
               <KeyValue
                 label={
                   run === null ? (
-                    <span dir={dir} style={{ display: 'grid', gap: 'var(--w-space-1)', minInlineSize: 0 }}>
+                    <span
+                      dir={dir}
+                      style={{ display: 'grid', gap: 'var(--w-space-1)', minInlineSize: 0 }}
+                    >
                       <span style={{ color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
                         {t('bench.run_label', {}, locale)}
                       </span>
-                      <span style={{ color: 'var(--w-text-muted)', fontSize: 'var(--w-font-size-xs)' }}>
+                      <span
+                        style={{ color: 'var(--w-text-muted)', fontSize: 'var(--w-font-size-xs)' }}
+                      >
                         {t('remote.glance_no_run_desc', {}, locale)}
                       </span>
                     </span>

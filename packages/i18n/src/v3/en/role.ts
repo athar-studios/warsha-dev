@@ -1,0 +1,15 @@
+export default {
+  'role.architect': 'Architect',
+  'role.coder': 'Coder',
+  'role.designer': 'Designer',
+  'role.feedback': 'Feedback',
+  'role.intake': 'Intake',
+  'role.marketer': 'Marketer',
+  'role.orchestrator': 'Orchestrator',
+  'role.pm': 'Project Manager',
+  'role.qa': 'QA',
+  'role.release': 'Release',
+  'role.researcher': 'Researcher',
+  'role.reviewer': 'Reviewer',
+  'role.security': 'Security',
+};

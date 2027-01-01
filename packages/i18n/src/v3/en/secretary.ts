@@ -8,13 +8,15 @@ export default {
   'secretary.interview.finish': 'Finish with what we have',
   'secretary.interview.enough_answer': 'That’s enough',
   'secretary.interview.progress': '{covered} of {total} topics covered',
-  'secretary.interview.progress_done': 'Interview finished — we covered {covered} of {total} topics',
+  'secretary.interview.progress_done':
+    'Interview finished — we covered {covered} of {total} topics',
   'secretary.interview.progress_one_pending': 'The one topic is still open',
   'secretary.interview.progress_one': 'The one topic is covered',
   'secretary.interview.progress_done_one': 'Interview finished — we covered the one topic',
   'secretary.interview.completed': 'Interview completed',
   'secretary.interview.open_inbox': 'Review team & start in Inbox',
-  'secretary.interview.developers': 'The saved agent provisioning records are also visible in Developers.',
+  'secretary.interview.developers':
+    'The saved agent provisioning records are also visible in Developers.',
   'secretary.interview.provisioning': 'Saved agent provisioning',
   'secretary.interview.empty': 'No provisioning records were returned.',
   'secretary.interview.retry': 'Try again',
@@ -40,7 +42,8 @@ export default {
   'secretary.proposal.title': 'Proposed action',
   'secretary.proposal.confirm': 'Confirm',
   'secretary.proposal.dismiss': 'Dismiss',
-  'secretary.proposal.needs_ref': 'This proposal is missing its owner-message reference, so it cannot be confirmed.',
+  'secretary.proposal.needs_ref':
+    'This proposal is missing its owner-message reference, so it cannot be confirmed.',
   'secretary.proposal.gate_approve': 'Approve gate {stage} on run {run}',
   'secretary.proposal.gate_reject': 'Reject gate {stage} on run {run}',
   'secretary.proposal.queue_decide': 'Allow permission request "{tool}" once',

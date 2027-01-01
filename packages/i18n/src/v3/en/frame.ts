@@ -32,4 +32,5 @@ export default {
   'nav.dashboard': 'Dashboard',
   'nav.projects': 'Projects',
   'nav.settings': 'Settings',
+  'nav.gates': 'Gates',
 };

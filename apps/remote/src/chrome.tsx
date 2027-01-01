@@ -1,18 +1,12 @@
 // @warsha/remote — the bench's chrome: the row that names it, the strip that reports it, the nav that
 // moves around it (rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md).
-import { t, useDirection, useLocale, useLocaleControl, type Locale } from '@warsha/i18n';
-import {
-  Badge,
-  Button,
-  ProgressBar,
-  StatusPill,
-  type StatusPillState,
-} from '@warsha/ui/v3';
+import { Badge, Button, ProgressBar, StatusPill, type StatusPillState } from '@warsha/ui/v3';
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 
 import { useRemote } from './bench';
 import { hasCeiling, money } from './format';
+import { t, useDirection, useLocale, useLocaleControl, type Locale } from './i18n';
 import { stageWord } from './labels';
 import { endpointHost, type DaemonSession } from './session';
 
@@ -23,7 +17,10 @@ function slotText(node: React.ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(slotText).join('');
   if (typeof node === 'object') {
-    const candidate = node as { [Symbol.iterator]?: unknown; props?: { children?: React.ReactNode } };
+    const candidate = node as {
+      [Symbol.iterator]?: unknown;
+      props?: { children?: React.ReactNode };
+    };
     if (typeof candidate[Symbol.iterator] === 'function') {
       return [...(node as Iterable<React.ReactNode>)].map(slotText).join('');
     }
@@ -101,7 +98,12 @@ export function LanguageSwitch({ testIdPrefix = 'remote-language' }: { testIdPre
   ];
 
   return (
-    <div dir={dir} role="group" aria-label={t('settings.language', {}, locale)} className="app-language">
+    <div
+      dir={dir}
+      role="group"
+      aria-label={t('settings.language', {}, locale)}
+      className="app-language"
+    >
       {options.map((option) => {
         const pressed = locale === option.value;
         return (
@@ -286,7 +288,12 @@ export function BenchNav() {
   const waiting = parkedGate !== null ? 1 : 0;
 
   return (
-    <nav dir={dir} className="app-nav" aria-label={t('remote.nav_label', {}, locale)} data-testid="remote-nav">
+    <nav
+      dir={dir}
+      className="app-nav"
+      aria-label={t('remote.nav_label', {}, locale)}
+      data-testid="remote-nav"
+    >
       <ul className="app-nav-list">
         {NAV_ITEMS.map((item) => (
           <li key={item.to}>
@@ -312,7 +319,12 @@ export function BenchNav() {
             >
               <span>{t(item.key, {}, locale)}</span>
               {item.badge === true && waiting > 0 && (
-                <Badge count={waiting} variant="attention" className="app-nav-badge" aria-hidden="true" />
+                <Badge
+                  count={waiting}
+                  variant="attention"
+                  className="app-nav-badge"
+                  aria-hidden="true"
+                />
               )}
             </NavLink>
           </li>

@@ -1,25 +1,13 @@
 // The settings entry point on the phone, rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
-import { t, useDirection, useLocale, useLocaleControl, type Locale } from '@warsha/i18n';
-import {
-  Banner,
-  Button,
-  Card,
-  KeyValue,
-  ListRow,
-  Skeleton,
-  StatusPill,
-} from '@warsha/ui/v3';
+import { Banner, Button, Card, KeyValue, ListRow, Skeleton, StatusPill } from '@warsha/ui/v3';
 import React, { useCallback, useRef, useState } from 'react';
 
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { shortId } from '../format';
+import { t, useDirection, useLocale, useLocaleControl, type Locale } from '../i18n';
 import { PairingPlate } from '../pairing';
-import {
-  THEME_PREFERENCES,
-  useTheme,
-  type ThemePreference,
-} from '../theme';
+import { THEME_PREFERENCES, useTheme, type ThemePreference } from '../theme';
 
 /** The three screens the phone answers for. */
 const SETTINGS_TABS = ['preferences', 'session', 'about'] as const;
@@ -49,7 +37,11 @@ export function SettingsScreen() {
   const tablistRef = useRef<HTMLDivElement>(null);
 
   const tabKey = (name: SettingsTab): string =>
-    name === 'preferences' ? 'settings.preferences' : name === 'session' ? 'remote.session_title' : 'remote.settings.tab_about';
+    name === 'preferences'
+      ? 'settings.preferences'
+      : name === 'session'
+        ? 'remote.session_title'
+        : 'remote.settings.tab_about';
 
   const panelId = `settings-panel-${tab}`;
 
@@ -130,7 +122,9 @@ export function SettingsScreen() {
                 color: selected ? 'var(--w-text)' : 'var(--w-text-muted)',
                 fontFamily: 'var(--w-font-sans)',
                 fontSize: 'var(--w-font-size-sm)',
-                fontWeight: selected ? 'var(--w-font-weight-semibold)' : 'var(--w-font-weight-medium)',
+                fontWeight: selected
+                  ? 'var(--w-font-weight-semibold)'
+                  : 'var(--w-font-weight-medium)',
                 boxShadow: selected ? 'var(--w-shadow-1)' : 'none',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
@@ -194,7 +188,11 @@ export function SettingsScreen() {
                           boxShadow: pressed ? 'var(--w-shadow-1)' : 'none',
                         }}
                       >
-                        {t(value === 'ar' ? 'onboarding.lang_ar' : 'onboarding.lang_en', {}, locale)}
+                        {t(
+                          value === 'ar' ? 'onboarding.lang_ar' : 'onboarding.lang_en',
+                          {},
+                          locale
+                        )}
                       </Button>
                     );
                   })}
@@ -232,7 +230,9 @@ export function SettingsScreen() {
                         size="sm"
                         dir={dir}
                         aria-pressed={pressed}
-                        onClick={() => setPreference(value === 'light' || value === 'dark' ? value : 'system')}
+                        onClick={() =>
+                          setPreference(value === 'light' || value === 'dark' ? value : 'system')
+                        }
                         style={{
                           border: 'none',
                           backgroundColor: pressed ? 'var(--w-surface)' : 'transparent',
@@ -296,7 +296,9 @@ export function SettingsScreen() {
                             : t('remote.daemon_checking', {}, locale)
                       }
                     />
-                    <span style={{ fontSize: 'var(--w-font-size-xs)', color: 'var(--w-text-muted)' }}>
+                    <span
+                      style={{ fontSize: 'var(--w-font-size-xs)', color: 'var(--w-text-muted)' }}
+                    >
                       {t('remote.session_paired', {}, locale)}
                     </span>
                   </div>
@@ -318,18 +320,43 @@ export function SettingsScreen() {
                     />
                   </div>
 
-                  <p style={{ margin: 0, fontSize: 'var(--w-font-size-xs)', color: 'var(--w-text-muted)' }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: 'var(--w-font-size-xs)',
+                      color: 'var(--w-text-muted)',
+                    }}
+                  >
                     {t('remote.session_token_note', {}, locale)}
                   </p>
 
                   <div dir={dir} data-testid="remote-no-llm-keys-notice">
-                    <p style={{ margin: 0, fontSize: 'var(--w-font-size-xs)', color: 'var(--w-text-muted)' }}>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: 'var(--w-font-size-xs)',
+                        color: 'var(--w-text-muted)',
+                      }}
+                    >
                       {t('remote.no_llm_keys', {}, locale)}
                     </p>
                   </div>
 
-                  <div dir={dir} style={{ display: 'flex', gap: 'var(--w-space-2)', flexWrap: 'wrap', rowGap: 'var(--w-space-2)' }}>
-                    <Button variant="secondary" dir={dir} onClick={reloadAll} data-testid="remote-session-reconnect">
+                  <div
+                    dir={dir}
+                    style={{
+                      display: 'flex',
+                      gap: 'var(--w-space-2)',
+                      flexWrap: 'wrap',
+                      rowGap: 'var(--w-space-2)',
+                    }}
+                  >
+                    <Button
+                      variant="secondary"
+                      dir={dir}
+                      onClick={reloadAll}
+                      data-testid="remote-session-reconnect"
+                    >
                       {t('simple.stream_retry', {}, locale)}
                     </Button>
 
@@ -352,7 +379,11 @@ export function SettingsScreen() {
                         setConfirming(true);
                       }}
                     >
-                      {t(confirming ? 'remote.session_end_confirm' : 'remote.session_end', {}, locale)}
+                      {t(
+                        confirming ? 'remote.session_end_confirm' : 'remote.session_end',
+                        {},
+                        locale
+                      )}
                     </Button>
 
                     {confirming && (
@@ -378,7 +409,13 @@ export function SettingsScreen() {
                     {devicesState === 'loading' ? (
                       <Skeleton variant="rectangular" />
                     ) : devices.length === 0 ? (
-                      <p style={{ margin: 0, color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
+                      <p
+                        style={{
+                          margin: 0,
+                          color: 'var(--w-text)',
+                          fontSize: 'var(--w-font-size-sm)',
+                        }}
+                      >
                         {t('devices.no_devices', {}, locale)}
                       </p>
                     ) : (
@@ -440,7 +477,9 @@ export function SettingsScreen() {
                 </p>
               </div>
 
-              {connection === 'offline' && <Banner variant="attention">{t('bench.daemon_unreachable', {}, locale)}</Banner>}
+              {connection === 'offline' && (
+                <Banner variant="attention">{t('bench.daemon_unreachable', {}, locale)}</Banner>
+              )}
             </div>
           </Card>
         )}

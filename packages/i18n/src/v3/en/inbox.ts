@@ -21,7 +21,8 @@ export default {
   'inbox.panel_expand': 'Expand full width',
   'inbox.panel_restore': 'Restore panel width',
   'inbox.dismiss': 'Dismiss decision',
-  'inbox.dismiss_consequence': 'Dismiss hides this decision; the run stays paused. Cancel run explicitly stops the run.',
+  'inbox.dismiss_consequence':
+    'Dismiss hides this decision; the run stays paused. Cancel run explicitly stops the run.',
   'inbox.cancel_run': 'Cancel run',
   'inbox.cancel_confirm': 'Cancel this run? Its artifacts are retained, but execution stops.',
   'inbox.title': 'Decisions',
@@ -55,7 +56,8 @@ export default {
   'inbox.mcp.allow_always_done': 'Permission saved: this tool is allowed without asking.',
   'inbox.mcp.deny_done': 'Permission saved: this tool is denied.',
   'inbox.pr.title': 'Pull request merge gate',
-  'inbox.pr.before_merge': 'Review the pull request and CI checks, then approve or reject before merging.',
+  'inbox.pr.before_merge':
+    'Review the pull request and CI checks, then approve or reject before merging.',
   'inbox.spec.problem': 'Problem',
   'inbox.spec.target_users': 'Who it is for',
   'inbox.spec.key_features': 'Key features',

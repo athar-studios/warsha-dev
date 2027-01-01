@@ -168,10 +168,8 @@ export default {
     'تجاوز الطلب حد المعدل المسموح لدى المزوّد. انتظر لحظة ثم أعد المحاولة.',
   'home.errors.provider_quota_exhausted':
     'نفد رصيد أو حصة حسابك لدى المزوّد. راجع حسابك أو اختر نموذجًا آخر.',
-  'home.errors.provider_timeout':
-    'انتهت مهلة انتظار رد المزوّد. تحقّق من الاتصال أو أعد المحاولة.',
-  'home.errors.provider_budget_exceeded':
-    'تم الوصول إلى حد الإنفاق المحدد لهذا المشروع أو الدور.',
+  'home.errors.provider_timeout': 'انتهت مهلة انتظار رد المزوّد. تحقّق من الاتصال أو أعد المحاولة.',
+  'home.errors.provider_budget_exceeded': 'تم الوصول إلى حد الإنفاق المحدد لهذا المشروع أو الدور.',
   'home.errors.secretary_daily_limit_reached':
     'وصلت السكرتيرة إلى الحد اليومي للإنفاق في مساحة عملك. استأنف غدًا أو ارفع الحد.',
   'home.errors.provider_unavailable':

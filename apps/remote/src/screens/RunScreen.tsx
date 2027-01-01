@@ -1,5 +1,4 @@
 // The run screen — one run read whole on a phone, rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import {
   Badge,
   Banner,
@@ -25,6 +24,7 @@ import { Link } from 'react-router-dom';
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, clockWithMs, hasCeiling, money, percent, shortId } from '../format';
+import { t, useDirection, useLocale } from '../i18n';
 import {
   eventWord,
   isErrorEvent,

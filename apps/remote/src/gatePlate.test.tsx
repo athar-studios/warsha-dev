@@ -13,10 +13,10 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { Stage } from '@warsha/client';
-import { t } from '@warsha/i18n';
 import { describe, expect, it } from 'vitest';
 
 import { gateWaitsOnOwner } from './bench';
+import { t } from './i18n';
 import {
   PARKED_RUN,
   SESSION,
@@ -30,7 +30,8 @@ import {
   stubApi,
 } from './testkit';
 
-const ar = (key: string, values: Record<string, string | number> = {}): string => t(key, values, 'ar');
+const ar = (key: string, values: Record<string, string | number> = {}): string =>
+  t(key, values, 'ar');
 
 /** The card on the bench, whichever plate it is wearing. */
 function card(): HTMLElement {

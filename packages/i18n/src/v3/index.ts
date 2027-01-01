@@ -14,6 +14,7 @@ import arOnboarding from './ar/onboarding';
 import arProject from './ar/project';
 import arProjects from './ar/projects';
 import arRemote from './ar/remote';
+import arRole from './ar/role';
 import arRun from './ar/run';
 import arSecretary from './ar/secretary';
 import arSettings from './ar/settings';
@@ -32,6 +33,7 @@ import enOnboarding from './en/onboarding';
 import enProject from './en/project';
 import enProjects from './en/projects';
 import enRemote from './en/remote';
+import enRole from './en/role';
 import enRun from './en/run';
 import enSecretary from './en/secretary';
 import enSettings from './en/settings';
@@ -60,6 +62,7 @@ export const arCatalog: Record<string, string> = {
   ...arDebug,
   ...arGates,
   ...arRemote,
+  ...arRole,
   ...arRun,
 };
 
@@ -81,6 +84,7 @@ export const enCatalog: Record<string, string> = {
   ...enDebug,
   ...enGates,
   ...enRemote,
+  ...enRole,
   ...enRun,
 };
 

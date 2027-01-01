@@ -1,0 +1,15 @@
+export default {
+  'role.architect': 'المهندس',
+  'role.coder': 'المبرمج',
+  'role.designer': 'المصمم',
+  'role.feedback': 'التغذية الراجعة',
+  'role.intake': 'الاستقبال',
+  'role.marketer': 'التسويق',
+  'role.orchestrator': 'المنسق',
+  'role.pm': 'مدير المشروع',
+  'role.qa': 'الجودة',
+  'role.release': 'الإصدار',
+  'role.researcher': 'الباحث',
+  'role.reviewer': 'المراجع',
+  'role.security': 'الأمان',
+};

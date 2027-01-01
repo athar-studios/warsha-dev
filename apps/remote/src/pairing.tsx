@@ -1,11 +1,11 @@
 // @warsha/remote — the pairing plate: the bench's permission state (docs/design/REDESIGN.md §7).
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Card, TextField } from '@warsha/ui/v3';
 import React, { useCallback, useId, useState } from 'react';
 
 import { useRemote } from './bench';
 import { ScreenTitle } from './chrome';
+import { t, useDirection, useLocale } from './i18n';
 import type { PairingFailure } from './session';
 
 /** The catalog key that names why a link was refused. */

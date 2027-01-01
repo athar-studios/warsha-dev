@@ -12,8 +12,9 @@ export default {
   'remote.create_project_title': 'أضف مشروعاً',
   'remote.daemon_checking': 'جارٍ الاتصال بالخادم',
   'remote.daemon_version': 'إصدار الخادم',
-  'remote.decision_failed':
-    'لم يستجب الخادم للقرار؛ البوّابة ما زالت بانتظارك.',
+  'remote.decision_done': 'سُجّل القرار',
+  'remote.decision_failed': 'لم يستجب الخادم للقرار؛ البوّابة ما زالت بانتظارك.',
+  'remote.decision_saving': 'جارٍ تسجيل القرار',
   'remote.estimate_line': 'تقدير قبل البدء: من {min} إلى {max}',
   'remote.estimate_loading': 'جارٍ تقدير التكلفة…',
   'remote.estimate_unavailable': 'التقدير غير متاح الآن.',
@@ -35,23 +36,28 @@ export default {
   'remote.handoff_create': 'جهّز حزمة المتابعة',
   'remote.handoff_path_label': 'مسار الحزمة على الخادم',
   'remote.nav.needs_you': 'بانتظارك',
+  'remote.nav.run': 'التشغيل',
   'remote.nav_label': 'تنقّل الطاولة',
   'remote.no_llm_keys':
     'مفاتيح نماذج الذكاء الاصطناعي تبقى على خادم ورشة؛ أدرها من طاولة الحاسوب أو عبر متغيّرات بيئة الخادم.',
   'remote.open_all_gates': 'افتح كل البوّابات',
   'remote.open_projects': 'افتح المشاريع',
   'remote.open_run': 'افتح التشغيل',
-  'remote.pair_link_hint':
-    'الصق الرابط الذي يظهر في نافذة «إقران جهاز» على الحاسوب.',
+  'remote.pair_link_hint': 'الصق الرابط الذي يظهر في نافذة «إقران جهاز» على الحاسوب.',
   'remote.pair_link_label': 'رابط الإقران',
+  'remote.pair_reason.missing': 'الصق رابط الإقران أولاً.',
+  'remote.pair_reason.token': 'الرابط لا يحمل رمز إقران.',
+  'remote.pair_reason.url': 'يجب أن يبدأ عنوان الخادم بـ http:// أو https:// ويسمّي مضيفاً.',
+  'remote.pair_reason.userinfo':
+    'عنوان الخادم يحمل اسم مستخدم أو كلمة سر في الرابط؛ لا تُكتب الاعتمادات في العنوان أبداً.',
   'remote.pair_submit': 'ابدأ الجلسة',
   'remote.project_create_submit': 'أنشئ المشروع',
   'remote.project_desc_label': 'وصف المشروع',
   'remote.projects_current': 'المشروع الحالي',
-  'remote.projects_hint':
-    'اختر مشروعاً ليظهر تشغيله وما ينتظر قرارك فيه.',
+  'remote.projects_hint': 'اختر مشروعاً ليظهر تشغيله وما ينتظر قرارك فيه.',
   'remote.queue_pending':
     '{count, plural, =0 {لا بوّابات بانتظارك} one {بوّابة واحدة بانتظارك} two {بوّابتان بانتظارك} few {# بوّابات بانتظارك} many {# بوّابةً بانتظارك} other {# بوّابة بانتظارك}}',
+  'remote.queue_source_daemon': 'قراءة من قائمة البوّابات',
   'remote.queue_source_stage': 'قراءة من مرحلة التشغيل',
   'remote.queue_title': 'ما ينتظر قرارك',
   'remote.run_cancel': 'ألغِ التشغيل',
@@ -63,8 +69,9 @@ export default {
   'remote.run_state_cancelled': 'ملغى',
   'remote.run_state_paused': 'موقوف مؤقتاً',
   'remote.run_title': 'التشغيل الحالي',
-  'remote.session_end_hint':
-    'يُسقط الرمز من هذا المتصفح ويحتاج الجهاز إقراناً جديداً للعودة.',
+  'remote.session_end': 'أنهِ جلسة هذا الجهاز',
+  'remote.session_end_confirm': 'نعم، أنهِ الجلسة',
+  'remote.session_end_hint': 'يُسقط الرمز من هذا المتصفح ويحتاج الجهاز إقراناً جديداً للعودة.',
   'remote.session_ended': 'أُنهيت الجلسة على هذا الجهاز',
   'remote.session_endpoint': 'عنوان الخادم',
   'remote.session_none_desc':
@@ -77,7 +84,7 @@ export default {
   'remote.settings_device': 'هذا الجهاز',
   'remote.settings_intro':
     'على الهاتف: اللغة والمظهر وجلسة الإقران. بقية الإعدادات تبقى على طاولة الحاسوب.',
-  'remote.stage_gate_waiting':
-    'التشغيل متوقف عند هذه المرحلة حتى يسجّل المالك قراراً.',
+  'remote.settings.tab_about': 'عن التطبيق',
+  'remote.stage_gate_waiting': 'التشغيل متوقف عند هذه المرحلة حتى يسجّل المالك قراراً.',
   'remote.start_run_title': 'ابدأ تشغيلاً جديداً',
 };
