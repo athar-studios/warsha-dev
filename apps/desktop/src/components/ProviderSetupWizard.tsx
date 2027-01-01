@@ -21,17 +21,12 @@
 //     (`Provider`, `Base URL`, `API key`, `Model`), the two buttons keep `Test connection` /
 //     `Save provider`, `Save` stays disabled until all three checks pass, and `onTest` still receives
 //     `(input, result)`.
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
 import { Button, Field, Ledger, fieldControl } from '@warsha/ui';
 import React, { useState } from 'react';
 
-export type OneClickProvider =
-  | 'open_router'
-  | 'deep_seek'
-  | 'kimi'
-  | 'glm'
-  | 'qwen'
-  | 'custom';
+import { t, useDirection, useLocale, type Locale } from '../i18n';
+
+export type OneClickProvider = 'open_router' | 'deep_seek' | 'kimi' | 'glm' | 'qwen' | 'custom';
 
 /** Every provider, in picker order. */
 export const oneClickProviders: OneClickProvider[] = [
@@ -55,13 +50,7 @@ export const defaultBaseUrls: Record<OneClickProvider, string | null> = {
 
 /** Why a field failed, as a code so the text can follow the locale. */
 type ReasonCode =
-  | 'url_empty'
-  | 'url_space'
-  | 'url_scheme'
-  | 'url_host'
-  | 'key_empty'
-  | 'key_space'
-  | 'model_empty';
+  'url_empty' | 'url_space' | 'url_scheme' | 'url_host' | 'key_empty' | 'key_space' | 'model_empty';
 
 /** The three inputs the owner types. */
 export interface ProviderSetupInput {

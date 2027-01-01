@@ -16,8 +16,9 @@
 // Every word comes from `@warsha/i18n` (`routines.*`). The `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim are gone, so no Arabic screen can fall back into
 // English copy.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Lamp, type LampState } from '@warsha/ui';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 export type RoutineState = 'idle' | 'running' | 'paused' | 'failed';
 

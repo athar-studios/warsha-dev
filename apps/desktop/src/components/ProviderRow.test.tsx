@@ -1,8 +1,9 @@
 // Tests for the Settings → Providers row (PLAN.md M8b).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider } from '@warsha/i18n';
 import { describe, expect, it, vi } from 'vitest';
+
+import { LocaleProvider } from '../i18n';
 
 import { ProviderRow, providerModes, type ProviderEntry } from './ProviderRow';
 

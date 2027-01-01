@@ -1,3 +1,13 @@
+## Round — desktop: fill missing v3 keys + convert every remaining legacy importer (watchdog-0936-end, 2027-01-01)
+
+- **Goal:** ملء كل المفاتيح الناقصة في `packages/i18n/src/v3/{ar,en}` للـ17 ملف gap + `ErrorBoundary.tsx` و`RoutineRow.tsx` (مفاتيحهما الديناميكية)، ثم تحويل كل مستورد legacy `@warsha/i18n` في `apps/desktop/src` إلى الغلاف الجديد `src/i18n.ts`.
+- **Keys filled (195 keys ar+en في ملف `desktop.ts` جديد):** `backend_kit.*`، `continue_on_server.*`، `eco.*`+`router.eco.*`، `error.boundary_*` (4)، `live_preview.*`+`live_preview.action/blocked/description/state.*`، `onboarding.key_hint`، `providers.*`+`providers.kind.*`+`providers.mode_*`، `review_apply.*` (16)، `router.setup.*`+`router.setup.reason.*`+`router.setup.check.*`، `routines.*`، `status_strip.*`+`status_strip.preflight.*`+`status_strip.deploy.*`+`status_strip.hint.*`+`status_strip.stage.*`+`status_strip.status.*`، `work_protection.*`، `agent_workflow.*`+`agent_workflow.mention/*`+`agent_workflow.slash.*`.
+- **Source of values:** legacy `packages/i18n/src/index.tsx` blocks `ar:` / `en:` — القيم نُسخت حرفيًا (regex أحادي السطر يكفي؛ لا multi-line ناقصة). أي قيمة v3 مغايرة للـlegacy كانت ستُفشل الاختبارات (العقد legacy).
+- **Wiring:** `packages/i18n/src/v3/index.ts` يضيف `import arDesktop/enDesktop from './{ar,en}/desktop'` وspreads `...arDesktop`/`...enDesktop` في `arCatalog`/`enCatalog`.
+- **Converted (صفر مستورد legacy خارج الغلاف نفسه):** كل `components/*.tsx(.test.tsx)` و`main.tsx` و`routines.ts` و`v3/pages/settings/sections/SettingsExportSection.tsx` — `import … from '../i18n'` / `./i18n` / `../../../../i18n`.
+- **Verification:** `@warsha/i18n` typecheck exit 0 + tests 68/68؛ `warsha-desktop` typecheck exit 0؛ eslint `src` exit 0؛ prettier clean؛ desktop vitest **1105/1106** — الفشل الوحيد `ProjectsPage > shows honest loading skeleton` (يتوقع heading "Projects" والكتالوج يقول "Projects Board") **موجود قبل هذه الدورة** (تأكدته عبر `git stash` على شجرة نظيفة؛ فشل مستقل عن تعديلي).
+- **Out of scope / forbidden:** لا merge لـmain، لا push، لا publish. الملفات dirty غير المرتبطة (manifests 0.4.1، Cargo.lock/toml، docker/compose.yml، package.json المتعددة، untracked `.agents/`/`.claude/`) تُترك كما هي.
+
 ## Round — desktop legacy audit + first safe batch to the v3 wrapper (watchdog-0921-end, 2027-01-01)
 
 - **Goal:** بعد ما خلص remote، audit لأي استخدامات legacy i18n/t() الباقية برّه apps/remote + تحويل أول مجموعة آمنة للـv3 translate()/wrapper بنفس أسلوب remote، مع اختبارات. بدون merge/push/publish.

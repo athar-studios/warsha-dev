@@ -10,9 +10,10 @@
 //
 // Keyboard (§9): the rows are real buttons, arrows and `Home`/`End` move focus inside the open list,
 // `Escape` hands the popover back to the caller through `onClose`.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Ledger } from '@warsha/ui';
 import React, { useCallback, useRef } from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 /** One command the composer can offer. */
 export interface SlashCommandItem {
@@ -89,9 +90,8 @@ export function SlashCommandPicker({
         return;
       }
 
-      const buttons = plateRef.current?.querySelectorAll<HTMLButtonElement>(
-        'button:not([disabled])'
-      );
+      const buttons =
+        plateRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
       if (!buttons || buttons.length === 0) return;
 
       const order = [...buttons];
@@ -172,7 +172,12 @@ export function SlashCommandPicker({
                 >
                   {command.name}
                 </span>
-                <span style={{ color: 'var(--warsha-color-text)', fontSize: 'var(--warsha-font-size-xs)' }}>
+                <span
+                  style={{
+                    color: 'var(--warsha-color-text)',
+                    fontSize: 'var(--warsha-font-size-xs)',
+                  }}
+                >
                   {command.description}
                 </span>
               </Button>

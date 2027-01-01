@@ -5,7 +5,7 @@
 // The bench reading (§1, §9): where a model runs is a *fact about the machine*, not something waiting on
 // the owner, so it takes a rule and a glyph rather than the signal yellow. The word is the accessible
 // channel; the dot is the second one. Every word is `@warsha/i18n` (`router.kind.*`).
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
+import { t, useDirection, useLocale, type Locale } from '../i18n';
 
 export type TargetKind = 'local' | 'cloud';
 

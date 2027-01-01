@@ -9,8 +9,9 @@
 // one who can put it back — so Agent takes the lit signal and Plan takes the quiet plate. The state is
 // never colour alone: the hollow ring vs the filled dot, `aria-pressed`, and the word all say it (§9).
 // Every word is `@warsha/i18n` (`agent_workflow.mode.*`).
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
 import React from 'react';
+
+import { t, useDirection, useLocale, type Locale } from '../i18n';
 
 /** Which side of the Plan/Agent line the run is on. */
 export type AgentMode = 'plan' | 'agent';
@@ -68,9 +69,7 @@ export function PlanModeBadge({ mode, onToggle }: PlanModeBadgeProps) {
         color: lit ? 'var(--warsha-signal-ink)' : 'var(--warsha-color-text)',
         fontFamily: 'inherit',
         fontSize: 'var(--warsha-font-size-sm)',
-        fontWeight: lit
-          ? 'var(--warsha-font-weight-bold)'
-          : 'var(--warsha-font-weight-medium)',
+        fontWeight: lit ? 'var(--warsha-font-weight-bold)' : 'var(--warsha-font-weight-medium)',
         cursor: 'pointer',
         unicodeBidi: 'isolate',
         whiteSpace: 'nowrap',

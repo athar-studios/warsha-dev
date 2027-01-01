@@ -1,8 +1,8 @@
-import { applyLocale, readStoredLocale } from '@warsha/i18n';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { applyLocale, readStoredLocale } from './i18n';
 import { applyStoredTheme } from './theme';
 import { V3App } from './v3/app/V3App';
 import './index.css';
@@ -17,7 +17,6 @@ applyStoredTheme();
 // product is Arabic-first (AGENTS.md).
 const storedLocale = readStoredLocale();
 applyLocale(storedLocale);
-
 
 export function Root(): React.ReactElement {
   return <V3App />;

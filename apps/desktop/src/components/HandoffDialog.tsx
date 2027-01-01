@@ -18,9 +18,10 @@
 //     green is a handoff nobody with a colour-vision deficiency can read (§9);
 //   * the URL is machine data: `dir="ltr"`, `translate="no"`, mono, isolated inside an Arabic paragraph
 //     (§11), and its hint node is what `aria-describedby` points at, invalid or not (§7).
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+
+import { t, useDirection, useLocale, type Locale } from '../i18n';
 
 /**
  * Mirrors `HandoffState::label()` in `crates/warsha-pipeline/src/handoff.rs`, so the `state` tag of the
@@ -271,9 +272,7 @@ export function HandoffDialog({
             onChange={(event) => setDraft(event.target.value)}
             style={{
               backgroundColor: 'var(--warsha-color-surface)',
-              border: showInvalid
-                ? 'var(--warsha-line-fail)'
-                : 'var(--warsha-line-edge)',
+              border: showInvalid ? 'var(--warsha-line-fail)' : 'var(--warsha-line-edge)',
               borderRadius: 'var(--warsha-radius-sm)',
               color: 'var(--warsha-color-text)',
               fontFamily: 'var(--warsha-font-mono)',
@@ -378,7 +377,13 @@ export function HandoffDialog({
           </p>
         )}
 
-        <p style={{ margin: 0, fontSize: 'var(--warsha-font-size-xs)', color: 'var(--warsha-color-text)' }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: 'var(--warsha-font-size-xs)',
+            color: 'var(--warsha-color-text)',
+          }}
+        >
           {escapeHint}
         </p>
       </div>

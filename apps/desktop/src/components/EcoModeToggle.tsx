@@ -13,8 +13,9 @@
 //     document's own direction;
 //   * every word comes from `@warsha/i18n` (`router.eco.*`, `eco.*`). The local `{ ar, en }` tables and
 //     the `translated === key ? fallback : translated` shim they needed are gone.
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
 import { Button } from '@warsha/ui';
+
+import { t, useDirection, useLocale, type Locale } from '../i18n';
 
 /**
  * The state line the router decides on: `<power> · <network>`.

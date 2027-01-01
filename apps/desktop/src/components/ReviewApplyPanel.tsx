@@ -18,9 +18,10 @@
 //
 // Every word is `@warsha/i18n` (`review_apply.*`): the local `{ ar, en }` table and the
 // `translated === key ? fallback` shim are gone.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Chip, DiffView, Ledger, Panel } from '@warsha/ui';
 import React, { useState } from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 export type DiffKind = 'context' | 'added' | 'removed';
 
@@ -209,7 +210,11 @@ export function ReviewApplyPanel({
         style={{ display: 'grid', gap: 'var(--warsha-space-3)', minInlineSize: 0 }}
       >
         {files.length === 0 ? (
-          <p data-testid="review-apply-empty" dir={dir} style={{ margin: 0, fontSize: 'var(--warsha-font-size-sm)' }}>
+          <p
+            data-testid="review-apply-empty"
+            dir={dir}
+            style={{ margin: 0, fontSize: 'var(--warsha-font-size-sm)' }}
+          >
             {noFiles}
           </p>
         ) : (
@@ -374,7 +379,15 @@ export function ReviewApplyPanel({
           </label>
         </div>
 
-        <div dir={dir} style={{ display: 'flex', alignItems: 'center', gap: 'var(--warsha-space-2)', flexWrap: 'wrap' }}>
+        <div
+          dir={dir}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--warsha-space-2)',
+            flexWrap: 'wrap',
+          }}
+        >
           <Button
             variant="primary"
             size="sm"
@@ -395,20 +408,30 @@ export function ReviewApplyPanel({
             onClick={applySelected}
           >
             {applySelectedLabel}
-            {selected.length > 0 ? ` · ${t('review_apply.selected_count', { count: selected.length }, locale)}` : ''}
+            {selected.length > 0
+              ? ` · ${t('review_apply.selected_count', { count: selected.length }, locale)}`
+              : ''}
           </Button>
         </div>
 
         <p
           data-testid="review-apply-backup-notice"
           dir={dir}
-          style={{ margin: 0, fontSize: 'var(--warsha-font-size-xs)', color: 'var(--warsha-color-text)' }}
+          style={{
+            margin: 0,
+            fontSize: 'var(--warsha-font-size-xs)',
+            color: 'var(--warsha-color-text)',
+          }}
         >
           {backupNotice}
           {backupName !== '' && (
             <>
               {' · '}
-              <code dir="ltr" translate="no" style={{ fontFamily: 'var(--warsha-font-mono)', unicodeBidi: 'isolate' }}>
+              <code
+                dir="ltr"
+                translate="no"
+                style={{ fontFamily: 'var(--warsha-font-mono)', unicodeBidi: 'isolate' }}
+              >
                 {backupName}
               </code>
             </>
@@ -416,7 +439,11 @@ export function ReviewApplyPanel({
           {runId !== undefined && runId !== '' && (
             <>
               {' · '}
-              <code dir="ltr" translate="no" style={{ fontFamily: 'var(--warsha-font-mono)', unicodeBidi: 'isolate' }}>
+              <code
+                dir="ltr"
+                translate="no"
+                style={{ fontFamily: 'var(--warsha-font-mono)', unicodeBidi: 'isolate' }}
+              >
                 {runId}
               </code>
             </>
@@ -426,7 +453,11 @@ export function ReviewApplyPanel({
           data-testid="review-apply-conflict-policy"
           data-owner-wins={ownerWins ? 'true' : 'false'}
           dir={dir}
-          style={{ margin: 0, fontSize: 'var(--warsha-font-size-xs)', color: 'var(--warsha-color-text)' }}
+          style={{
+            margin: 0,
+            fontSize: 'var(--warsha-font-size-xs)',
+            color: 'var(--warsha-color-text)',
+          }}
         >
           {ownerWins ? ownerWinsNotice : remoteWinsNotice}
         </p>

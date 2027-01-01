@@ -2,9 +2,10 @@
 // and the deploy callback.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider } from '@warsha/i18n';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { LocaleProvider } from '../i18n';
 
 import { WebDeployButton } from './WebDeployButton';
 
@@ -40,7 +41,9 @@ describe('WebDeployButton', () => {
     expect(button).toHaveTextContent('Deploying…');
     // §8: the bench has no spinner of its own — the working lamp is the busy reading, and `tokens.css`
     // stops its breathe for an owner who asked for no motion.
-    expect(screen.getByTestId('web-deploy-status').querySelector('[data-warsha-lamp="working"]')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('web-deploy-status').querySelector('[data-warsha-lamp="working"]')
+    ).toBeInTheDocument();
 
     fireEvent.click(button);
     expect(onDeploy).not.toHaveBeenCalled();
@@ -57,7 +60,9 @@ describe('WebDeployButton', () => {
     expect(done).toHaveAttribute('data-status', 'done');
     expect(done).toHaveTextContent('Deployed');
     expect(screen.getByTestId('web-deploy-status')).toHaveTextContent('Deployed.');
-    expect(screen.getByTestId('web-deploy-status').querySelector('[data-warsha-lamp="ok"]')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('web-deploy-status').querySelector('[data-warsha-lamp="ok"]')
+    ).toBeInTheDocument();
     // A finished deploy is still clickable: the owner may deploy again.
     expect(done).toBeEnabled();
     fireEvent.click(done);
@@ -73,7 +78,9 @@ describe('WebDeployButton', () => {
     expect(failed).toHaveAttribute('data-status', 'error');
     expect(failed).toHaveTextContent('Deploy failed');
     expect(screen.getByTestId('web-deploy-status')).toBeInTheDocument();
-    expect(screen.getByTestId('web-deploy-status').querySelector('[data-warsha-lamp="fail"]')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('web-deploy-status').querySelector('[data-warsha-lamp="fail"]')
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('web-deploy-spinner')).not.toBeInTheDocument();
   });
 

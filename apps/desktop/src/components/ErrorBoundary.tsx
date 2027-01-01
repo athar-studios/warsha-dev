@@ -14,8 +14,9 @@
 // languages. The locale is read from storage at render — the boundary sits outside
 // `LocaleProvider`, so it must not depend on the React context.
 // Styling follows the design system: `--warsha-*` tokens only, logical properties, RTL-safe.
-import { readStoredLocale, t } from '@warsha/i18n';
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
+
+import { readStoredLocale, t } from '../i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;

@@ -12,9 +12,10 @@
 //
 // Every word is `@warsha/i18n` (`status_strip.*`): the local `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim they needed are gone.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Lamp, type LampState } from '@warsha/ui';
 import React from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 export type StageStatus = 'pending' | 'running' | 'pass' | 'fail';
 
@@ -107,9 +108,7 @@ export function StatusStrip({ stages }: StatusStripProps) {
         {stages.map((stage, index) => {
           const normalized = normalizeStageName(stage.name);
           const known = stageKey(stage.name) !== null;
-          const stageName = known
-            ? t(`status_strip.stage.${normalized}`, {}, locale)
-            : stage.name;
+          const stageName = known ? t(`status_strip.stage.${normalized}`, {}, locale) : stage.name;
           const statusLabel = t(`status_strip.status.${stage.status}`, {}, locale);
           const hint = t(`status_strip.hint.${stage.status}`, {}, locale);
 
@@ -117,7 +116,12 @@ export function StatusStrip({ stages }: StatusStripProps) {
             <li
               key={`${normalized}-${index}`}
               data-stage={normalized}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--warsha-space-2)', minInlineSize: 0 }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 'var(--warsha-space-2)',
+                minInlineSize: 0,
+              }}
             >
               <span
                 data-testid={`status-strip-stage-${normalized}`}

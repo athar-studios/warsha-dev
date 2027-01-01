@@ -10,9 +10,10 @@
 //
 // Every word is `@warsha/i18n` (`status_strip.preflight.*`): the local `{ ar, en }` tables, the
 // `translated === key ? fallback` shim and the `locale === 'ar' ? … : …` count line are gone.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 import React from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 export type PreflightCheckStatus = 'pending' | 'pass' | 'fail';
 

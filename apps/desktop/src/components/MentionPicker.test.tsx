@@ -1,9 +1,10 @@
 // Tests for the mention picker (PLAN.md M18).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider, t } from '@warsha/i18n';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { LocaleProvider, t } from '../i18n';
 
 import { filterMentionKinds, mentionKinds, MentionPicker } from './MentionPicker';
 

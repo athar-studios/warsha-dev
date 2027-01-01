@@ -13,9 +13,10 @@
 //     signal lamp means "this needs the owner's hand" and nothing else does (§1);
 //   * every word, hint and blocked reason comes from `@warsha/i18n` (`live_preview.*`). The `{ ar, en }`
 //     tables and the `translated === key ? fallback : translated` shim are gone.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button } from '@warsha/ui';
 import React, { useCallback } from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 /** Lifecycle of the previewed dev server, as the caller knows it. */
 export type PreviewStatus = 'idle' | 'running' | 'stopped' | 'error';
@@ -39,7 +40,9 @@ const ACTIONS: readonly PreviewAction[] = ['run', 'stop', 'pop_out', 'pick_eleme
 
 /** The catalog key of each action's word — and of the pressed "stop picking" word. */
 function actionKey(action: PreviewAction, picking: boolean): string {
-  return action === 'pick_element' && picking ? 'live_preview.action.picking' : `live_preview.action.${action}`;
+  return action === 'pick_element' && picking
+    ? 'live_preview.action.picking'
+    : `live_preview.action.${action}`;
 }
 
 /** Why an action is off (`blocked`) or what it does (`description`) — both catalog words. */
@@ -110,10 +113,20 @@ export function PreviewToolbar({
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       const rtl = dir === 'rtl';
       const step =
-        event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+        event.key === 'ArrowRight'
+          ? rtl
+            ? -1
+            : 1
+          : event.key === 'ArrowLeft'
+            ? rtl
+              ? 1
+              : -1
+            : 0;
       if (step === 0 && event.key !== 'Home' && event.key !== 'End') return;
 
-      const controls = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+      const controls = [
+        ...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+      ];
       if (controls.length === 0) return;
       const index = Math.max(0, controls.indexOf(document.activeElement as HTMLButtonElement));
       const target =
@@ -159,7 +172,8 @@ export function PreviewToolbar({
         const isPicking = action === 'pick_element' && picking;
         // The lit button is the one the owner is being asked to press (§1): `Run` while nothing runs,
         // otherwise a quiet secondary/ghost control. A picked-over toggle is `secondary`, not yellow.
-        const variant = action === 'run' && !disabled.run ? 'primary' : isPicking ? 'secondary' : 'ghost';
+        const variant =
+          action === 'run' && !disabled.run ? 'primary' : isPicking ? 'secondary' : 'ghost';
 
         return (
           <Button

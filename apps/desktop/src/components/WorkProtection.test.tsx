@@ -1,8 +1,9 @@
 // Tests for the work-protection UI components (PLAN.md M14a).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider } from '@warsha/i18n';
 import { describe, expect, it, vi } from 'vitest';
+
+import { LocaleProvider } from '../i18n';
 
 import { PermissionModeChip } from './PermissionModeChip';
 import { SnapshotRestoreButton } from './SnapshotRestoreButton';

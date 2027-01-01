@@ -1,9 +1,10 @@
 // Tests for the slash command picker (PLAN.md M18).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider, t } from '@warsha/i18n';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { LocaleProvider, t } from '../i18n';
 
 import {
   filterSlashCommands,
@@ -97,7 +98,10 @@ describe('SlashCommandPicker', () => {
 
   it('walks the commands with the arrows and closes on Escape', () => {
     const onClose = vi.fn();
-    renderIn('en', <SlashCommandPicker commands={commands} onSelect={() => undefined} onClose={onClose} />);
+    renderIn(
+      'en',
+      <SlashCommandPicker commands={commands} onSelect={() => undefined} onClose={onClose} />
+    );
 
     const first = screen.getByRole('button', { name: /\/deploy/ });
     first.focus();

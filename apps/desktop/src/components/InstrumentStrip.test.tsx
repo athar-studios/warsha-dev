@@ -7,9 +7,10 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import type { RunSummary, Stage } from '@warsha/client';
-import { LocaleProvider } from '@warsha/i18n';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+
+import { LocaleProvider } from '../i18n';
 
 import { InstrumentStrip } from './InstrumentStrip';
 
@@ -27,9 +28,7 @@ function renderIn(locale: 'ar' | 'en', node: ReactElement) {
 }
 
 function strip(run: RunSummary | null) {
-  return (
-    <InstrumentStrip daemonOnline run={run} gatesWaiting={null} budget={null} />
-  );
+  return <InstrumentStrip daemonOnline run={run} gatesWaiting={null} budget={null} />;
 }
 
 describe('InstrumentStrip stage guard', () => {

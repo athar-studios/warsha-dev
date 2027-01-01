@@ -2,10 +2,10 @@
 // the top bar's light / dark / system switch, its roving keyboard, and the bench skin it wears.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider } from '@warsha/i18n';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { LocaleProvider } from '../i18n';
 import { THEME_PREFERENCES, type ThemePreference } from '../theme';
 
 import { ThemeToggle, themeOptionHint, themeOptionLabel } from './ThemeToggle';

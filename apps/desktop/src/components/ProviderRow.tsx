@@ -16,9 +16,10 @@
 // screen of six identical controls otherwise announces "combobox, combobox, combobox" to a screen
 // reader. The `<select>` and the checkbox keep their native roles so the keyboard and the platform's own
 // switch semantics come free.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Lamp } from '@warsha/ui';
 import React from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 export type ProviderMode = 'off' | 'notify' | 'auto';
 

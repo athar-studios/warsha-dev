@@ -2,9 +2,10 @@
 // the local/cloud badge, the Eco mode toggle and the provider setup wizard.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider } from '@warsha/i18n';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { LocaleProvider } from '../i18n';
 
 import { EcoModeToggle } from './EcoModeToggle';
 import { LocalCloudBadge } from './LocalCloudBadge';
@@ -49,13 +50,7 @@ describe('EcoModeToggle', () => {
     const onChange = vi.fn();
     renderIn(
       'en',
-      <EcoModeToggle
-        enabled={false}
-        onBattery
-        batteryPct={15}
-        networkOk
-        onChange={onChange}
-      />
+      <EcoModeToggle enabled={false} onBattery batteryPct={15} networkOk onChange={onChange} />
     );
 
     const toggle = screen.getByRole('switch');
@@ -70,13 +65,7 @@ describe('EcoModeToggle', () => {
     const onChange = vi.fn();
     renderIn(
       'en',
-      <EcoModeToggle
-        enabled
-        onBattery={false}
-        batteryPct={100}
-        networkOk
-        onChange={onChange}
-      />
+      <EcoModeToggle enabled onBattery={false} batteryPct={100} networkOk onChange={onChange} />
     );
 
     const toggle = screen.getByRole('switch');

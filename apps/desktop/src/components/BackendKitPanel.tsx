@@ -19,9 +19,10 @@
 //
 // Every word comes from `@warsha/i18n` (`backend_kit.*`): the `{ ar, en }` copy table and the
 // `translated === key ? fallback : translated` shim are gone.
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
 import { Button, Chip, radioActivation, Text } from '@warsha/ui';
 import React, { useCallback } from 'react';
+
+import { t, useDirection, useLocale, type Locale } from '../i18n';
 
 /** The backend the project points at (serde `snake_case` of `BackendKind`). */
 export type BackendKind = 'pocket_base' | 'supabase';
@@ -197,7 +198,15 @@ export function BackendKitPanel({
       const rtl = dir === 'rtl';
       // Reading order, mirrored once: in RTL `ArrowLeft` is the forward key (§11).
       const step =
-        event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+        event.key === 'ArrowRight'
+          ? rtl
+            ? -1
+            : 1
+          : event.key === 'ArrowLeft'
+            ? rtl
+              ? 1
+              : -1
+            : 0;
       if (step === 0 && event.key !== 'Home' && event.key !== 'End') return;
 
       const order = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
@@ -219,12 +228,7 @@ export function BackendKitPanel({
   );
 
   return (
-    <section
-      dir={dir}
-      aria-label={title}
-      data-testid="backend-kit-panel"
-      style={PLATE}
-    >
+    <section dir={dir} aria-label={title} data-testid="backend-kit-panel" style={PLATE}>
       <header style={{ minInlineSize: 0 }}>
         <Text size="md" weight="bold" dir={dir}>
           {title}
@@ -340,7 +344,11 @@ export function BackendKitPanel({
                   minInlineSize: 0,
                 }}
               >
-                <code dir="ltr" translate="no" style={{ ...MACHINE, fontSize: 'var(--warsha-font-size-sm)' }}>
+                <code
+                  dir="ltr"
+                  translate="no"
+                  style={{ ...MACHINE, fontSize: 'var(--warsha-font-size-sm)' }}
+                >
                   {table.name}
                 </code>
                 <span style={{ ...MACHINE, color: 'var(--warsha-color-text-muted)', flex: 'none' }}>

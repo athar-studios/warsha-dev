@@ -9,8 +9,9 @@
 // `prefers-reduced-motion`. There is no spinner to animate and no colour-only signal: the status line
 // beside the button repeats the state in words inside a `role="status"` region, so the owner is told, not
 // shown. Every word is `@warsha/i18n` (`status_strip.deploy.*`).
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Lamp, type LampState } from '@warsha/ui';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 export type DeployStatus = 'idle' | 'deploying' | 'done' | 'error';
 

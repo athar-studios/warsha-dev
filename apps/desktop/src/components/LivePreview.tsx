@@ -21,16 +21,20 @@
 // no click inside it can be captured here. The toggle therefore asks for the selector the owner pointed
 // at, and a postMessage bridge inside the previewed app is what removes the paste step (the wire format is
 // documented in docs/src/live-preview.md).
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Chip, Lamp } from '@warsha/ui';
 import { useState, type FormEvent } from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 import { PreviewToolbar, type PreviewStatus } from './PreviewToolbar';
 
 export type { PreviewStatus } from './PreviewToolbar';
 
 /** The lamp and the word each dev-server state reads as (§9: never colour alone). */
-const PREVIEW_STATE: Record<PreviewStatus, { lamp: 'idle' | 'working' | 'ok' | 'fail'; key: string }> = {
+const PREVIEW_STATE: Record<
+  PreviewStatus,
+  { lamp: 'idle' | 'working' | 'ok' | 'fail'; key: string }
+> = {
   // Nothing has run yet, so nothing is lit: `Run` in the toolbar is the only ask on this plate.
   idle: { lamp: 'idle', key: 'live_preview.state.idle' },
   running: { lamp: 'working', key: 'live_preview.state.running' },
@@ -273,7 +277,12 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
             <form
               data-testid="live-preview-pick-form"
               onSubmit={submitSelector}
-              style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--warsha-space-2)', flexWrap: 'wrap' }}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: 'var(--warsha-space-2)',
+                flexWrap: 'wrap',
+              }}
             >
               <span
                 style={{

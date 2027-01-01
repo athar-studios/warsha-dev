@@ -2,9 +2,10 @@
 // run/stop, pop-out, the pick-element flow, the error line and RTL.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { LocaleProvider } from '@warsha/i18n';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { LocaleProvider } from '../i18n';
 
 import { LivePreview, elementMention, type LivePreviewProps } from './LivePreview';
 
@@ -231,7 +232,9 @@ describe('LivePreview', () => {
     renderIn('en', <LivePreview {...harness({ url: PREVIEW_URL, status: 'running' })} />);
 
     fireEvent.click(screen.getByTestId('preview-pick-element-button'));
-    expect(screen.getByLabelText('Element selector')).toBe(screen.getByTestId('live-preview-pick-input'));
+    expect(screen.getByLabelText('Element selector')).toBe(
+      screen.getByTestId('live-preview-pick-input')
+    );
   });
 
   it('builds the structured mention the composer appends', () => {

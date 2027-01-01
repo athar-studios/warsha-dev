@@ -13,9 +13,10 @@
 // focus through the list with `Home`/`End` jumping to the ends; `Escape` closes the popover through
 // `onClose` and the composer keeps what was typed. An empty filter says so in its own line rather than
 // showing a list of nothing.
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button, Ledger } from '@warsha/ui';
 import React, { useCallback, useRef } from 'react';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 /** Every mention kind, in the order the picker lists them. */
 export const mentionKinds = ['file', 'folder', 'codebase', 'terminal', 'web', 'docs'] as const;
@@ -84,9 +85,8 @@ export function MentionPicker({ onSelect, query = '', onClose }: MentionPickerPr
         return;
       }
 
-      const buttons = plateRef.current?.querySelectorAll<HTMLButtonElement>(
-        'button:not([disabled])'
-      );
+      const buttons =
+        plateRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
       if (!buttons || buttons.length === 0) return;
 
       const order = [...buttons];

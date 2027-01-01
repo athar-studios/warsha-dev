@@ -7,8 +7,9 @@
 // The bench reading (§1, §9): which interface the daemon binds is machine truth, so the badge says it in
 // a word and a shape — the icon is the colour-free channel, and an exposed socket is called out in the
 // hint rather than signalled in red. Every word is `@warsha/i18n` (`run_modes.*`).
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
 import React from 'react';
+
+import { t, useDirection, useLocale, type Locale } from '../i18n';
 
 /** Where the daemon runs — the three serde tags of `RunMode`. */
 export type RunMode = 'local' | 'self_hosted' | 'hosted';
@@ -92,14 +93,37 @@ export function RunModeBadge({ mode, detail }: RunModeBadgeProps) {
         {mode === 'local' ? (
           // A single screen: one machine.
           <>
-            <rect x="1.5" y="2" width="9" height="6" rx="1" fill="none" stroke="currentColor" strokeWidth="1.2" />
+            <rect
+              x="1.5"
+              y="2"
+              width="9"
+              height="6"
+              rx="1"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.2"
+            />
             <path d="M4 10.5h4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
           </>
         ) : mode === 'self_hosted' ? (
           // A server with two bays: the owner's own host, on an explicit bind.
           <>
-            <rect x="2" y="1.5" width="8" height="9" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M4 4.5h4M4 7.5h4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+            <rect
+              x="2"
+              y="1.5"
+              width="8"
+              height="9"
+              rx="1.2"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M4 4.5h4M4 7.5h4"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
           </>
         ) : (
           // A cloud: the relay is somewhere else.

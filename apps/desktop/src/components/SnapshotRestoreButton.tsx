@@ -1,8 +1,9 @@
 // Work protection — restore button for a pre-edit snapshot (PLAN.md M14a).
 // Disabled when the run has no snapshot to restore, and says why in words rather than in grey
 // (§7: a control that cannot act tells the owner what is missing).
-import { t, useDirection, useLocale } from '@warsha/i18n';
 import { Button } from '@warsha/ui';
+
+import { t, useDirection, useLocale } from '../i18n';
 
 export interface SnapshotRestoreButtonProps {
   /** Snapshot to restore; empty or absent disables the button. */

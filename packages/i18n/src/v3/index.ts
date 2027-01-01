@@ -4,6 +4,7 @@ import arBench from './ar/bench';
 import arCode from './ar/code';
 import arCommon from './ar/common';
 import arDebug from './ar/debug';
+import arDesktop from './ar/desktop';
 import arDevelopers from './ar/developers';
 import arFactory from './ar/factory';
 import arFrame from './ar/frame';
@@ -23,6 +24,7 @@ import enBench from './en/bench';
 import enCode from './en/code';
 import enCommon from './en/common';
 import enDebug from './en/debug';
+import enDesktop from './en/desktop';
 import enDevelopers from './en/developers';
 import enFactory from './en/factory';
 import enFrame from './en/frame';
@@ -64,6 +66,7 @@ export const arCatalog: Record<string, string> = {
   ...arRemote,
   ...arRole,
   ...arRun,
+  ...arDesktop,
 };
 
 export const enCatalog: Record<string, string> = {
@@ -86,6 +89,7 @@ export const enCatalog: Record<string, string> = {
   ...enRemote,
   ...enRole,
   ...enRun,
+  ...enDesktop,
 };
 
 export const catalogs: Record<Locale, Record<string, string>> = {
