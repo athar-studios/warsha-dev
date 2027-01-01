@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyLocale,
   catalogs,
   interpolate,
   isLocale,
@@ -47,8 +48,12 @@ describe('i18n v3', () => {
   });
 
   it('formats plural messages without key context', () => {
-    expect(interpolate('{count, plural, one {# item} other {# items}}', { count: 1 }, 'en')).toBe('1 item');
-    expect(interpolate('{count, plural, one {# item} other {# items}}', { count: 3 }, 'en')).toBe('3 items');
+    expect(interpolate('{count, plural, one {# item} other {# items}}', { count: 1 }, 'en')).toBe(
+      '1 item'
+    );
+    expect(interpolate('{count, plural, one {# item} other {# items}}', { count: 3 }, 'en')).toBe(
+      '3 items'
+    );
     expect(
       interpolate('{count, plural, one {عنصر واحد} other {# عناصر}}', { count: 5 }, 'ar')
     ).toBe('5 عناصر');
@@ -94,8 +99,12 @@ describe('i18n v3', () => {
     expect(translate('en', 'settings.providers.auth.unknown')).toBe('Unknown');
     expect(translate('ar', 'settings.section.export')).toBe('تصدير الإعدادات');
     expect(translate('en', 'settings.section.export')).toBe('Export settings');
-    expect(translate('ar', 'settings.section.export.desc')).toBe('تصدير التفضيلات إلى ملف أو استيرادها من جهاز آخر.');
-    expect(translate('en', 'settings.section.export.desc')).toBe('Export preferences to a file or import them from another device.');
+    expect(translate('ar', 'settings.section.export.desc')).toBe(
+      'تصدير التفضيلات إلى ملف أو استيرادها من جهاز آخر.'
+    );
+    expect(translate('en', 'settings.section.export.desc')).toBe(
+      'Export preferences to a file or import them from another device.'
+    );
   });
 
   it('has identical keys across Arabic and English catalogs', () => {
@@ -107,8 +116,12 @@ describe('i18n v3', () => {
 
   it('keeps Simple, Factory, and Developers catalog keys paired', () => {
     const prefixes = ['home.', 'project.', 'factory.', 'developers.', 'frame.mode_'];
-    const arKeys = Object.keys(catalogs.ar).filter((key) => prefixes.some((prefix) => key.startsWith(prefix))).sort();
-    const enKeys = Object.keys(catalogs.en).filter((key) => prefixes.some((prefix) => key.startsWith(prefix))).sort();
+    const arKeys = Object.keys(catalogs.ar)
+      .filter((key) => prefixes.some((prefix) => key.startsWith(prefix)))
+      .sort();
+    const enKeys = Object.keys(catalogs.en)
+      .filter((key) => prefixes.some((prefix) => key.startsWith(prefix)))
+      .sort();
     expect(arKeys).toEqual(enKeys);
     expect(arKeys.length).toBeGreaterThan(0);
     for (const key of arKeys) {
@@ -168,5 +181,16 @@ describe('i18n v3', () => {
     expect(translate('en', 'settings.providers.login_title', { name: '9router' })).toBe(
       'Log in to 9router'
     );
+  });
+
+  it('applyLocale writes lang and dir together and defaults to Arabic outside a provider', () => {
+    const el = { lang: '', dir: '' } as { lang: string; dir: string };
+    expect(applyLocale('en', el)).toBe('en');
+    expect(el.lang).toBe('en');
+    expect(el.dir).toBe('ltr');
+    expect(applyLocale('ar', el)).toBe('ar');
+    expect(el.lang).toBe('ar');
+    expect(el.dir).toBe('rtl');
+    expect(readStoredLocale()).toBe('ar');
   });
 });

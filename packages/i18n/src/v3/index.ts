@@ -133,6 +133,31 @@ export function writeStoredLocale(locale: Locale, storage?: LocaleStorage | null
   }
 }
 
+/** The two properties `<html>` needs to declare a language. */
+export interface LocaleRoot {
+  lang: string;
+  dir: string;
+}
+
+/**
+ * Write `lang` and `dir` on the document root.
+ *
+ * Both are always written together: a document that says `lang="en"` while still laying out right to
+ * left is worse than one that declares nothing.
+ *
+ * @param locale the locale to declare
+ * @param root the element to write; `<html>` by default
+ * @returns the locale that was written
+ */
+export function applyLocale(locale: Locale, root?: LocaleRoot | null): Locale {
+  const target = root ?? (typeof document === 'undefined' ? null : document.documentElement);
+  if (target) {
+    target.lang = locale;
+    target.dir = locale === 'ar' ? 'rtl' : 'ltr';
+  }
+  return locale;
+}
+
 function findClosingBrace(text: string, openIndex: number): number {
   let depth = 0;
   for (let i = openIndex; i < text.length; i += 1) {

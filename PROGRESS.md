@@ -1,3 +1,12 @@
+## Round — wrappers go v3-only; zero legacy `@warsha/i18n` imports left in apps (watchdog-1006-end, 2027-01-01)
+
+- **Audit result first:** `git grep` over tracked files found **no legacy importer** outside `apps/desktop/src/i18n.ts`, `apps/remote/src/i18n.ts` and the `scripts/check-arch.mjs` fixture (the `.agents/`/`.qoder/` worktrees are old snapshots and were left untouched). So the "next safe batch" was the two wrappers themselves, the last files still importing legacy `@warsha/i18n` (for the hook re-exports).
+- **v3 additions (`packages/i18n/src/v3/index.ts`):** `LocaleRoot` interface + `applyLocale(locale, root?)` (writes `lang`+`dir` together, returns the locale). v3 already had `readStoredLocale`/`writeStoredLocale`/`translate`.
+- **Wrappers v3-only (`apps/desktop/src/i18n.ts`, `apps/remote/src/i18n.ts`, identical):** `t()` still calls v3 `translate`; the legacy hook surface (`LocaleProvider`, `useLocale` → `Locale`, `useDirection`, `useLocaleControl`, `readStoredLocale`, `applyLocale`) is now implemented **inside each wrapper** over v3 primitives with the legacy semantics kept: context default outside a provider is Arabic with an inert setter; `<html lang/dir>` follows the locale via `applyLocale` effect; the choice is persisted only in `setLocale`, `storage={null}` disables writing, and `readStoredLocale` reads raw `window.localStorage` (never the v3 test mock).
+- **Tests:** new v3 `applyLocale` test (lang+dir written together; `readStoredLocale()` defaults to `ar`) → i18n **69/69**.
+- **Verification:** `@warsha/i18n` typecheck exit 0، `warsha-desktop` typecheck exit 0، `warsha-remote` typecheck exit 0، `warsha-remote` tests **234/234**، `warsha-desktop` tests **1105/1106** — الفشل الوحيد `ProjectsPage > shows honest loading skeleton` (موجود على الشجرة النظيفة، موثّق في دورة 0936)؛ eslint exit 0 على الملفات المعدلة (بعد `--fix` لترتيب الاستيراد في الغلافين)؛ prettier clean.
+- **Out of scope / forbidden:** لا merge، لا push، لا publish. الملفات dirty غير المرتبطة (manifests 0.4.1، Cargo.lock/toml، docker/compose.yml، package.json المتعددة، untracked `.agents/`/`.claude/`/`claude-code-verify-*.md`) تُركت كما هي.
+
 ## Round — desktop: fill missing v3 keys + convert every remaining legacy importer (watchdog-0936-end, 2027-01-01)
 
 - **Goal:** ملء كل المفاتيح الناقصة في `packages/i18n/src/v3/{ar,en}` للـ17 ملف gap + `ErrorBoundary.tsx` و`RoutineRow.tsx` (مفاتيحهما الديناميكية)، ثم تحويل كل مستورد legacy `@warsha/i18n` في `apps/desktop/src` إلى الغلاف الجديد `src/i18n.ts`.
