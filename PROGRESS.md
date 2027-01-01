@@ -1,3 +1,17 @@
+## Round — Storybook Stories DS-v3 fixes (watchdog-1337-end, 2027-01-01)
+
+- **مجموعة:** 10 ضربات `length-literal` في `packages/ui/src/components/*.stories.tsx` (ستوريز Storybook dev-only — sandboxes فقط، ليست part من شاشات التطبيق، لا تُدرج في baselines G1 ولا تؤثر على أي لقطة).
+- **تم الإصلاح (8/10) بتعويضات tokens بنفس القيمة المحسوبة (لا تغيير بصري، الورقة المحمَّلة عبر `.storybook/preview.ts` = packages/ui/src/tokens/tokens.css):**
+  - `Field.stories.tsx:63`، `Lamp.stories.tsx:64`: `gap: '1rem'` → `gap: 'var(--warsha-space-4)'` (1rem=16px=--warsha-space-4);
+  - `Lamp.stories.tsx:64`: `maxInlineSize: '14rem'` (224px) → `var(--warsha-size-rail-compact)`;
+  - `Text.stories.tsx:36`: `maxWidth: '480px'` → `var(--warsha-size-notice)`;
+  - `Tokens.stories.tsx:85/353`: `border: '1px solid var(--warsha-color-border)'` → `var(--warsha-size-rule) solid var(--warsha-color-border)` (`--warsha-size-rule: 1px`);
+  - `Tokens.stories.tsx:399`: `minmax(220px, 1fr)` → `minmax(var(--warsha-size-source-grid-min), 1fr)`;
+  - `Tokens.stories.tsx:407/446`: `border: '1px solid var(--warsha-bench-rule|bench-edge)'` → عرض border عبر `var(--warsha-size-rule)`.
+- **ترك وتوثيق (2/10) لأن لا token موجود بالقيمة نفسها:** `StatusStrip.stories.tsx:83` `inlineSize: '390px'` (عرض هاتف viewport، ليس مقياس فراغ في tokens); `Tokens.stories.tsx:77` `minmax(180px, 1fr)` (لا token بـ 180px). إضافة tokens جديدة قرار تصميم، خارج نطاق "تصليح آمن".
+- **التحقق:** packages/ui typecheck EXIT 0 (main + tsconfig.storybook.json المشتملة على الستوريز)، eslint EXIT 0، prettier نظيف، vitest 62 ملف / 447 اختبار green. `check-ds-v3.mjs packages/ui/src/components` لم يعد يُبلغ إلا عن الضربتين الموثقتين أعلاه.
+- لا مساس بـ G1/visual baselines، لا --update-snapshots، لا merge/push/publish، main untouched، ملفات غير متعلقة متروكة كما هي.
+
 ## Round — check-ds-v3 audit of remaining test-file hits, documented (watchdog-1322-end, 2027-01-01)
 
 - **Scope (single complete group, zero visual change, no G1 gate):** audited every remaining `check-ds-v3.mjs` hit in test files across desktop. All 8 hits are non-production styling literals: 3 test-title strings containing `44px`/`1120px`/`720px` (BackendKitPanel.test.tsx:160, ThemeToggle.test.tsx:115, Home.test.tsx:901), 2 token-value assertions (Home.test.tsx:926 `--w-content: 1120px`, :927 `--w-content-narrow: 720px`), 2 source-text assertions that tokens.css declares those exact values (:938, :939), and 1 DOM width assertion (Inbox.test.tsx:536 `panel.style.width).toBe('352px')`). None are v3 production code; touching any would weaken tests or be circular (asserting a token equals itself). Left untouched and documented below.

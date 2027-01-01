@@ -61,7 +61,7 @@ export const StripDensity: Story = {
 /** A long Arabic state word must wrap, not push the rail wider than the page (§10). */
 export const LongContent: Story = {
   render: () => (
-    <div style={{ display: 'grid', gap: '1rem', maxInlineSize: '14rem' }}>
+    <div style={{ display: 'grid', gap: 'var(--warsha-space-4)', maxInlineSize: 'var(--warsha-size-rail-compact)' }}>
       <Lamp state="waiting">بانتظار موافقتك على مواصفات النظام قبل بدء التنفيذ</Lamp>
       <Lamp state="waiting">waiting for your approval of the system specification before implementation</Lamp>
     </div>

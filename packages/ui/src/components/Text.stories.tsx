@@ -33,7 +33,7 @@ export const Bold: Story = { args: { weight: 'bold' } };
  */
 export const BlockByDefault: Story = {
   render: () => (
-    <div style={{ maxWidth: '480px', margin: '0 auto' }}>
+    <div style={{ maxWidth: 'var(--warsha-size-notice)', margin: '0 auto' }}>
       <Text size="xl" weight="bold" style={{ marginBottom: 'var(--warsha-space-2)', textAlign: 'center' }}>
         ورشة
       </Text>

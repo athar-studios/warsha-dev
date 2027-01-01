@@ -60,7 +60,7 @@ export const Endpoint: Story = {
 /** Two fields side by side, the way a 768px settings plate lays them out (§10). */
 export const Pair: Story = {
   render: (args) => (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '1rem' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 'var(--warsha-space-4)' }}>
       <Field {...args}>
         <input {...fieldControl(args.id, { hint: true })} />
       </Field>

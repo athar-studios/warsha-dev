@@ -82,7 +82,7 @@ export const Colors: Story = {
         <div
           key={name}
           style={{
-            border: '1px solid var(--warsha-color-border)',
+            border: 'var(--warsha-size-rule) solid var(--warsha-color-border)',
             borderRadius: 'var(--warsha-radius-lg)',
             overflow: 'hidden',
           }}
@@ -350,7 +350,7 @@ export const Radius: Story = {
               width: 'var(--warsha-space-16)',
               height: 'var(--warsha-space-16)',
               backgroundColor: 'var(--warsha-color-surface-muted)',
-              border: '1px solid var(--warsha-color-border)',
+              border: 'var(--warsha-size-rule) solid var(--warsha-color-border)',
               borderRadius: `var(--warsha-radius-${name})`,
             }}
           />
@@ -396,7 +396,7 @@ export const Aliases: Story = {
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(var(--warsha-size-source-grid-min), 1fr))',
         gap: 'var(--warsha-space-3)',
       }}
     >
@@ -404,7 +404,7 @@ export const Aliases: Story = {
         <div
           key={name}
           style={{
-            border: '1px solid var(--warsha-bench-rule)',
+            border: 'var(--warsha-size-rule) solid var(--warsha-bench-rule)',
             borderRadius: 'var(--warsha-radius-md)',
             overflow: 'hidden',
             backgroundColor: 'var(--warsha-color-surface)',
@@ -443,7 +443,7 @@ export const Sizes: Story = {
               blockSize: size(name),
               inlineSize: 'var(--warsha-space-8)',
               backgroundColor: 'var(--warsha-signal)',
-              border: '1px solid var(--warsha-bench-edge)',
+              border: 'var(--warsha-size-rule) solid var(--warsha-bench-edge)',
               flex: 'none',
             }}
           />
