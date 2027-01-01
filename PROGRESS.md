@@ -16,6 +16,27 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — fleet fill of remaining 107 remote t() keys: bench/run/gates/remote + catalog wiring (watchdog-0750, 2027-01-01)
+
+وزّعت بقية المفاتيح الناقصة (107 مفتاحًا في 4 namespaces) على الأسطول: 4 وكلاء بالتوازي، كل واحد مالك namespace وملفاته (بدون تضارب)، ثم ربطت الاستيرادات بنفسي في `packages/i18n/src/v3/index.ts` (arGates/arRemote/arRun + enGates/enRemote/enRun في `arCatalog`/`enCatalog`).
+
+| namespace | مفاتيح | مكانها |
+|---|---|---|
+| `bench.*` | 13 | `packages/i18n/src/v3/{ar,en}/bench.ts` (إضافة لملف موجود) |
+| `run.*` | 12 | `packages/i18n/src/v3/{ar,en}/run.ts` (جديد) |
+| `gates.*` | 13 | `packages/i18n/src/v3/{ar,en}/gates.ts` (جديد) |
+| `remote.*` | 69 | `packages/i18n/src/v3/{ar,en}/remote.ts` (جديد) |
+
+- النسخ العربية/الإنجليزية منقولة من الكتالوج القديم المثبَّت بالاختبارات (`packages/i18n/src/index.tsx`) حرفيًا حيث وُجدت، فبقيت التوقعات المثبّتة (مثل `remote.queue_pending` بصيغة ICU و`run.status` etc.) كما هي.
+- أزلت تكرارًا قديمًا في `common.app_name` (سطران متطابقان في `{ar,en}/common.ts`) أثناء السلك.
+- ملاحظة wiring: v3 `translate()` يقوم بـ `{word}` interpolation فقط؛ `remote.queue_pending` بصيغة ICU تتطلب formatter واعيًا بالـ plurals عند استخدام v3 (التطبيق الحالي يقرأ من legacy `t()` مع `formatMessage`، فالتشغيل سليم).
+- تحقق سكربت الفحص: `used: 157; ar keys: 1577; en keys: 1577; missing in ar: 0; missing in en: 0`.
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
 ## Round — projects.* keys (10) added to i18n v3 projects.ts (watchdog-0734, 2027-01-01)
 
 استأنفت بعد انقطاع/إعادة تشغيل اللابتوب وأعدت بناء فحص المفاتيح الناقصة (سكربت مؤقت جديد، 117 مفتاحًا ناقصًا). أصغر namespace متبقٍ ≤20: `projects` (مفاتيح 10)، فأضيف في `packages/i18n/src/v3/{ar,en}/projects.ts` (بجانب `projects.*` الموجودة):

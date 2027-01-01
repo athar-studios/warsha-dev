@@ -1,0 +1,15 @@
+export default {
+  'gates.action_required': 'Action required',
+  'gates.approve': 'Approve',
+  'gates.approved': 'Approved',
+  'gates.changes_requested': 'Changes requested',
+  'gates.decisions_label': 'Recorded decision',
+  'gates.empty': 'No gates waiting on you',
+  'gates.empty_desc': 'All gates are decided. Anything new that needs you will appear here.',
+  'gates.failed': 'The daemon did not answer the gates list.',
+  'gates.pending': 'Pending',
+  'gates.recorded_notes': 'Notes for the changes',
+  'gates.recorded_reason': 'Reason for the rejection',
+  'gates.rejected': 'Rejected',
+  'gates.title': 'Gates',
+};

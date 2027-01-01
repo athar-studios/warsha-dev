@@ -255,4 +255,18 @@ export default {
   'bench.pr.gate_pending': 'Merge gate: waiting approval',
   'bench.pr.gate_approved': 'Merge gate: approved',
   'bench.pr.gate_rejected': 'Merge gate: rejected',
+  'bench.budget_label': 'Budget',
+  'bench.budget_used': 'Budget used',
+  'bench.daemon_offline': 'daemon offline',
+  'bench.daemon_online': 'daemon online',
+  'bench.daemon_unreachable':
+    'Nothing answers the daemon address; the bench runs without live data.',
+  'bench.gates_waiting': 'gates waiting on you',
+  'bench.no_ceiling': 'no ceiling reported',
+  'bench.no_run': 'no run selected',
+  'bench.not_reported': 'not reported yet',
+  'bench.project_label': 'Project',
+  'bench.run_label': 'Run',
+  'bench.stage_label': 'Stage',
+  'bench.status_label': 'Status strip',
 };

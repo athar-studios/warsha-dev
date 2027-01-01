@@ -5,8 +5,6 @@ export default {
   'gate.device_record': 'Device record',
 
   'common.app_name': 'Warsha',
-
-  'common.app_name': 'Warsha',
   'app.name': 'Warsha',
   'app.tagline': 'Turn your app idea into a working product, with a team of AI agents and you in charge.',
   'app.skip_to_bench': 'Skip to the bench',

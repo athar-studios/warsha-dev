@@ -5,8 +5,6 @@ export default {
   'gate.device_record': 'سجل الجهاز',
 
   'common.app_name': 'ورشة',
-
-  'common.app_name': 'ورشة',
   'app.name': 'ورشة',
   'app.tagline': 'حوّل فكرتك إلى منتج ناجح، مع فريق من الوكيلات الذكية وأنت المسؤول عنه.',
   'app.skip_to_bench': 'تخط إلى الوحدة',

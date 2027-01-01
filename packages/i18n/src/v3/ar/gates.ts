@@ -1,0 +1,15 @@
+export default {
+  'gates.action_required': 'الإجراء المطلوب',
+  'gates.approve': 'وافِق',
+  'gates.approved': 'معتمدة',
+  'gates.changes_requested': 'تعديلات مطلوبة',
+  'gates.decisions_label': 'القرار المسجّل',
+  'gates.empty': 'لا توجد بوابات بانتظارك',
+  'gates.empty_desc': 'حُسمت كل البوابات. سيظهر هنا كل ما ينتظر قرارك.',
+  'gates.failed': 'لم يستجب الخادم لقائمة البوابات.',
+  'gates.pending': 'قيد الانتظار',
+  'gates.recorded_notes': 'ملاحظات التعديلات',
+  'gates.recorded_reason': 'سبب الرفض',
+  'gates.rejected': 'مرفوضة',
+  'gates.title': 'البوابات',
+};

@@ -15,6 +15,9 @@ import arProjects from './ar/projects';
 import arSecretary from './ar/secretary';
 import arSettings from './ar/settings';
 import arStartup from './ar/startup';
+import arGates from './ar/gates';
+import arRemote from './ar/remote';
+import arRun from './ar/run';
 import enBench from './en/bench';
 import enCode from './en/code';
 import enCommon from './en/common';
@@ -30,6 +33,9 @@ import enProjects from './en/projects';
 import enSecretary from './en/secretary';
 import enSettings from './en/settings';
 import enStartup from './en/startup';
+import enGates from './en/gates';
+import enRemote from './en/remote';
+import enRun from './en/run';
 
 export type Locale = 'ar' | 'en';
 export type Direction = 'rtl' | 'ltr';
@@ -52,6 +58,9 @@ export const arCatalog: Record<string, string> = {
   ...arSettings,
   ...arStartup,
   ...arDebug,
+  ...arGates,
+  ...arRemote,
+  ...arRun,
 };
 
 export const enCatalog: Record<string, string> = {
@@ -70,6 +79,9 @@ export const enCatalog: Record<string, string> = {
   ...enSettings,
   ...enStartup,
   ...enDebug,
+  ...enGates,
+  ...enRemote,
+  ...enRun,
 };
 
 export const catalogs: Record<Locale, Record<string, string>> = {
