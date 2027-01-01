@@ -541,7 +541,7 @@ bdi.ltr {
 
 .burger-bars {
   display: grid;
-  gap: 4px;
+  gap: var(--w-space-1);
   inline-size: 18px;
 }
 
@@ -1656,7 +1656,7 @@ input[type='range']:active::-webkit-slider-thumb {
 
 .machine-dots {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--w-space-1);
 }
 
 .machine-dots i {
@@ -1911,7 +1911,7 @@ input[type='range']:active::-webkit-slider-thumb {
 .ticks .ic {
   inline-size: 18px;
   block-size: 18px;
-  margin-block-start: 4px;
+  margin-block-start: var(--w-space-1);
   color: var(--w-success);
 }
 
