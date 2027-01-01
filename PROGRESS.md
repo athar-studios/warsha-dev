@@ -16,6 +16,30 @@ After the GatePlate.tsx fix (watchdog-1022), `pnpm --filter warsha-remote lint` 
 
 No single file was eligible for one small fix (each warning is in a different file); all 9 files are tracked and untouched (consistent with the pre-existing tree: 14 modified + 68 untracked). Per the task's "one fix only" rule, no file was modified.
 
+## Round — projects.* keys (10) added to i18n v3 projects.ts (watchdog-0734, 2027-01-01)
+
+استأنفت بعد انقطاع/إعادة تشغيل اللابتوب وأعدت بناء فحص المفاتيح الناقصة (سكربت مؤقت جديد، 117 مفتاحًا ناقصًا). أصغر namespace متبقٍ ≤20: `projects` (مفاتيح 10)، فأضيف في `packages/i18n/src/v3/{ar,en}/projects.ts` (بجانب `projects.*` الموجودة):
+
+| key | ar | en |
+|---|---|---|
+| `projects.awaiting_gate` | ينتظر عند البوابة | Waiting at a gate |
+| `projects.empty_title` | لا توجد مشاريع بعد | No projects yet |
+| `projects.failed` | فشل تحميل المشاريع | Failed to load projects |
+| `projects.idea_hint` | صف ما تريد إنجازه، وسيتولى الفريق الباقي. | Describe what you want built; the team handles the rest. |
+| `projects.idea_label` | فكرة المشروع | Project idea |
+| `projects.idea_needed` | الفكرة مطلوبة | Idea is required |
+| `projects.loading` | جارٍ تحميل المشاريع | Loading projects |
+| `projects.name_label` | اسم المشروع | Project name |
+| `projects.name_needed` | الاسم مطلوب | Name is required |
+| `projects.updated` | آخر نشاط | Last updated |
+
+التحقق:
+- `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
+- `pnpm --filter warsha-remote test` → **234 passed**
+- `pnpm --filter @warsha/i18n test` → **64 passed**
+
+المستخدم في `ProjectsScreen.tsx` و`NeedsYouScreen.tsx` (قراءة فقط).
+
 ## Round — advanced.* keys (10) added to i18n v3 common.ts (watchdog-1452, 2026-12-30)
 
 أصغر namespace متبقٍ بعد nav/common/app/gate/onboarding/review_apply/theme/devices/shell/simple: `advanced` (مفاتيح 10، ≤20)، فأضيف في `packages/i18n/src/v3/{ar,en}/common.ts` (بجانب `simple.*` و`shell.*`):
