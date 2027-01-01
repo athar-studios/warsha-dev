@@ -36,6 +36,7 @@ No single file was eligible for one small fix (each warning is in a different fi
 - `pnpm --filter warsha-remote typecheck` → exit 0 (`tsc --noEmit`)
 - `pnpm --filter warsha-remote test` → **234 passed**
 - `pnpm --filter @warsha/i18n test` → **64 passed**
+- `pnpm -r lint` → exit 0 (أخضر على كل الباكيجات بعد إعادة ترتيب الاستيرادات في `v3/index.ts`: `gates`/`remote`/`run` في مواضعها الأبجدية لـ ar وen)
 
 ## Round — projects.* keys (10) added to i18n v3 projects.ts (watchdog-0734, 2027-01-01)
 
