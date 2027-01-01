@@ -151,8 +151,8 @@ export function countWaitingDecisions(input: WaitingDecisionsInput): number {
 }
 
 /** Newest run first: start time, then the run id so equal timestamps order deterministically. */
-function compareRunsNewestFirst(left: RunSummary, right: RunSummary): number {
-  return right.startedAt.localeCompare(left.startedAt) || right.id.localeCompare(left.id);
+function compareRunsNewestFirst(a: RunSummary, b: RunSummary): number {
+  return b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id);
 }
 
 /**
