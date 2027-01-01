@@ -219,7 +219,7 @@ describe('ProjectsPage', () => {
 
     expect(screen.getByTestId('projects-loading')).toBeDefined();
     expect(screen.getByTestId('ready-inspector').textContent).toBe('false');
-    expect(screen.getByRole('heading', { level: 1, name: 'Projects' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Projects Board' })).toBeDefined();
 
     await act(async () => {
       resolveList(SAMPLE_PROJECTS);
