@@ -4743,3 +4743,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** numeric matches with a different semantic role are not substituted (e.g. scrollbar `10px` versus `--w-radius-md`); remaining dimensions without a fit, website breakpoints (`@media` cannot read CSS custom properties), colors and `!important`; production z-index changes that affect stacking; test/story/e2e strings, reset rules and coordinate data. No tokens added, no snapshots/baselines updated.
 - **Measured:** full checker scan 289 → 286; `apps/website/style.css` 234 → 231; scoped v3 scan remains 7. All three selected lines disappear from checker output.
 - **Verification:** `node scripts/check-ds-v3.mjs --self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan reports 286 and scoped v3 scan 7 with expected exit 1 from remaining violations. No merge, push or publish; `main` untouched.
+
+## 2027-01-01 — watchdog-1507-end: focus outline-offset token substitution
+
+- **Decision:** replace the remaining website `.switch input:focus-visible + .switch-track` `outline-offset: 2px` with `var(--w-border-width-strong)` (defined as `2px`). This is an exact value match with a directly relevant outline/border-width role, unlike other numerical coincidences reviewed.
+- **Deferred:** keep visually-hidden 1px dimensions and scrollbar borders literal absent a semantically suitable token; do not map a property to an unrelated token merely because values match. Keep media-query breakpoints literal because CSS cannot use custom properties there; leave the established test/story/e2e and production stacking findings untouched.
+- **Measured:** full scan 286 → 285; `apps/website/style.css` 231 → 230; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan reports 285, target file 230 and scoped v3 scan 7 (expected exit 1 for remaining findings). No snapshots, no new tokens, no merge, push or publish; `main` untouched.
