@@ -10,10 +10,11 @@
 //
 // Every word is `@warsha/i18n` (`status_strip.preflight.*`): the local `{ ar, en }` tables, the
 // `translated === key ? fallback` shim and the `locale === 'ar' ? … : …` count line are gone.
+import { translate } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 import React from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export type PreflightCheckStatus = 'pending' | 'pass' | 'fail';
 
@@ -77,11 +78,11 @@ export function ReleasePreflight({ checks, onRun, disabled }: ReleasePreflightPr
   const locale = useLocale();
 
   const overall = overallPreflightStatus(checks);
-  const overallLabel = t(`status_strip.preflight.overall.${overall}`, {}, locale);
-  const title = t('status_strip.preflight.title', {}, locale);
-  const runText = t('status_strip.preflight.run', {}, locale);
+  const overallLabel = translate(locale, `status_strip.preflight.overall.${overall}`, {});
+  const title = translate(locale, 'status_strip.preflight.title', {});
+  const runText = translate(locale, 'status_strip.preflight.run', {});
   const passed = checks.filter((check) => check.status === 'pass').length;
-  const count = t('status_strip.preflight.count', { passed, total: checks.length }, locale);
+  const count = translate(locale, 'status_strip.preflight.count', { passed, total: checks.length });
   const overallLamp: LampState = overall === 'pass' ? 'ok' : overall === 'fail' ? 'fail' : 'idle';
 
   return (
@@ -160,9 +161,13 @@ export function ReleasePreflight({ checks, onRun, disabled }: ReleasePreflightPr
           const normalized = normalizeCheckName(check.name);
           const known = (preflightCheckNames as readonly string[]).includes(normalized);
           const checkName = known
-            ? t(`status_strip.preflight.check.${normalized}`, {}, locale)
+            ? translate(locale, `status_strip.preflight.check.${normalized}`, {})
             : check.name;
-          const statusLabel = t(`status_strip.preflight.status.${check.status}`, {}, locale);
+          const statusLabel = translate(
+            locale,
+            `status_strip.preflight.status.${check.status}`,
+            {}
+          );
 
           return (
             <li

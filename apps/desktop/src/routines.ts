@@ -5,15 +5,15 @@
 // testable without a socket. The schedule line stays machine text (the row renders it mono), and a
 // failed state's reason rides along as the row's tooltip instead of being thrown away.
 import type { Routine as DaemonRoutine } from '@warsha/client';
+import { translate, type Locale } from '@warsha/i18n/v3';
 
 import type { Routine as RoutineRowData } from './components/RoutineRow';
-import { t, type Locale } from './i18n';
 
 /** The display line for one schedule: the cron expression, an interval, or "manual". */
 export function routineScheduleText(schedule: DaemonRoutine['schedule'], locale: Locale): string {
-  if (schedule === 'manual') return t('routines.manual', {}, locale);
+  if (schedule === 'manual') return translate(locale, 'routines.manual', {});
   if ('cron' in schedule) return schedule.cron;
-  return t('routines.every_seconds', { count: schedule.intervalSeconds }, locale);
+  return translate(locale, 'routines.every_seconds', { count: schedule.intervalSeconds });
 }
 
 /** One routine as the screen's row, with the failure reason kept for the row's title. */

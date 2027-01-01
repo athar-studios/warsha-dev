@@ -13,9 +13,10 @@
 //     document's own direction;
 //   * every word comes from `@warsha/i18n` (`router.eco.*`, `eco.*`). The local `{ ar, en }` tables and
 //     the `translated === key ? fallback : translated` shim they needed are gone.
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /**
  * The state line the router decides on: `<power> · <network>`.
@@ -30,9 +31,11 @@ export function ecoStatusText(
   locale: Locale
 ): string {
   const power = onBattery
-    ? `${t('eco.battery', {}, locale)} ${Math.round(batteryPct)}%`
-    : t('eco.mains', {}, locale);
-  const network = networkOk ? t('eco.online', {}, locale) : t('eco.offline', {}, locale);
+    ? `${translate(locale, 'eco.battery', {})} ${Math.round(batteryPct)}%`
+    : translate(locale, 'eco.mains', {});
+  const network = networkOk
+    ? translate(locale, 'eco.online', {})
+    : translate(locale, 'eco.offline', {});
   return `${power} · ${network}`;
 }
 
@@ -62,9 +65,9 @@ export function EcoModeToggle({
   const dir = useDirection();
   const locale = useLocale();
 
-  const title = t('router.eco.title', {}, locale);
-  const hint = t('router.eco.hint', {}, locale);
-  const state = t(enabled ? 'eco.state.on' : 'eco.state.off', {}, locale);
+  const title = translate(locale, 'router.eco.title', {});
+  const hint = translate(locale, 'router.eco.hint', {});
+  const state = translate(locale, enabled ? 'eco.state.on' : 'eco.state.off', {});
   const status = ecoStatusText(onBattery, batteryPct, networkOk, locale);
 
   return (

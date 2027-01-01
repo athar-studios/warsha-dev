@@ -1,3 +1,11 @@
+## Round — desktop call sites move from compat t() to v3-native translate(); wrapper drops t (watchdog-1107-end, 2027-01-01)
+
+- **Next safe group (after dynamic keys):** all remaining `t(key, vars, locale)` call sites in `apps/desktop/src` (22 components + `routines.ts` + `SettingsExportSection.tsx` + 2 tests importing `t` from the wrapper) migrated to v3-native `translate(locale, key, vars)` from `@warsha/i18n/v3`. Mechanical, behavior-identical (the wrapper's `t` was exactly `translate(locale, key, values)`).
+- **Codemod (safe scanner):** paren-balanced call scanner; only rewrites calls whose last top-level arg is `locale`/`'ar'`/`'en'`; leaves comments and v3-native `t()` (from `useT()`) untouched. Imports rewritten: wrapper import keeps only context hooks (`useDirection`, `useLocale`), `type Locale` + `translate` move to `@warsha/i18n/v3`.
+- **Wrapper shrink:** desktop `apps/desktop/src/i18n.ts` no longer exports `t` (zero importers remain after the conversion — verified by tsc + git grep); context hooks (`LocaleProvider`, `useLocale`, `useDirection`, `useLocaleControl`, `readStoredLocale`, `applyLocale`) stay on the wrapper for a later batch.
+- **Verification:** desktop typecheck EXIT 0; eslint EXIT 0 (import/order fixed with --fix); prettier --check clean on changed files; arch 5 rules 0 violations; desktop **112 files / 1106 tests green**; remote **17 files / 234 tests green**; i18n **2 files / 69 tests green**.
+- **Not touched:** remote call sites (own wrapper still exports `t`), `.agents/`/`.qoder/` worktrees, unrelated dirty files. No merge, no push, no publish.
+
 ## Round — dynamic-key legacy files audit: already converted, keys verbatim-equal (watchdog-1044-end, 2027-01-01)
 
 - **Audit (the task's premise re-checked first):** `ErrorBoundary.tsx` و`RoutineRow.tsx` و`routines.ts` و`main.tsx` لا تستورد legacy بعد — كلها عبر الغلاف (`../i18n` / `./i18n`) منذ دورة 0936. `git grep` أثبت أنه **لا مستورد لـ `@warsha/i18n` يبقى خارج الغلافين** في `apps/desktop/src` (و`apps/remote/src` كذلك).

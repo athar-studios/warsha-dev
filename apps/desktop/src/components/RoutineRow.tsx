@@ -16,9 +16,10 @@
 // Every word comes from `@warsha/i18n` (`routines.*`). The `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim are gone, so no Arabic screen can fall back into
 // English copy.
+import { translate } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export type RoutineState = 'idle' | 'running' | 'paused' | 'failed';
 
@@ -94,7 +95,7 @@ export function RoutineRow({ routine, onRun, onPause, onResume }: RoutineRowProp
   const resume = () => onResume(routine.id);
 
   const handlers: Record<RoutineAction, () => void> = { run, pause, resume };
-  const stateWord = t(STATE_KEY[routine.state], {}, locale);
+  const stateWord = translate(locale, STATE_KEY[routine.state], {});
 
   return (
     <li
@@ -190,7 +191,7 @@ export function RoutineRow({ routine, onRun, onPause, onResume }: RoutineRowProp
             data-testid={`routine-row-${routine.id}-${action}`}
             onClick={handlers[action]}
           >
-            {t(ACTION_KEY[action], {}, locale)}
+            {translate(locale, ACTION_KEY[action], {})}
           </Button>
         ))}
       </div>

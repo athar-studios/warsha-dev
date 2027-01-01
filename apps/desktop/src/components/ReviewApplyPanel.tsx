@@ -18,10 +18,11 @@
 //
 // Every word is `@warsha/i18n` (`review_apply.*`): the local `{ ar, en }` table and the
 // `translated === key ? fallback` shim are gone.
+import { translate } from '@warsha/i18n/v3';
 import { Button, Chip, DiffView, Ledger, Panel } from '@warsha/ui';
 import React, { useState } from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export type DiffKind = 'context' | 'added' | 'removed';
 
@@ -142,19 +143,19 @@ export function ReviewApplyPanel({
   const allSelected = files.length > 0 && files.every((file) => selected.includes(file.path));
   const canApply = !disabled && files.length > 0;
 
-  const title = t('review_apply.title', {}, locale);
-  const summary = t('review_apply.summary', { count: files.length }, locale);
-  const conflictsLabel = t('review_apply.conflicts', { count: conflictCount }, locale);
-  const newFileLabel = t('review_apply.new_file', {}, locale);
-  const conflictLabel = t('review_apply.conflict', {}, locale);
-  const selectAllLabel = t('review_apply.select_all', {}, locale);
-  const applyAllLabel = t('review_apply.apply_all', {}, locale);
-  const applySelectedLabel = t('review_apply.apply_selected', {}, locale);
-  const backupNotice = t('review_apply.backup', {}, locale);
-  const ownerWinsNotice = t('review_apply.owner_wins', {}, locale);
-  const remoteWinsNotice = t('review_apply.remote_wins', {}, locale);
-  const noFiles = t('review_apply.empty', {}, locale);
-  const diffLabel = t('advanced.diff_label', {}, locale);
+  const title = translate(locale, 'review_apply.title', {});
+  const summary = translate(locale, 'review_apply.summary', { count: files.length });
+  const conflictsLabel = translate(locale, 'review_apply.conflicts', { count: conflictCount });
+  const newFileLabel = translate(locale, 'review_apply.new_file', {});
+  const conflictLabel = translate(locale, 'review_apply.conflict', {});
+  const selectAllLabel = translate(locale, 'review_apply.select_all', {});
+  const applyAllLabel = translate(locale, 'review_apply.apply_all', {});
+  const applySelectedLabel = translate(locale, 'review_apply.apply_selected', {});
+  const backupNotice = translate(locale, 'review_apply.backup', {});
+  const ownerWinsNotice = translate(locale, 'review_apply.owner_wins', {});
+  const remoteWinsNotice = translate(locale, 'review_apply.remote_wins', {});
+  const noFiles = translate(locale, 'review_apply.empty', {});
+  const diffLabel = translate(locale, 'advanced.diff_label', {});
 
   const shownFile = files.find((file) => file.path === diffPath) ?? files[0] ?? null;
   const shownLines = shownFile === null ? [] : diffLines(shownFile.local, shownFile.remote);
@@ -338,7 +339,7 @@ export function ReviewApplyPanel({
                       color: 'var(--warsha-color-text)',
                     }}
                   >
-                    {t('review_apply.truncated', { count: hidden }, locale)}
+                    {translate(locale, 'review_apply.truncated', { count: hidden })}
                   </p>
                 )}
               </div>
@@ -409,7 +410,7 @@ export function ReviewApplyPanel({
           >
             {applySelectedLabel}
             {selected.length > 0
-              ? ` · ${t('review_apply.selected_count', { count: selected.length }, locale)}`
+              ? ` · ${translate(locale, 'review_apply.selected_count', { count: selected.length })}`
               : ''}
           </Button>
         </div>

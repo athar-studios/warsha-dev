@@ -1,9 +1,10 @@
 // Work protection — restore button for a pre-edit snapshot (PLAN.md M14a).
 // Disabled when the run has no snapshot to restore, and says why in words rather than in grey
 // (§7: a control that cannot act tells the owner what is missing).
+import { translate } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export interface SnapshotRestoreButtonProps {
   /** Snapshot to restore; empty or absent disables the button. */
@@ -22,8 +23,8 @@ export function SnapshotRestoreButton({
   const dir = useDirection();
   const locale = useLocale();
 
-  const label = t('work_protection.restore', {}, locale);
-  const none = t('work_protection.snapshot_none', {}, locale);
+  const label = translate(locale, 'work_protection.restore', {});
+  const none = translate(locale, 'work_protection.snapshot_none', {});
   const hasSnapshot = typeof snapshotId === 'string' && snapshotId !== '';
   const off = disabled || !hasSnapshot;
 

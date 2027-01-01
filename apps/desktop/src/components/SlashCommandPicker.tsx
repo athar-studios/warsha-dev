@@ -10,10 +10,11 @@
 //
 // Keyboard (§9): the rows are real buttons, arrows and `Home`/`End` move focus inside the open list,
 // `Escape` hands the popover back to the caller through `onClose`.
+import { translate } from '@warsha/i18n/v3';
 import { Button, Ledger } from '@warsha/ui';
 import React, { useCallback, useRef } from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /** One command the composer can offer. */
 export interface SlashCommandItem {
@@ -79,7 +80,7 @@ export function SlashCommandPicker({
   const locale = useLocale();
   const plateRef = useRef<HTMLDivElement>(null);
 
-  const title = t('agent_workflow.slash.title', {}, locale);
+  const title = translate(locale, 'agent_workflow.slash.title', {});
   const options = filterSlashCommands(commands, query);
 
   const onKeyDown = useCallback(
@@ -136,7 +137,7 @@ export function SlashCommandPicker({
     >
       {options.length === 0 ? (
         <p data-testid="slash-command-picker-empty" style={LINE_STYLE}>
-          {t('agent_workflow.slash.empty', {}, locale)}
+          {translate(locale, 'agent_workflow.slash.empty', {})}
         </p>
       ) : (
         <Ledger label={title} recessed>
@@ -195,7 +196,7 @@ export function SlashCommandPicker({
           borderBlockStart: 'var(--warsha-line-rule)',
         }}
       >
-        {t('agent_workflow.picker_hint', {}, locale)}
+        {translate(locale, 'agent_workflow.picker_hint', {})}
       </p>
     </div>
   );

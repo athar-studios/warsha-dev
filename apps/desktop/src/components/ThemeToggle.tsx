@@ -16,9 +16,10 @@
 // The words are all `@warsha/i18n` (`theme.*`): the local `{ ar, en }` label tables and the
 // `translated === key ? fallback : translated` shim they needed are gone, so a missing key shows its own
 // name instead of turning into English copy inside an Arabic session.
+import { translate, type Locale } from '@warsha/i18n/v3';
 import React, { useCallback } from 'react';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 import { THEME_PREFERENCES, type ThemePreference } from '../theme';
 
 /**
@@ -38,12 +39,12 @@ const OPTION_GLYPH: Record<ThemePreference, string> = {
  * contract, and a component-local table would drift from the plate the settings screen draws.
  */
 export function themeOptionLabel(preference: ThemePreference, locale: Locale): string {
-  return t(`theme.${preference}`, {}, locale);
+  return translate(locale, `theme.${preference}`, {});
 }
 
 /** What the choice means, in the active locale — the `title` of its option. */
 export function themeOptionHint(preference: ThemePreference, locale: Locale): string {
-  return t(`theme.hint.${preference}`, {}, locale);
+  return translate(locale, `theme.hint.${preference}`, {});
 }
 
 /** The recessed plate the options sit on: bench plate, bench edge, the `md` radius (§1.1). */
@@ -139,7 +140,7 @@ export function ThemeToggle({ preference, onChange }: ThemeToggleProps) {
       dir={dir}
       role="group"
       data-testid="theme-toggle"
-      aria-label={t('theme.group', {}, locale)}
+      aria-label={translate(locale, 'theme.group', {})}
       onKeyDown={onKeyDown}
       style={GROUP_STYLE}
     >

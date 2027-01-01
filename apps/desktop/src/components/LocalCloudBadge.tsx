@@ -5,18 +5,20 @@
 // The bench reading (§1, §9): where a model runs is a *fact about the machine*, not something waiting on
 // the owner, so it takes a rule and a glyph rather than the signal yellow. The word is the accessible
 // channel; the dot is the second one. Every word is `@warsha/i18n` (`router.kind.*`).
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { translate, type Locale } from '@warsha/i18n/v3';
+
+import { useDirection, useLocale } from '../i18n';
 
 export type TargetKind = 'local' | 'cloud';
 
 /** The kind's word in the active locale. */
 export function targetKindLabel(kind: TargetKind, locale: Locale): string {
-  return t(`router.kind.${kind}`, {}, locale);
+  return translate(locale, `router.kind.${kind}`, {});
 }
 
 /** Where the target runs, in the active locale. */
 export function targetKindHint(kind: TargetKind, locale: Locale): string {
-  return t(`router.kind_hint.${kind}`, {}, locale);
+  return translate(locale, `router.kind_hint.${kind}`, {});
 }
 
 /** The colour-free half of the state: this device, or somebody else's server. */

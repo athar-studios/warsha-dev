@@ -21,10 +21,11 @@
 //     (`Provider`, `Base URL`, `API key`, `Model`), the two buttons keep `Test connection` /
 //     `Save provider`, `Save` stays disabled until all three checks pass, and `onTest` still receives
 //     `(input, result)`.
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Button, Field, Ledger, fieldControl } from '@warsha/ui';
 import React, { useState } from 'react';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export type OneClickProvider = 'open_router' | 'deep_seek' | 'kimi' | 'glm' | 'qwen' | 'custom';
 
@@ -114,7 +115,7 @@ export function testConnection(
   locale: Locale = 'en'
 ): ConnectionTestResult {
   const reasonText = (code: ReasonCode | null): string | null =>
-    code === null ? null : t(`router.setup.reason.${code}`, {}, locale);
+    code === null ? null : translate(locale, `router.setup.reason.${code}`, {});
 
   const urlReason = validateUrl(input.url);
   const keyReason = validateKey(input.key);
@@ -203,7 +204,7 @@ export function ProviderSetupWizard({
         minInlineSize: 0,
       }}
     >
-      <Field id={FIELD_IDS.provider} label={t('router.setup.provider', {}, locale)}>
+      <Field id={FIELD_IDS.provider} label={translate(locale, 'router.setup.provider', {})}>
         <select
           {...fieldControl(FIELD_IDS.provider)}
           value={provider}
@@ -211,7 +212,7 @@ export function ProviderSetupWizard({
         >
           {oneClickProviders.map((option) => (
             <option key={option} value={option}>
-              {t(`providers.kind.${option}`, {}, locale)}
+              {translate(locale, `providers.kind.${option}`, {})}
             </option>
           ))}
         </select>
@@ -219,7 +220,7 @@ export function ProviderSetupWizard({
 
       {/* An endpoint is machine data: it reads left-to-right and is never translated, whatever the
           interface direction is (§11). */}
-      <Field id={FIELD_IDS.url} label={t('router.setup.url', {}, locale)}>
+      <Field id={FIELD_IDS.url} label={translate(locale, 'router.setup.url', {})}>
         <input
           {...fieldControl(FIELD_IDS.url)}
           type="text"
@@ -242,8 +243,8 @@ export function ProviderSetupWizard({
 
       <Field
         id={FIELD_IDS.key}
-        label={t('router.setup.key', {}, locale)}
-        hint={t('onboarding.key_hint', {}, locale)}
+        label={translate(locale, 'router.setup.key', {})}
+        hint={translate(locale, 'onboarding.key_hint', {})}
       >
         <input
           {...fieldControl(FIELD_IDS.key, { hint: true })}
@@ -260,7 +261,7 @@ export function ProviderSetupWizard({
         />
       </Field>
 
-      <Field id={FIELD_IDS.model} label={t('router.setup.model', {}, locale)}>
+      <Field id={FIELD_IDS.model} label={translate(locale, 'router.setup.model', {})}>
         <input
           {...fieldControl(FIELD_IDS.model)}
           type="text"
@@ -285,7 +286,7 @@ export function ProviderSetupWizard({
         {/* `type="button"` with its own handler: the form's submit runs the same check, and a submit
             button here would run it twice. */}
         <Button type="button" variant="secondary" size="sm" dir={dir} onClick={runTest}>
-          {t('router.setup.test', {}, locale)}
+          {translate(locale, 'router.setup.test', {})}
         </Button>
         <Button
           type="button"
@@ -294,7 +295,7 @@ export function ProviderSetupWizard({
           disabled={!allOk(result)}
           onClick={() => onSave?.(input)}
         >
-          {t('router.setup.save', {}, locale)}
+          {translate(locale, 'router.setup.save', {})}
         </Button>
       </div>
 
@@ -309,15 +310,15 @@ export function ProviderSetupWizard({
             fontSize: 'var(--warsha-font-size-xs)',
           }}
         >
-          {t('router.setup.save_hint', {}, locale)}
+          {translate(locale, 'router.setup.save_hint', {})}
         </p>
       )}
 
       {result !== null && (
-        <Ledger label={t('router.setup.result', {}, locale)} recessed>
+        <Ledger label={translate(locale, 'router.setup.result', {})} recessed>
           {rows.map((row) => (
             <Ledger.Row key={row.field}>
-              {`${row.ok ? '✓' : '✗'} ${t(`router.setup.check.${row.field}`, {}, locale)}`}
+              {`${row.ok ? '✓' : '✗'} ${translate(locale, `router.setup.check.${row.field}`, {})}`}
               {row.reason !== null ? ` — ${row.reason}` : ''}
             </Ledger.Row>
           ))}

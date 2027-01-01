@@ -1,10 +1,11 @@
 // Tests for the mention picker (PLAN.md M18).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { translate } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { LocaleProvider, t } from '../i18n';
+import { LocaleProvider } from '../i18n';
 
 import { filterMentionKinds, mentionKinds, MentionPicker } from './MentionPicker';
 
@@ -90,8 +91,8 @@ describe('MentionPicker', () => {
 
     expect(screen.getByTestId('mention-picker')).toHaveAttribute(
       'aria-label',
-      t('agent_workflow.mention.title', {}, 'ar')
+      translate('ar', 'agent_workflow.mention.title', {})
     );
-    expect(screen.getByText(t('agent_workflow.picker_hint', {}, 'ar'))).toBeInTheDocument();
+    expect(screen.getByText(translate('ar', 'agent_workflow.picker_hint', {}))).toBeInTheDocument();
   });
 });

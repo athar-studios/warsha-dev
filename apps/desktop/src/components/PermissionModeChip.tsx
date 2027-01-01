@@ -5,9 +5,10 @@
 // The bench reading (§1, §9): a standing choice, not the owner's queue, so it gets no lamp and no yellow.
 // The word carries the state, the hint says what the choice costs, and the control keeps the 44px floor
 // the row-shaped controls use. Every word is `@warsha/i18n` (`work_protection.*`).
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export type PermissionMode = 'ask_always' | 'ask_for_risky' | 'auto_inside_project';
 
@@ -31,12 +32,12 @@ export function nextPermissionMode(mode: PermissionMode): PermissionMode {
 
 /** The mode's word in the active locale. */
 export function permissionModeLabel(mode: PermissionMode, locale: Locale): string {
-  return t(`work_protection.mode.${mode}`, {}, locale);
+  return translate(locale, `work_protection.mode.${mode}`, {});
 }
 
 /** What the mode does, in the active locale. */
 export function permissionModeHint(mode: PermissionMode, locale: Locale): string {
-  return t(`work_protection.mode_hint.${mode}`, {}, locale);
+  return translate(locale, `work_protection.mode_hint.${mode}`, {});
 }
 
 export interface PermissionModeChipProps {

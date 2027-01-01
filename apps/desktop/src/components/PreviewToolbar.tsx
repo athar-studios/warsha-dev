@@ -13,10 +13,11 @@
 //     signal lamp means "this needs the owner's hand" and nothing else does (§1);
 //   * every word, hint and blocked reason comes from `@warsha/i18n` (`live_preview.*`). The `{ ar, en }`
 //     tables and the `translated === key ? fallback : translated` shim are gone.
+import { translate } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';
 import React, { useCallback } from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /** Lifecycle of the previewed dev server, as the caller knows it. */
 export type PreviewStatus = 'idle' | 'running' | 'stopped' | 'error';
@@ -95,7 +96,7 @@ export function PreviewToolbar({
   const dir = useDirection();
   const locale = useLocale();
   const disabled = previewToolbarDisabled(status);
-  const groupLabel = t('live_preview.toolbar', {}, locale);
+  const groupLabel = translate(locale, 'live_preview.toolbar', {});
 
   const handlers: Record<PreviewAction, () => void> = {
     run: onRun,
@@ -167,8 +168,8 @@ export function PreviewToolbar({
       }}
     >
       {ACTIONS.map((action) => {
-        const label = t(actionKey(action, picking), {}, locale);
-        const hint = t(hintKey(action, disabled[action]), {}, locale);
+        const label = translate(locale, actionKey(action, picking), {});
+        const hint = translate(locale, hintKey(action, disabled[action]), {});
         const isPicking = action === 'pick_element' && picking;
         // The lit button is the one the owner is being asked to press (§1): `Run` while nothing runs,
         // otherwise a quiet secondary/ghost control. A picked-over toggle is `secondary`, not yellow.

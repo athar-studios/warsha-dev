@@ -1,8 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
+import { translate } from '@warsha/i18n/v3';
 import { Banner, Box, Button, Panel, Text } from '@warsha/ui';
 import React, { useState } from 'react';
 
-import { t, useDirection, useLocale } from '../../../../i18n';
+import { useDirection, useLocale } from '../../../../i18n';
 
 // Keys to export/import
 const SETTINGS_TO_EXPORT = ['app_mode', 'theme', 'onboarding_complete'];
@@ -38,9 +39,9 @@ export function SettingsExportSection() {
         await invoke('set_config', { key, value: String(value) });
       }
       setImportError(null);
-      alert(t('settings.export.import_success', {}, locale));
+      alert(translate(locale, 'settings.export.import_success', {}));
     } catch {
-      setImportError(t('settings.export.import_error', {}, locale));
+      setImportError(translate(locale, 'settings.export.import_error', {}));
     }
   };
 
@@ -55,21 +56,21 @@ export function SettingsExportSection() {
         gap: 'var(--warsha-space-3)',
       }}
     >
-      <Text size="sm">{t('settings.export.desc', {}, locale)}</Text>
+      <Text size="sm">{translate(locale, 'settings.export.desc', {})}</Text>
       <Button variant="primary" data-action="settings.backend.export" onClick={handleExport}>
-        {t('settings.export.export', {}, locale)}
+        {translate(locale, 'settings.export.export', {})}
       </Button>
       {exportedData && (
-        <Panel title={t('settings.export.title', {}, locale)}>
+        <Panel title={translate(locale, 'settings.export.title', {})}>
           <Text size="xs" style={{ fontFamily: 'var(--warsha-font-mono)' }}>
             {exportedData}
           </Text>
         </Panel>
       )}
-      <Text size="sm">{t('settings.export.import_desc', {}, locale)}</Text>
+      <Text size="sm">{translate(locale, 'settings.export.import_desc', {})}</Text>
       <textarea
         onChange={handleImport}
-        placeholder={t('settings.export.import_placeholder', {}, locale)}
+        placeholder={translate(locale, 'settings.export.import_placeholder', {})}
       />
       {importError && <Banner tone="error">{importError}</Banner>}
     </Box>

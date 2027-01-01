@@ -19,10 +19,11 @@
 //
 // Every word comes from `@warsha/i18n` (`backend_kit.*`): the `{ ar, en }` copy table and the
 // `translated === key ? fallback : translated` shim are gone.
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Button, Chip, radioActivation, Text } from '@warsha/ui';
 import React, { useCallback } from 'react';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /** The backend the project points at (serde `snake_case` of `BackendKind`). */
 export type BackendKind = 'pocket_base' | 'supabase';
@@ -157,15 +158,11 @@ export function canExport(tables: BackendTable[]): boolean {
  */
 export function paymentsGateText(payments: PaymentsGateStatus, locale: Locale): string {
   if (!paymentsGateEnabled(payments)) {
-    return t('backend_kit.payments.off', {}, locale);
+    return translate(locale, 'backend_kit.payments.off', {});
   }
   const by = payments.approvedBy ?? '';
   const at = payments.approvedAt ?? 0;
-  return `${t('backend_kit.payments.on', {}, locale)} — ${t(
-    'backend_kit.payments.approved_by',
-    {},
-    locale
-  )} ${by} @ ${at}`;
+  return `${translate(locale, 'backend_kit.payments.on', {})} — ${translate(locale, 'backend_kit.payments.approved_by', {})} ${by} @ ${at}`;
 }
 
 export function BackendKitPanel({
@@ -182,7 +179,7 @@ export function BackendKitPanel({
   const dir = useDirection();
   const locale = useLocale();
 
-  const title = t('backend_kit.title', {}, locale);
+  const title = translate(locale, 'backend_kit.title', {});
   const exportable = canExport(tables) && !exportBlockedReason;
   const gateOpen = paymentsGateEnabled(payments);
   const shownUrl = typeof url === 'string' && url.trim().length > 0 ? url : null;
@@ -245,21 +242,21 @@ export function BackendKitPanel({
             color: shownUrl ? 'var(--warsha-color-text)' : 'var(--warsha-color-text-muted)',
           }}
         >
-          {shownUrl ?? t('backend_kit.url.none', {}, locale)}
+          {shownUrl ?? translate(locale, 'backend_kit.url.none', {})}
         </p>
       </header>
 
       <div style={{ minInlineSize: 0 }}>
-        <span style={SECTION_HEAD}>{t('backend_kit.kind', {}, locale)}</span>
+        <span style={SECTION_HEAD}>{translate(locale, 'backend_kit.kind', {})}</span>
         <div
           role="radiogroup"
-          aria-label={t('backend_kit.kind', {}, locale)}
+          aria-label={translate(locale, 'backend_kit.kind', {})}
           dir={dir}
           onKeyDown={onKeyDown}
           style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--warsha-space-2)' }}
         >
           {backendKinds.map((candidate) => {
-            const label = t(`backend_kit.kind.${candidate}`, {}, locale);
+            const label = translate(locale, `backend_kit.kind.${candidate}`, {});
             const selected = candidate === kind;
             return (
               <Button
@@ -288,9 +285,9 @@ export function BackendKitPanel({
       </div>
 
       <div style={{ minInlineSize: 0 }}>
-        <span style={SECTION_HEAD}>{t('backend_kit.features', {}, locale)}</span>
+        <span style={SECTION_HEAD}>{translate(locale, 'backend_kit.features', {})}</span>
         {allBackendFeatures.map((feature) => {
-          const label = t(`backend_kit.feature.${feature}`, {}, locale);
+          const label = translate(locale, `backend_kit.feature.${feature}`, {});
           const enabled = features.includes(feature);
           const inputId = `backend-kit-feature-${feature}`;
           return (
@@ -313,7 +310,7 @@ export function BackendKitPanel({
       </div>
 
       <div style={{ minInlineSize: 0 }}>
-        <span style={SECTION_HEAD}>{t('backend_kit.tables', {}, locale)}</span>
+        <span style={SECTION_HEAD}>{translate(locale, 'backend_kit.tables', {})}</span>
         {tables.length === 0 ? (
           <p
             style={{
@@ -323,12 +320,12 @@ export function BackendKitPanel({
             }}
             dir={dir}
           >
-            {t('backend_kit.tables.empty', {}, locale)}
+            {translate(locale, 'backend_kit.tables.empty', {})}
           </p>
         ) : (
           <ul
             role="list"
-            aria-label={t('backend_kit.tables', {}, locale)}
+            aria-label={translate(locale, 'backend_kit.tables', {})}
             style={{ margin: 0, padding: 0, listStyle: 'none' }}
           >
             {tables.map((table) => (
@@ -352,17 +349,13 @@ export function BackendKitPanel({
                   {table.name}
                 </code>
                 <span style={{ ...MACHINE, color: 'var(--warsha-color-text-muted)', flex: 'none' }}>
-                  {t('backend_kit.columns.count', { count: table.columns.length }, locale)}
+                  {translate(locale, 'backend_kit.columns.count', { count: table.columns.length })}
                 </span>
                 <code dir="ltr" translate="no" style={{ ...MACHINE, overflowWrap: 'anywhere' }}>
                   {table.columns
                     .map((column) =>
                       column.nullable
-                        ? `${column.name} ${column.colType} (${t(
-                            'backend_kit.column.nullable',
-                            {},
-                            locale
-                          )})`
+                        ? `${column.name} ${column.colType} (${translate(locale, 'backend_kit.column.nullable', {})})`
                         : `${column.name} ${column.colType}`
                     )
                     .join(', ')}
@@ -390,16 +383,16 @@ export function BackendKitPanel({
           title={
             exportBlockedReason ??
             (exportable
-              ? t('backend_kit.export', {}, locale)
-              : t('backend_kit.export.blocked', {}, locale))
+              ? translate(locale, 'backend_kit.export', {})
+              : translate(locale, 'backend_kit.export.blocked', {}))
           }
         >
-          {t('backend_kit.export', {}, locale)}
+          {translate(locale, 'backend_kit.export', {})}
         </Button>
         {/* The chip's glyph (☑/☐) is the colour-free channel; the words say who approved it (§9). */}
         <span data-testid="payments-gate" data-enabled={gateOpen} style={{ flex: 'none' }}>
           <Chip tone={gateOpen ? 'ok' : 'default'} glyph={gateOpen ? '☑' : '☐'}>
-            {`${t('backend_kit.payments', {}, locale)}: ${paymentsGateText(payments, locale)}`}
+            {`${translate(locale, 'backend_kit.payments', {})}: ${paymentsGateText(payments, locale)}`}
           </Chip>
         </span>
       </div>

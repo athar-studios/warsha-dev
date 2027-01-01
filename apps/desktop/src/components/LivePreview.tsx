@@ -21,10 +21,11 @@
 // no click inside it can be captured here. The toggle therefore asks for the selector the owner pointed
 // at, and a postMessage bridge inside the previewed app is what removes the paste step (the wire format is
 // documented in docs/src/live-preview.md).
+import { translate } from '@warsha/i18n/v3';
 import { Button, Chip, Lamp } from '@warsha/ui';
 import { useState, type FormEvent } from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 import { PreviewToolbar, type PreviewStatus } from './PreviewToolbar';
 
@@ -79,7 +80,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
   // without the owner having to switch it off.
   const picking = pickRequested && status === 'running';
 
-  const title = t('live_preview.title', {}, locale);
+  const title = translate(locale, 'live_preview.title', {});
   const state = PREVIEW_STATE[status];
 
   function popOut() {
@@ -145,7 +146,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
         </h2>
 
         <Lamp state={state.lamp} size="xs">
-          {t(state.key, {}, locale)}
+          {translate(locale, state.key, {})}
         </Lamp>
 
         {url && (
@@ -183,7 +184,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
         {url ? (
           <iframe
             data-testid="live-preview-frame"
-            title={t('live_preview.frame', {}, locale)}
+            title={translate(locale, 'live_preview.frame', {})}
             src={url}
             sandbox={frameSandbox}
             referrerPolicy="no-referrer"
@@ -219,7 +220,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
                 fontWeight: 'var(--warsha-font-weight-semibold)',
               }}
             >
-              {t('live_preview.placeholder', {}, locale)}
+              {translate(locale, 'live_preview.placeholder', {})}
             </p>
             <p
               style={{
@@ -229,7 +230,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
                 lineHeight: 'var(--warsha-line-height-relaxed)',
               }}
             >
-              {t('live_preview.placeholder_hint', {}, locale)}
+              {translate(locale, 'live_preview.placeholder_hint', {})}
             </p>
           </div>
         )}
@@ -262,7 +263,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
                 color: 'var(--warsha-color-text)',
               }}
             >
-              {t('live_preview.pick.hint', {}, locale)}
+              {translate(locale, 'live_preview.pick.hint', {})}
             </p>
             <p
               style={{
@@ -272,7 +273,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
                 lineHeight: 'var(--warsha-line-height-relaxed)',
               }}
             >
-              {t('live_preview.pick.note', {}, locale)}
+              {translate(locale, 'live_preview.pick.note', {})}
             </p>
             <form
               data-testid="live-preview-pick-form"
@@ -303,7 +304,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
                     color: 'var(--warsha-color-text)',
                   }}
                 >
-                  {t('live_preview.pick.input', {}, locale)}
+                  {translate(locale, 'live_preview.pick.input', {})}
                 </label>
                 <input
                   id="live-preview-pick-input"
@@ -312,7 +313,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
                   // CSS selectors are written left-to-right in both languages (§11).
                   dir="ltr"
                   translate="no"
-                  placeholder={t('live_preview.pick.placeholder', {}, locale)}
+                  placeholder={translate(locale, 'live_preview.pick.placeholder', {})}
                   value={selectorDraft}
                   onChange={(event) => setSelectorDraft(event.target.value)}
                   style={{
@@ -336,7 +337,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
                 dir={dir}
                 data-testid="live-preview-pick-submit"
               >
-                {t('live_preview.pick.submit', {}, locale)}
+                {translate(locale, 'live_preview.pick.submit', {})}
               </Button>
             </form>
           </div>
@@ -365,7 +366,7 @@ export function LivePreview({ onElementClick, onRun, onStop, status, url }: Live
             lineHeight: 'var(--warsha-line-height-relaxed)',
           }}
         >
-          <span aria-hidden="true">!</span> {t('live_preview.error', {}, locale)}
+          <span aria-hidden="true">!</span> {translate(locale, 'live_preview.error', {})}
         </p>
       )}
     </section>

@@ -12,10 +12,11 @@
 //
 // Every word is `@warsha/i18n` (`status_strip.*`): the local `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim they needed are gone.
+import { translate } from '@warsha/i18n/v3';
 import { Lamp, type LampState } from '@warsha/ui';
 import React from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export type StageStatus = 'pending' | 'running' | 'pass' | 'fail';
 
@@ -86,7 +87,7 @@ export function StatusStrip({ stages }: StatusStripProps) {
 
   // In RTL the flow runs right-to-left, so the separator has to point the other way.
   const arrow = dir === 'rtl' ? '←' : '→';
-  const label = t('status_strip.label', {}, locale);
+  const label = translate(locale, 'status_strip.label', {});
 
   return (
     <div dir={dir} role="status" aria-live="polite">
@@ -108,9 +109,11 @@ export function StatusStrip({ stages }: StatusStripProps) {
         {stages.map((stage, index) => {
           const normalized = normalizeStageName(stage.name);
           const known = stageKey(stage.name) !== null;
-          const stageName = known ? t(`status_strip.stage.${normalized}`, {}, locale) : stage.name;
-          const statusLabel = t(`status_strip.status.${stage.status}`, {}, locale);
-          const hint = t(`status_strip.hint.${stage.status}`, {}, locale);
+          const stageName = known
+            ? translate(locale, `status_strip.stage.${normalized}`, {})
+            : stage.name;
+          const statusLabel = translate(locale, `status_strip.status.${stage.status}`, {});
+          const hint = translate(locale, `status_strip.hint.${stage.status}`, {});
 
           return (
             <li

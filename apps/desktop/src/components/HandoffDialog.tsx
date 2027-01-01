@@ -18,10 +18,11 @@
 //     green is a handoff nobody with a colour-vision deficiency can read (§9);
 //   * the URL is machine data: `dir="ltr"`, `translate="no"`, mono, isolated inside an Arabic paragraph
 //     (§11), and its hint node is what `aria-describedby` points at, invalid or not (§7).
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /**
  * Mirrors `HandoffState::label()` in `crates/warsha-pipeline/src/handoff.rs`, so the `state` tag of the
@@ -46,7 +47,7 @@ const PHASE_LAMP: Record<HandoffPhase, LampState> = {
  * gets noticed and fixed instead of quietly becoming English copy inside an Arabic screen.
  */
 export function handoffStatusText(phase: HandoffPhase, locale: Locale): string {
-  return t(`continue_on_server.status.${phase}`, {}, locale);
+  return translate(locale, `continue_on_server.status.${phase}`, {});
 }
 
 /**
@@ -154,16 +155,16 @@ export function HandoffDialog({
   const showInvalid = typed && !urlOk;
   const canSubmit = canHandOff(phase, draft);
 
-  const title = t('continue_on_server.dialog.title', {}, locale);
-  const intro = t('continue_on_server.dialog.intro', {}, locale);
-  const urlLabel = t('continue_on_server.dialog.url_label', {}, locale);
-  const urlPlaceholder = t('continue_on_server.dialog.url_placeholder', {}, locale);
-  const urlHint = t('continue_on_server.dialog.url_hint', {}, locale);
-  const invalidUrl = t('continue_on_server.dialog.url_invalid', {}, locale);
-  const handOff = t('continue_on_server.dialog.hand_off', {}, locale);
-  const close = t('continue_on_server.dialog.close', {}, locale);
-  const escapeHint = t('continue_on_server.dialog.escape_hint', {}, locale);
-  const remoteInfo = t('continue_on_server.dialog.remote_info', {}, locale);
+  const title = translate(locale, 'continue_on_server.dialog.title', {});
+  const intro = translate(locale, 'continue_on_server.dialog.intro', {});
+  const urlLabel = translate(locale, 'continue_on_server.dialog.url_label', {});
+  const urlPlaceholder = translate(locale, 'continue_on_server.dialog.url_placeholder', {});
+  const urlHint = translate(locale, 'continue_on_server.dialog.url_hint', {});
+  const invalidUrl = translate(locale, 'continue_on_server.dialog.url_invalid', {});
+  const handOff = translate(locale, 'continue_on_server.dialog.hand_off', {});
+  const close = translate(locale, 'continue_on_server.dialog.close', {});
+  const escapeHint = translate(locale, 'continue_on_server.dialog.escape_hint', {});
+  const remoteInfo = translate(locale, 'continue_on_server.dialog.remote_info', {});
   const statusLine = handoffStatusText(phase, locale);
 
   function submit(event: FormEvent<HTMLFormElement>) {

@@ -7,9 +7,10 @@
 // The bench reading (§1, §9): which interface the daemon binds is machine truth, so the badge says it in
 // a word and a shape — the icon is the colour-free channel, and an exposed socket is called out in the
 // hint rather than signalled in red. Every word is `@warsha/i18n` (`run_modes.*`).
+import { translate, type Locale } from '@warsha/i18n/v3';
 import React from 'react';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /** Where the daemon runs — the three serde tags of `RunMode`. */
 export type RunMode = 'local' | 'self_hosted' | 'hosted';
@@ -26,12 +27,12 @@ export function loopbackOnly(mode: RunMode): boolean {
 
 /** The mode's label in the active locale. */
 export function runModeLabel(mode: RunMode, locale: Locale): string {
-  return t(`run_modes.mode.${mode}`, {}, locale);
+  return translate(locale, `run_modes.mode.${mode}`, {});
 }
 
 /** What the mode means for reachability, in the active locale. */
 export function runModeHint(mode: RunMode, locale: Locale): string {
-  return t(`run_modes.hint.${mode}`, {}, locale);
+  return translate(locale, `run_modes.hint.${mode}`, {});
 }
 
 export interface RunModeBadgeProps {

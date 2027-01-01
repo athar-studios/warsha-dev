@@ -14,9 +14,10 @@
 // languages. The locale is read from storage at render — the boundary sits outside
 // `LocaleProvider`, so it must not depend on the React context.
 // Styling follows the design system: `--warsha-*` tokens only, logical properties, RTL-safe.
+import { translate } from '@warsha/i18n/v3';
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 
-import { readStoredLocale, t } from '../i18n';
+import { readStoredLocale } from '../i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -83,7 +84,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     const message = redactErrorText(this.state.error?.message ?? '');
     const locale = readStoredLocale();
-    const label = (key: string): string => t(key, {}, locale);
+    const label = (key: string): string => translate(locale, key, {});
 
     return (
       <div

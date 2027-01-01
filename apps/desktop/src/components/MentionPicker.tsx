@@ -13,10 +13,11 @@
 // focus through the list with `Home`/`End` jumping to the ends; `Escape` closes the popover through
 // `onClose` and the composer keeps what was typed. An empty filter says so in its own line rather than
 // showing a list of nothing.
+import { translate } from '@warsha/i18n/v3';
 import { Button, Ledger } from '@warsha/ui';
 import React, { useCallback, useRef } from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /** Every mention kind, in the order the picker lists them. */
 export const mentionKinds = ['file', 'folder', 'codebase', 'terminal', 'web', 'docs'] as const;
@@ -70,7 +71,7 @@ export function MentionPicker({ onSelect, query = '', onClose }: MentionPickerPr
   const locale = useLocale();
   const plateRef = useRef<HTMLDivElement>(null);
 
-  const title = t('agent_workflow.mention.title', {}, locale);
+  const title = translate(locale, 'agent_workflow.mention.title', {});
   const options = filterMentionKinds(query);
 
   /**
@@ -131,7 +132,7 @@ export function MentionPicker({ onSelect, query = '', onClose }: MentionPickerPr
     >
       {options.length === 0 ? (
         <p data-testid="mention-picker-empty" style={LINE_STYLE}>
-          {t('agent_workflow.mention.empty', {}, locale)}
+          {translate(locale, 'agent_workflow.mention.empty', {})}
         </p>
       ) : (
         <Ledger label={title} recessed>
@@ -143,7 +144,7 @@ export function MentionPicker({ onSelect, query = '', onClose }: MentionPickerPr
                 size="sm"
                 dir={dir}
                 data-kind={kind}
-                title={t(`agent_workflow.mention_hint.${kind}`, {}, locale)}
+                title={translate(locale, `agent_workflow.mention_hint.${kind}`, {})}
                 style={{
                   display: 'flex',
                   alignItems: 'baseline',
@@ -158,7 +159,7 @@ export function MentionPicker({ onSelect, query = '', onClose }: MentionPickerPr
                   @{kind}
                 </span>
                 <span style={{ color: 'var(--warsha-color-text)' }}>
-                  {t(`agent_workflow.mention.${kind}`, {}, locale)}
+                  {translate(locale, `agent_workflow.mention.${kind}`, {})}
                 </span>
               </Button>
             </Ledger.Row>
@@ -175,7 +176,7 @@ export function MentionPicker({ onSelect, query = '', onClose }: MentionPickerPr
           borderBlockStart: 'var(--warsha-line-rule)',
         }}
       >
-        {t('agent_workflow.picker_hint', {}, locale)}
+        {translate(locale, 'agent_workflow.picker_hint', {})}
       </p>
     </div>
   );

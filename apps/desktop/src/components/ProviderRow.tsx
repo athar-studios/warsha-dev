@@ -16,10 +16,11 @@
 // screen of six identical controls otherwise announces "combobox, combobox, combobox" to a screen
 // reader. The `<select>` and the checkbox keep their native roles so the keyboard and the platform's own
 // switch semantics come free.
+import { translate } from '@warsha/i18n/v3';
 import { Button, Lamp } from '@warsha/ui';
 import React from 'react';
 
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 export type ProviderMode = 'off' | 'notify' | 'auto';
 
@@ -71,11 +72,11 @@ export function ProviderRow({
   /** `<control label> — <provider>`, so each of the row's three controls names what it belongs to. */
   const withName = (text: string): string => `${text} — ${name}`;
 
-  const modeWord = t('providers.mode', {}, locale);
-  const enabledWord = t('providers.enabled', {}, locale);
-  const disabledWord = t('providers.mode_off', {}, locale);
-  const pinWord = t('providers.pinned', {}, locale);
-  const pinPlaceholder = t('providers.pin_placeholder', {}, locale);
+  const modeWord = translate(locale, 'providers.mode', {});
+  const enabledWord = translate(locale, 'providers.enabled', {});
+  const disabledWord = translate(locale, 'providers.mode_off', {});
+  const pinWord = translate(locale, 'providers.pinned', {});
+  const pinPlaceholder = translate(locale, 'providers.pin_placeholder', {});
 
   return (
     <li
@@ -165,7 +166,7 @@ export function ProviderRow({
         >
           {providerModes.map((option) => (
             <option key={option} value={option}>
-              {t(`providers.mode_${option}`, {}, locale)}
+              {translate(locale, `providers.mode_${option}`, {})}
             </option>
           ))}
         </select>
@@ -190,7 +191,7 @@ export function ProviderRow({
         />
 
         <Button type="button" variant="secondary" size="sm" dir={dir} onClick={() => onTest?.()}>
-          {t('providers.test_connection', {}, locale)}
+          {translate(locale, 'providers.test_connection', {})}
         </Button>
       </div>
     </li>

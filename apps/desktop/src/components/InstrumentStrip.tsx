@@ -17,10 +17,11 @@
 // daemon's `null` into `0`, so `$4.20 / $0.00` would claim the budget is spent; that row says
 // `bench.no_ceiling` instead.
 import { type RunSummary, type Stage } from '@warsha/client';
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Lamp, MACHINE, Meter, StatusStrip } from '@warsha/ui';
 import React from 'react';
 
-import { t, useDirection, useLocale, type Locale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 
 /** What the project's budget is, as `client.getProjectBudget` reported it. */
 export interface BenchBudget {
@@ -66,9 +67,13 @@ function hasCeiling(totalUsd: number): boolean {
  */
 function stageWord(stage: Stage | string | null | undefined, locale: Locale): string {
   if (typeof stage !== 'string' || stage.length === 0) {
-    return t('bench.not_reported', {}, locale);
+    return translate(locale, 'bench.not_reported', {});
   }
-  return t(stage.startsWith('gate_') ? `gates.label.${stage}` : `run.stage.${stage}`, {}, locale);
+  return translate(
+    locale,
+    stage.startsWith('gate_') ? `gates.label.${stage}` : `run.stage.${stage}`,
+    {}
+  );
 }
 
 export function InstrumentStrip({ daemonOnline, run, gatesWaiting, budget }: InstrumentStripProps) {
@@ -80,10 +85,10 @@ export function InstrumentStrip({ daemonOnline, run, gatesWaiting, budget }: Ins
 
   return (
     <div dir={dir} className="bench-strip">
-      <StatusStrip label={t('bench.status_label', {}, locale)}>
+      <StatusStrip label={translate(locale, 'bench.status_label', {})}>
         <StatusStrip.Item>
           <Lamp state={daemonOnline ? 'ok' : 'fail'} size="xs">
-            {t(daemonOnline ? 'bench.daemon_online' : 'bench.daemon_offline', {}, locale)}
+            {translate(locale, daemonOnline ? 'bench.daemon_online' : 'bench.daemon_offline', {})}
           </Lamp>
         </StatusStrip.Item>
 
@@ -95,10 +100,10 @@ export function InstrumentStrip({ daemonOnline, run, gatesWaiting, budget }: Ins
         */}
         <StatusStrip.Item hideNarrow>
           {run === null ? (
-            t('bench.no_run', {}, locale)
+            translate(locale, 'bench.no_run', {})
           ) : (
             <>
-              {`${t('bench.run_label', {}, locale)} `}
+              {`${translate(locale, 'bench.run_label', {})} `}
               <span dir="ltr" translate="no" style={MACHINE}>
                 {run.id}
               </span>
@@ -109,19 +114,19 @@ export function InstrumentStrip({ daemonOnline, run, gatesWaiting, budget }: Ins
         <StatusStrip.Item hideNarrow>
           {/* A run without a reported stage shows the word, not a label over a blank reading. */}
           {!run || typeof run.stage !== 'string' || run.stage.length === 0
-            ? t('bench.not_reported', {}, locale)
-            : `${t('bench.stage_label', {}, locale)} ${stageWord(run.stage, locale)}`}
+            ? translate(locale, 'bench.not_reported', {})
+            : `${translate(locale, 'bench.stage_label', {})} ${stageWord(run.stage, locale)}`}
         </StatusStrip.Item>
 
         <StatusStrip.Item hideNarrow>
           {gatesWaiting === null ? (
-            t('bench.not_reported', {}, locale)
+            translate(locale, 'bench.not_reported', {})
           ) : (
             <>
               <span dir="ltr" translate="no" style={MACHINE}>
                 {gatesWaiting}
               </span>
-              {` ${t('bench.gates_waiting', {}, locale)}`}
+              {` ${translate(locale, 'bench.gates_waiting', {})}`}
             </>
           )}
         </StatusStrip.Item>
@@ -129,19 +134,19 @@ export function InstrumentStrip({ daemonOnline, run, gatesWaiting, budget }: Ins
         <StatusStrip.Item>
           {budget === null || spent === null || total === null ? (
             <Lamp state="idle" size="xs" bare>
-              {`${t('bench.budget_used', {}, locale)}: ${t('bench.not_reported', {}, locale)}`}
+              {`${translate(locale, 'bench.budget_used', {})}: ${translate(locale, 'bench.not_reported', {})}`}
             </Lamp>
           ) : !hasCeiling(total) ? (
             // The spend answered and the ceiling did not: `$4.20 / $0.00` would read as "spent everything",
             // which is a different claim from "no ceiling reported" (§7).
             <Lamp state="idle" size="xs" bare>
-              {`${t('bench.budget_used', {}, locale)}: ${money(spent)} · ${t('bench.no_ceiling', {}, locale)}`}
+              {`${translate(locale, 'bench.budget_used', {})}: ${money(spent)} · ${translate(locale, 'bench.no_ceiling', {})}`}
             </Lamp>
           ) : (
             <Meter
               value={Number(spent.toFixed(2))}
               max={Number(total.toFixed(2))}
-              label={t('bench.budget_used', {}, locale)}
+              label={translate(locale, 'bench.budget_used', {})}
             >
               {`${money(spent)} / ${money(total)} · ${Math.round((spent / total) * 100)}%`}
             </Meter>
