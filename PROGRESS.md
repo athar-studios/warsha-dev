@@ -11956,3 +11956,10 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Deferred:** remaining declarations were not converted solely because an unrelated token shared a number. For example 1px visually-hidden dimensions are not border widths, and 2px scrollbar borders are not automatically equivalent to border-width tokens without confirming the owning rule. Remaining CSS media-query breakpoints cannot use custom properties. Test/e2e/story and production stacking findings remain as previously classified.
 - **Measured result:** before this round, full scan 286 and `apps/website/style.css` 231; after substitution, each is reduced by one (full 285, website 230). Scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token test suite passed (61/61); `git diff --check` passed. Full scan reports 285, target file 230, scoped v3 scan 7 (exit 1 for remaining findings). No new token definitions, no snapshots/baselines, no merge/push/publish; `main` untouched.
+
+## Round — watchdog-1521-end: one exact selected-token outline-offset substitution (2027-01-01)
+
+- **Smallest safe group:** in `.agent-token.is-sel`, changed `outline-offset: 1px` to existing `var(--w-border-width)` (`1px`), an exact outline-width token match. No other style, state, or baseline changed.
+- **Deferred:** remaining numerically equal values were checked against token roles; no other semantically exact candidate was found. Keep unrelated dimensions, colors, breakpoints, resets, test/e2e/story data and production z-index findings unchanged; no new token definitions or snapshots.
+- **Measured result:** full scan 285 → 284; `apps/website/style.css` 230 → 229; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token tests passed (61/61); `git diff --check` passed. Full scan reports 284, target file 229, scoped v3 scan 7 (exit 1 for remaining hits). No merge/push/publish; `main` untouched.

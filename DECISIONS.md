@@ -4750,3 +4750,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** keep visually-hidden 1px dimensions and scrollbar borders literal absent a semantically suitable token; do not map a property to an unrelated token merely because values match. Keep media-query breakpoints literal because CSS cannot use custom properties there; leave the established test/story/e2e and production stacking findings untouched.
 - **Measured:** full scan 286 → 285; `apps/website/style.css` 231 → 230; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan reports 285, target file 230 and scoped v3 scan 7 (expected exit 1 for remaining findings). No snapshots, no new tokens, no merge, push or publish; `main` untouched.
+
+## 2027-01-01 — watchdog-1521-end: selected-token outline-offset substitution
+
+- **Decision:** `.agent-token.is-sel` uses `outline-offset: 1px`, so replace it with existing `var(--w-border-width)` (`1px`). Unlike coincidental dimensions, this token is explicitly a border/outline width and matches the value exactly.
+- **Deferred:** inspection of remaining checker hits against existing token catalogs found no other exact semantic match. Do not alter legacy literals, non-matching dimensions, breakpoints, test/e2e/story assertions/resets or z-index stacking; no new tokens and no snapshots/baselines.
+- **Measured:** full `apps packages` scan 285 → 284; `apps/website/style.css` 230 → 229; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan reports 284, target file 229 and scoped v3 scan 7 (expected exit 1 for remaining hits). No merge, push or publish; `main` untouched.

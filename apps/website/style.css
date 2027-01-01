@@ -2275,7 +2275,7 @@ input[type='range']:active::-webkit-slider-thumb {
 
 .agent-token.is-sel {
   outline: 2px solid var(--w-primary-text);
-  outline-offset: 1px;
+  outline-offset: var(--w-border-width);
 }
 
 .agent-token.is-working {
