@@ -7,16 +7,16 @@
 // about the owner's queue. The lit plate means one thing — the stage the run stands on — and everything else
 // in the queue is a name.
 //
-// Every expectation reads its words out of the catalog (`t(key, {}, 'ar')`) rather than typing them: the
+// Every expectation reads its words out of the catalog (`translate('ar', key, {})`) rather than typing them: the
 // Arabic pass is re-vocalising these strings as this file is written, and a state rule should not fail when a
 // diacritic moves.
 import { fireEvent, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { Stage } from '@warsha/client';
+import { translate } from '@warsha/i18n/v3';
 import { describe, expect, it } from 'vitest';
 
 import { gateWaitsOnOwner } from './bench';
-import { t } from './i18n';
 import {
   PARKED_RUN,
   SESSION,
@@ -31,7 +31,7 @@ import {
 } from './testkit';
 
 const ar = (key: string, values: Record<string, string | number> = {}): string =>
-  t(key, values, 'ar');
+  translate('ar', key, values);
 
 /** The card on the bench, whichever plate it is wearing. */
 function card(): HTMLElement {

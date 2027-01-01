@@ -4677,3 +4677,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Decision 3 (wrapper shrink):** desktop `apps/desktop/src/i18n.ts` no longer exports `t` — tsc (EXIT 0) and `git grep` confirm zero importers remain. Context hooks stay on the wrapper for a later batch (v3's `useLocale()` returns an object; apps expect a string).
 - **Verification:** desktop typecheck 0, eslint 0, prettier clean; arch 5 rules 0 violations; desktop 112 files / 1106 tests green; remote 17 files / 234 tests green; i18n 2 files / 69 tests green.
 - **Not touched:** remote call sites (own wrapper still exports `t`), unrelated dirty files. No merge, no push, no publish.
+
+## 2027-01-01 — watchdog-1138-end: remote compat t() → v3-native translate(); wrapper drops t
+
+- **Decision 1 (remote batch):** all `t(key, vars, locale)` call sites in `apps/remote/src` (App.tsx, GatePlate.tsx, chrome.tsx, labels.ts, pairing.tsx, GatesScreen/NeedsYouScreen/ProjectsScreen/RunScreen/SettingsScreen, gatePlate.test.tsx) converted to v3-native `translate(locale, key, vars)` from `@warsha/i18n/v3`. Behavior-identical — the remote wrapper's `t` was exactly `translate(locale, key, values)`.
+- **Decision 2 (wrapper shrink):** remote `apps/remote/src/i18n.ts` no longer exports `t` — tsc EXIT 0 and `git grep` confirm zero importers. Context hooks stay on the wrapper (`LocaleProvider`, `useLocale`, `useDirection`, `useLocaleControl`, `readStoredLocale`, `applyLocale`).
+- **Verification:** remote typecheck EXIT 0; eslint EXIT 0 (import/order fixed with --fix); remote 17 files / 234 tests green; i18n 2 files / 69 tests green.
+- **Not touched:** `.agents/`/`.qoder/` worktrees, unrelated dirty files, desktop (already converted in watchdog-1107). No merge, no push, no publish.

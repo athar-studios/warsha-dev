@@ -1,4 +1,5 @@
 // The run screen — one run read whole on a phone, rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
+import { translate } from '@warsha/i18n/v3';
 import {
   Badge,
   Banner,
@@ -24,7 +25,7 @@ import { Link } from 'react-router-dom';
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, clockWithMs, hasCeiling, money, percent, shortId } from '../format';
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 import {
   eventWord,
   isErrorEvent,
@@ -100,7 +101,10 @@ export function RunScreen() {
 
   if (session === null) {
     return (
-      <UnpairedScreen heading={t('remote.run_title', {}, locale)} testId="remote-screen-run" />
+      <UnpairedScreen
+        heading={translate(locale, 'remote.run_title', {})}
+        testId="remote-screen-run"
+      />
     );
   }
 
@@ -121,18 +125,38 @@ export function RunScreen() {
     });
   };
 
-  const followupError = followupMissing ? t('remote.followup_needed', {}, locale) : undefined;
+  const followupError = followupMissing
+    ? translate(locale, 'remote.followup_needed', {})
+    : undefined;
   const hasRunControls =
     advanceCurrentRun !== null || cancelCurrentRun !== null || sendFollowup !== null;
   const hasHandoff = triggerHandoff !== null || applyHandoffBundle !== null;
 
   const transcriptLines: TranscriptLine[] =
     logsState === 'loading'
-      ? [{ id: 'loading', content: t('advanced.logs_loading', {}, locale), stream: 'system' }]
+      ? [
+          {
+            id: 'loading',
+            content: translate(locale, 'advanced.logs_loading', {}),
+            stream: 'system',
+          },
+        ]
       : logsState === 'failed'
-        ? [{ id: 'failed', content: t('advanced.logs_failed', {}, locale), stream: 'stderr' }]
+        ? [
+            {
+              id: 'failed',
+              content: translate(locale, 'advanced.logs_failed', {}),
+              stream: 'stderr',
+            },
+          ]
         : logs.length === 0
-          ? [{ id: 'empty', content: t('advanced.logs_empty', {}, locale), stream: 'system' }]
+          ? [
+              {
+                id: 'empty',
+                content: translate(locale, 'advanced.logs_empty', {}),
+                stream: 'system',
+              },
+            ]
           : logs.map((line, index) => ({
               id: String(index),
               content: line,
@@ -152,12 +176,12 @@ export function RunScreen() {
           className="remote-link remote-back"
           data-testid="remote-run-back"
         >
-          {t('run.back', {}, locale)}
+          {translate(locale, 'run.back', {})}
         </Link>
-        <ScreenTitle>{t('remote.run_title', {}, locale)}</ScreenTitle>
+        <ScreenTitle>{translate(locale, 'remote.run_title', {})}</ScreenTitle>
         {project !== null && (
           <p style={{ margin: 0, color: 'var(--w-text-muted)', fontSize: 'var(--w-font-size-xs)' }}>
-            {`${t('bench.project_label', {}, locale)} `}
+            {`${translate(locale, 'bench.project_label', {})} `}
             <Machine title={project.id}>{project.id}</Machine>
           </p>
         )}
@@ -174,11 +198,11 @@ export function RunScreen() {
               onClick={reloadAll}
               data-testid="remote-retry-runs"
             >
-              {t('common.retry', {}, locale)}
+              {translate(locale, 'common.retry', {})}
             </Button>
           }
         >
-          {t('advanced.runs_failed', {}, locale)}
+          {translate(locale, 'advanced.runs_failed', {})}
         </Banner>
       )}
 
@@ -188,23 +212,23 @@ export function RunScreen() {
             variant="attention"
             action={
               <Button variant="secondary" size="sm" dir={dir} onClick={reconnectStream}>
-                {t('simple.stream_retry', {}, locale)}
+                {translate(locale, 'simple.stream_retry', {})}
               </Button>
             }
           >
-            {t('simple.stream_offline', {}, locale)}
+            {translate(locale, 'simple.stream_offline', {})}
           </Banner>
         </div>
       )}
 
       {runs.length > 0 && (
-        <Card title={t('remote.run_select_title', {}, locale)} variant="sunken">
+        <Card title={translate(locale, 'remote.run_select_title', {})} variant="sunken">
           {runsState === 'loading' ? (
             <Skeleton variant="rectangular" />
           ) : (
             <ul
               role="list"
-              aria-label={t('remote.run_select_title', {}, locale)}
+              aria-label={translate(locale, 'remote.run_select_title', {})}
               style={{ listStyle: 'none', margin: 0, padding: 0 }}
             >
               {runs.map((candidate) => {
@@ -261,43 +285,45 @@ export function RunScreen() {
           <Skeleton variant="rectangular" />
         ) : (
           <EmptyState
-            title={t('bench.no_run', {}, locale)}
+            title={translate(locale, 'bench.no_run', {})}
             description={
               project === null
-                ? t('remote.glance_no_project', {}, locale)
-                : t('remote.glance_no_run_desc', {}, locale)
+                ? translate(locale, 'remote.glance_no_project', {})
+                : translate(locale, 'remote.glance_no_run_desc', {})
             }
             action={
               <Link to="/projects" dir={dir} className="warsha-control remote-action">
-                {t('remote.open_projects', {}, locale)}
+                {translate(locale, 'remote.open_projects', {})}
               </Link>
             }
           />
         )
       ) : (
         <>
-          <section aria-label={t('remote.run_title', {}, locale)}>
-            <Card title={t('bench.run_label', {}, locale)}>
+          <section aria-label={translate(locale, 'remote.run_title', {})}>
+            <Card title={translate(locale, 'bench.run_label', {})}>
               <div style={{ display: 'grid' }}>
                 <KeyValue
-                  label={t('run.id_label', {}, locale)}
+                  label={translate(locale, 'run.id_label', {})}
                   value={<Machine title={run.id}>{run.id}</Machine>}
                 />
                 <ListRow
                   title={
                     <StatusPill
                       status={runStatusToPill(run.status)}
-                      label={t('run.status', { status: runStatusWord(run.status, locale) }, locale)}
+                      label={translate(locale, 'run.status', {
+                        status: runStatusWord(run.status, locale),
+                      })}
                     />
                   }
                   meta={<span>{runStatusWord(run.status, locale)}</span>}
                 />
                 <KeyValue
-                  label={t('bench.stage_label', {}, locale)}
+                  label={translate(locale, 'bench.stage_label', {})}
                   value={stageWord(run.stage, locale)}
                 />
                 <KeyValue
-                  label={t('projects.updated', {}, locale)}
+                  label={translate(locale, 'projects.updated', {})}
                   value={<Machine>{clock(run.updatedAt, locale)}</Machine>}
                 />
               </div>
@@ -313,22 +339,22 @@ export function RunScreen() {
                 }}
               >
                 <Link to="/gates" dir={dir} className="remote-link" data-testid="remote-run-gates">
-                  {t('shell.open_gates', {}, locale)}
+                  {translate(locale, 'shell.open_gates', {})}
                 </Link>
                 {waitingCount > 0 && (
                   <StatusPill
                     status="waiting"
-                    label={t('remote.queue_pending', { count: waitingCount }, locale)}
+                    label={translate(locale, 'remote.queue_pending', { count: waitingCount })}
                   />
                 )}
               </div>
             </Card>
           </section>
 
-          <Card title={t('remote.run_stages', {}, locale)}>
+          <Card title={translate(locale, 'remote.run_stages', {})}>
             <ul
               role="list"
-              aria-label={t('remote.run_stages', {}, locale)}
+              aria-label={translate(locale, 'remote.run_stages', {})}
               style={{ listStyle: 'none', margin: 0, padding: 0 }}
             >
               {stageRows(run.stage, run.status).map((row) => (
@@ -339,7 +365,9 @@ export function RunScreen() {
                     title={stageWord(row.stage, locale)}
                     meta={
                       row.position === 'running' ? (
-                        <Badge variant="primary">{t('advanced.state_running', {}, locale)}</Badge>
+                        <Badge variant="primary">
+                          {translate(locale, 'advanced.state_running', {})}
+                        </Badge>
                       ) : (
                         <Machine>{row.stage}</Machine>
                       )
@@ -350,26 +378,26 @@ export function RunScreen() {
             </ul>
           </Card>
 
-          <section aria-label={t('run.cost_total', {}, locale)}>
-            <Card title={t('bench.budget_label', {}, locale)}>
+          <section aria-label={translate(locale, 'run.cost_total', {})}>
+            <Card title={translate(locale, 'bench.budget_label', {})}>
               <div style={{ display: 'grid' }}>
                 <KeyValue
-                  label={t('run.cost_total', {}, locale)}
+                  label={translate(locale, 'run.cost_total', {})}
                   value={
                     reportedCost ? (
                       <Machine>{money(spentCents / 100)}</Machine>
                     ) : (
-                      <Machine>{t('bench.not_reported', {}, locale)}</Machine>
+                      <Machine>{translate(locale, 'bench.not_reported', {})}</Machine>
                     )
                   }
                 />
                 <KeyValue
-                  label={t('bench.budget_used', {}, locale)}
+                  label={translate(locale, 'bench.budget_used', {})}
                   value={
                     budget === null ? (
-                      <Machine>{t('bench.not_reported', {}, locale)}</Machine>
+                      <Machine>{translate(locale, 'bench.not_reported', {})}</Machine>
                     ) : !hasCeiling(budget.totalBudgetUsd) ? (
-                      <Machine>{`${money(budget.spentUsd)} · ${t('bench.no_ceiling', {}, locale)}`}</Machine>
+                      <Machine>{`${money(budget.spentUsd)} · ${translate(locale, 'bench.no_ceiling', {})}`}</Machine>
                     ) : (
                       <span
                         style={{
@@ -383,7 +411,7 @@ export function RunScreen() {
                           role="meter"
                           value={Number(budget.spentUsd.toFixed(2))}
                           max={Number(budget.totalBudgetUsd.toFixed(2))}
-                          label={t('bench.budget_used', {}, locale)}
+                          label={translate(locale, 'bench.budget_used', {})}
                           aria-valuenow={Number(budget.spentUsd.toFixed(2))}
                           aria-valuemin={0}
                           aria-valuemax={Number(budget.totalBudgetUsd.toFixed(2))}
@@ -407,13 +435,13 @@ export function RunScreen() {
                     fontSize: 'var(--w-font-size-xs)',
                   }}
                 >
-                  {t('advanced.cost_none', {}, locale)}
+                  {translate(locale, 'advanced.cost_none', {})}
                 </p>
               )}
             </Card>
           </section>
 
-          <Card title={t('advanced.stream_label', {}, locale)}>
+          <Card title={translate(locale, 'advanced.stream_label', {})}>
             {events.length === 0 ? (
               <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-2)' }}>
                 <Skeleton variant="text" />
@@ -425,7 +453,7 @@ export function RunScreen() {
                     fontSize: 'var(--w-font-size-xs)',
                   }}
                 >
-                  {t('advanced.no_events', {}, locale)}
+                  {translate(locale, 'advanced.no_events', {})}
                 </p>
               </div>
             ) : (
@@ -434,7 +462,7 @@ export function RunScreen() {
                 role="log"
                 aria-live="polite"
                 tabIndex={0}
-                aria-label={t('advanced.stream_label', {}, locale)}
+                aria-label={translate(locale, 'advanced.stream_label', {})}
               >
                 <ol
                   style={{
@@ -504,10 +532,10 @@ export function RunScreen() {
             )}
           </Card>
 
-          <section aria-label={t('advanced.terminal_label', {}, locale)}>
+          <section aria-label={translate(locale, 'advanced.terminal_label', {})}>
             <Card
-              title={t('remote.run_logs_title', {}, locale)}
-              subtitle={t('advanced.terminal_hint', {}, locale)}
+              title={translate(locale, 'remote.run_logs_title', {})}
+              subtitle={translate(locale, 'advanced.terminal_hint', {})}
             >
               <Transcript
                 lines={transcriptLines}
@@ -518,7 +546,7 @@ export function RunScreen() {
           </section>
 
           {hasRunControls && (
-            <Card title={t('remote.run_controls_title', {}, locale)}>
+            <Card title={translate(locale, 'remote.run_controls_title', {})}>
               <div
                 dir={dir}
                 data-testid="remote-run-controls"
@@ -539,7 +567,7 @@ export function RunScreen() {
                       }}
                       data-testid="remote-run-advance"
                     >
-                      {t('run.advance', {}, locale)}
+                      {translate(locale, 'run.advance', {})}
                     </Button>
                   )}
                   {cancelCurrentRun !== null && (
@@ -552,7 +580,7 @@ export function RunScreen() {
                       }}
                       data-testid="remote-run-cancel"
                     >
-                      {t('remote.run_cancel', {}, locale)}
+                      {translate(locale, 'remote.run_cancel', {})}
                     </Button>
                   )}
                 </div>
@@ -570,7 +598,7 @@ export function RunScreen() {
                         if (node !== null)
                           node.setAttribute('data-testid', 'remote-followup-input');
                       }}
-                      label={t('remote.followup_label', {}, locale)}
+                      label={translate(locale, 'remote.followup_label', {})}
                       error={followupError}
                       required
                       autoComplete="off"
@@ -587,7 +615,7 @@ export function RunScreen() {
                       dir={dir}
                       data-testid="remote-followup-submit"
                     >
-                      {t('common.send', {}, locale)}
+                      {translate(locale, 'common.send', {})}
                     </Button>
                   </form>
                 )}
@@ -596,7 +624,7 @@ export function RunScreen() {
           )}
 
           {artifactsState !== 'idle' && (
-            <Card title={t('run.artifacts', {}, locale)}>
+            <Card title={translate(locale, 'run.artifacts', {})}>
               <div dir={dir} data-testid="remote-run-artifacts" className="remote-run-artifacts">
                 {artifactsState === 'loading' ? (
                   <Skeleton variant="rectangular" />
@@ -604,7 +632,7 @@ export function RunScreen() {
                   <p
                     style={{ margin: 0, color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}
                   >
-                    {t('run.no_artifacts', {}, locale)}
+                    {translate(locale, 'run.no_artifacts', {})}
                   </p>
                 ) : (
                   <div style={{ display: 'grid' }}>
@@ -637,7 +665,7 @@ export function RunScreen() {
           )}
 
           {hasHandoff && (
-            <Card title={t('run.tab_handoff', {}, locale)}>
+            <Card title={translate(locale, 'run.tab_handoff', {})}>
               <div
                 dir={dir}
                 data-testid="remote-run-handoff"
@@ -654,13 +682,13 @@ export function RunScreen() {
                     }}
                     data-testid="remote-handoff-create"
                   >
-                    {t('remote.handoff_create', {}, locale)}
+                    {translate(locale, 'remote.handoff_create', {})}
                   </Button>
                 )}
 
                 {handoffPath !== null && (
                   <KeyValue
-                    label={t('remote.handoff_path_label', {}, locale)}
+                    label={translate(locale, 'remote.handoff_path_label', {})}
                     value={<Machine title={handoffPath}>{handoffPath}</Machine>}
                   />
                 )}
@@ -675,7 +703,7 @@ export function RunScreen() {
                     }}
                     data-testid="remote-handoff-apply"
                   >
-                    {t('remote.handoff_apply', {}, locale)}
+                    {translate(locale, 'remote.handoff_apply', {})}
                   </Button>
                 )}
 
@@ -688,7 +716,9 @@ export function RunScreen() {
                         fontSize: 'var(--w-font-size-sm)',
                       }}
                     >
-                      {t('review_apply.summary', { count: handoffSummary.applied.length }, locale)}
+                      {translate(locale, 'review_apply.summary', {
+                        count: handoffSummary.applied.length,
+                      })}
                     </p>
                     {handoffSummary.applied.map((name) => (
                       <Machine key={name}>{name}</Machine>
@@ -712,12 +742,12 @@ export function RunScreen() {
               onClick={clearActionError}
               data-testid="remote-action-dismiss"
             >
-              {t('common.close', {}, locale)}
+              {translate(locale, 'common.close', {})}
             </Button>
           }
         >
           <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-1)', minInlineSize: 0 }}>
-            <span>{t('remote.action_failed', {}, locale)}</span>
+            <span>{translate(locale, 'remote.action_failed', {})}</span>
             <Machine title={actionError}>{actionError}</Machine>
           </div>
         </Banner>

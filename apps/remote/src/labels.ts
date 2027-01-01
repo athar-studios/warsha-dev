@@ -9,8 +9,8 @@
 // `packages/i18n/src/index.test.ts` pins every key this file names, so a missing string is a failing
 // test rather than `gates.label.gate_b` printed on a phone.
 import type { GateState } from '@warsha/client';
+import { translate, type Locale } from '@warsha/i18n/v3';
 
-import { t, type Locale } from './i18n';
 // The gate's *state* is the daemon's shape (`{ state: 'rejected', reason, by, at }`), while the moves it
 // answers to are the design system's (`approve` / `reject` / `changes_requested`). Both packages name a
 // type `GateState`, so the client's is imported by name.
@@ -37,7 +37,7 @@ export interface GateCardLabels {
 
 /** The gate card's whole label set, resolved from the live locale (§6: labels arrive as props). */
 export function gateCardLabels(locale: Locale): GateCardLabels {
-  const label = (key: string): string => t(key, {}, locale);
+  const label = (key: string): string => translate(locale, key, {});
   return {
     gate: label('gates.word'),
     approve: label('gates.approve'),
@@ -73,13 +73,13 @@ export function gateCardState(state: GateState): 'pending' | GateDecision {
 export function gateStateWord(state: GateState, locale: Locale): string {
   switch (state.state) {
     case 'approved':
-      return t('gates.approved', {}, locale);
+      return translate(locale, 'gates.approved', {});
     case 'rejected':
-      return t('gates.rejected', {}, locale);
+      return translate(locale, 'gates.rejected', {});
     case 'changes_requested':
-      return t('gates.changes_requested', {}, locale);
+      return translate(locale, 'gates.changes_requested', {});
     default:
-      return t('gates.pending', {}, locale);
+      return translate(locale, 'gates.pending', {});
   }
 }
 
@@ -113,9 +113,9 @@ export function gateRecordNote(state: GateState): string | null {
 export function gateRecordWord(state: GateState, locale: Locale): string | null {
   switch (state.state) {
     case 'rejected':
-      return t('gates.recorded_reason', {}, locale);
+      return translate(locale, 'gates.recorded_reason', {});
     case 'changes_requested':
-      return t('gates.recorded_notes', {}, locale);
+      return translate(locale, 'gates.recorded_notes', {});
     default:
       return null;
   }
@@ -123,8 +123,8 @@ export function gateRecordWord(state: GateState, locale: Locale): string | null 
 
 /** A gate stage's word ("البوابة ب"), or the pipeline stage's word for any other stage. */
 export function stageWord(stage: string, locale: Locale): string {
-  if (stage.startsWith('gate_')) return t(`gates.label.${stage}`, {}, locale);
-  return t(`run.stage.${stage}`, {}, locale);
+  if (stage.startsWith('gate_')) return translate(locale, `gates.label.${stage}`, {});
+  return translate(locale, `run.stage.${stage}`, {});
 }
 
 /**
@@ -141,17 +141,17 @@ export function stageWord(stage: string, locale: Locale): string {
 export function runStatusWord(status: string, locale: Locale): string {
   switch (status) {
     case 'running':
-      return t('run.state_running', {}, locale);
+      return translate(locale, 'run.state_running', {});
     case 'awaiting_gate':
-      return t('run.state_awaiting_gate', {}, locale);
+      return translate(locale, 'run.state_awaiting_gate', {});
     case 'completed':
-      return t('run.state_completed', {}, locale);
+      return translate(locale, 'run.state_completed', {});
     case 'failed':
-      return t('run.state_failed', {}, locale);
+      return translate(locale, 'run.state_failed', {});
     case 'paused':
-      return t('remote.run_state_paused', {}, locale);
+      return translate(locale, 'remote.run_state_paused', {});
     case 'cancelled':
-      return t('remote.run_state_cancelled', {}, locale);
+      return translate(locale, 'remote.run_state_cancelled', {});
     default:
       return status;
   }
@@ -195,17 +195,18 @@ export function isErrorEvent(kind: string): boolean {
  * stage beside it names which part of the work the event belongs to.
  */
 export function eventWord(kind: string, locale: Locale): string {
-  if (isErrorEvent(kind)) return t('remote.event_error', {}, locale);
-  if (isGateEvent(kind)) return t('remote.event_gate', {}, locale);
-  if (kind.includes('cost') || kind.includes('budget')) return t('remote.event_cost', {}, locale);
-  if (kind.includes('artifact')) return t('remote.event_artifact', {}, locale);
-  if (kind.includes('completed')) return t('remote.event_completed', {}, locale);
-  if (kind.includes('started')) return t('remote.event_started', {}, locale);
-  return t('remote.event_other', {}, locale);
+  if (isErrorEvent(kind)) return translate(locale, 'remote.event_error', {});
+  if (isGateEvent(kind)) return translate(locale, 'remote.event_gate', {});
+  if (kind.includes('cost') || kind.includes('budget'))
+    return translate(locale, 'remote.event_cost', {});
+  if (kind.includes('artifact')) return translate(locale, 'remote.event_artifact', {});
+  if (kind.includes('completed')) return translate(locale, 'remote.event_completed', {});
+  if (kind.includes('started')) return translate(locale, 'remote.event_started', {});
+  return translate(locale, 'remote.event_other', {});
 }
 
 /** The role's one-word name, or `null` for an event that names no role. */
 export function roleWord(role: string | null, locale: Locale): string | null {
   if (role === null) return null;
-  return t(`role.${role}`, {}, locale);
+  return translate(locale, `role.${role}`, {});
 }

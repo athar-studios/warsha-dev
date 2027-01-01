@@ -1,6 +1,7 @@
 // The gates ledger — the owner's queue read whole, not only the top of it.
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { Stage } from '@warsha/client';
+import { translate } from '@warsha/i18n/v3';
 import {
   Banner,
   Button,
@@ -18,7 +19,7 @@ import { GatePlate } from '../GatePlate';
 import { gateWaitsOnOwner, useRemote, type BenchGate } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { shortId } from '../format';
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 import { gateStateWord, stageWord } from '../labels';
 import { UnpairedScreen } from '../pairing';
 
@@ -43,7 +44,9 @@ export function GatesScreen() {
 
   // A queue needs a session to have a queue from (§7's permission state).
   if (session === null) {
-    return <UnpairedScreen heading={t('gates.title', {}, locale)} testId="remote-screen-gates" />;
+    return (
+      <UnpairedScreen heading={translate(locale, 'gates.title', {})} testId="remote-screen-gates" />
+    );
   }
 
   const runStage: Stage | null = run === null ? null : run.stage;
@@ -67,9 +70,9 @@ export function GatesScreen() {
           className="remote-link remote-back"
           data-testid="remote-gates-back"
         >
-          {t('common.back', {}, locale)}
+          {translate(locale, 'common.back', {})}
         </Link>
-        <ScreenTitle>{t('gates.title', {}, locale)}</ScreenTitle>
+        <ScreenTitle>{translate(locale, 'gates.title', {})}</ScreenTitle>
         {run !== null && (
           <span
             dir={dir}
@@ -79,7 +82,7 @@ export function GatesScreen() {
               lineHeight: 'var(--w-line-height-xs)',
             }}
           >
-            {`${t('bench.run_label', {}, locale)} `}
+            {`${translate(locale, 'bench.run_label', {})} `}
             <Machine title={run.id}>{run.id}</Machine>
           </span>
         )}
@@ -95,18 +98,18 @@ export function GatesScreen() {
               onClick={reloadGates}
               data-testid="remote-retry-gates"
             >
-              {t('common.retry', {}, locale)}
+              {translate(locale, 'common.retry', {})}
             </Button>
           }
         >
-          {`${t('gates.failed', {}, locale)} ${t('remote.queue_source_stage', {}, locale)}`}
+          {`${translate(locale, 'gates.failed', {})} ${translate(locale, 'remote.queue_source_stage', {})}`}
         </Banner>
       )}
 
       <div dir={dir} className="remote-two-column">
         <Card
           variant="sunken"
-          title={t('bench.gates_waiting', {}, locale)}
+          title={translate(locale, 'bench.gates_waiting', {})}
           headerEnd={
             <span
               dir={dir}
@@ -116,14 +119,14 @@ export function GatesScreen() {
                 lineHeight: 'var(--w-line-height-xs)',
               }}
             >
-              {t('remote.queue_pending', { count: currentStageWaitingCount }, locale)}
+              {translate(locale, 'remote.queue_pending', { count: currentStageWaitingCount })}
             </span>
           }
         >
           {gatesState === 'loading' ? (
             <div
               role="status"
-              aria-label={t('shell.gate_bell_loading', {}, locale)}
+              aria-label={translate(locale, 'shell.gate_bell_loading', {})}
               style={{ display: 'grid', gap: 'var(--w-space-2)' }}
             >
               <Skeleton variant="text" />
@@ -133,11 +136,11 @@ export function GatesScreen() {
             </div>
           ) : gates.length === 0 ? (
             <EmptyState
-              title={t('gates.empty', {}, locale)}
+              title={translate(locale, 'gates.empty', {})}
               description={
                 run === null
-                  ? t('remote.gates_no_run', {}, locale)
-                  : t('gates.empty_desc', {}, locale)
+                  ? translate(locale, 'remote.gates_no_run', {})
+                  : translate(locale, 'gates.empty_desc', {})
               }
               action={
                 <Link
@@ -146,15 +149,15 @@ export function GatesScreen() {
                   className="warsha-control remote-action"
                 >
                   {run === null
-                    ? t('remote.open_projects', {}, locale)
-                    : t('remote.nav.needs_you', {}, locale)}
+                    ? translate(locale, 'remote.open_projects', {})
+                    : translate(locale, 'remote.nav.needs_you', {})}
                 </Link>
               }
             />
           ) : (
             <ul
               role="list"
-              aria-label={t('gates.title', {}, locale)}
+              aria-label={translate(locale, 'gates.title', {})}
               style={{
                 listStyle: 'none',
                 margin: 0,
@@ -221,7 +224,7 @@ export function GatesScreen() {
         <section
           dir={dir}
           className="remote-detail"
-          aria-label={t('gates.action_required', {}, locale)}
+          aria-label={translate(locale, 'gates.action_required', {})}
           data-testid="remote-gate-detail"
         >
           {/* The decision's own live line, present only while it has something to say (§7). */}
@@ -237,10 +240,10 @@ export function GatesScreen() {
                 minInlineSize: 0,
               }}
             >
-              {t(
+              {translate(
+                locale,
                 decision.status === 'saving' ? 'remote.decision_saving' : 'remote.decision_done',
-                {},
-                locale
+                {}
               )}
             </span>
           )}
@@ -248,7 +251,7 @@ export function GatesScreen() {
           {gatesState === 'loading' ? (
             <div
               role="status"
-              aria-label={t('shell.gate_bell_loading', {}, locale)}
+              aria-label={translate(locale, 'shell.gate_bell_loading', {})}
               style={{ display: 'grid', gap: 'var(--w-space-2)' }}
             >
               <Skeleton variant="rectangular" />
@@ -256,11 +259,11 @@ export function GatesScreen() {
             </div>
           ) : current === null ? (
             <EmptyState
-              title={t('gates.empty', {}, locale)}
-              description={t('gates.empty_desc', {}, locale)}
+              title={translate(locale, 'gates.empty', {})}
+              description={translate(locale, 'gates.empty_desc', {})}
               action={
                 <Link to="/" dir={dir} className="warsha-control remote-action">
-                  {t('remote.nav.needs_you', {}, locale)}
+                  {translate(locale, 'remote.nav.needs_you', {})}
                 </Link>
               }
             />

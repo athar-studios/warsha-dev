@@ -12,15 +12,16 @@
 // sender was looking at (§4's deep-linkable state), and the browser's back button keeps working.
 //
 // Every string here is `@warsha/i18n` copy in both locales: this file used to carry
-// `t('nav.settings') || 'Settings'` and a `t('nav.dashboard', {}, locale) || 'Dashboard'`, and the
+// `t('nav.settings') || 'Settings'` and a `translate(locale, 'nav.dashboard', {}) || 'Dashboard'`, and the
 // fallbacks are gone — a missing key is a failing catalog test, not English appearing inside Arabic.
 import type { ProjectId, RunId } from '@warsha/client';
+import { translate } from '@warsha/i18n/v3';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Route, Routes, useSearchParams } from 'react-router-dom';
 
 import { RemoteProvider, useRemote, type BenchApi, type EventStreamOpener } from './bench';
 import { BenchNav, BenchStrip, BenchTopbar } from './chrome';
-import { t, useDirection, useLocale } from './i18n';
+import { useDirection, useLocale } from './i18n';
 import { GatesScreen } from './screens/GatesScreen';
 import { NeedsYouScreen } from './screens/NeedsYouScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
@@ -222,7 +223,7 @@ function Bench({ initialSession, store, api, openEvents }: AppProps) {
       <div dir={dir} className="app" style={{ color: 'var(--w-text)' }}>
         {/* §9: the keyboard gets into the bench without walking the chrome first. */}
         <a dir={dir} className="app-skip" href="#app-main">
-          {t('app.skip_to_bench', {}, locale)}
+          {translate(locale, 'app.skip_to_bench', {})}
         </a>
 
         <BenchTopbar />
@@ -234,7 +235,7 @@ function Bench({ initialSession, store, api, openEvents }: AppProps) {
             dir={dir}
             tabIndex={-1}
             className="app-main"
-            aria-label={t('app.bench_label', {}, locale)}
+            aria-label={translate(locale, 'app.bench_label', {})}
           >
             <Routes>
               <Route path="/" element={<NeedsYouScreen />} />

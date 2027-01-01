@@ -1,11 +1,12 @@
 // @warsha/remote — one gate, as the phone shows it: the card that asks, and the record it leaves.
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md and §5.5-a (approve-only; run-ending controls absent until KEEL K1+K2).
+import { translate } from '@warsha/i18n/v3';
 import { Banner, Button, Card, StatusPill } from '@warsha/ui/v3';
 import React from 'react';
 
 import { gateWaitsOnOwner, useRemote, type BenchGate } from './bench';
 import { Machine } from './chrome';
-import { t, useDirection, useLocale } from './i18n';
+import { useDirection, useLocale } from './i18n';
 import { gateRecordNote, gateRecordWord, gateStateWord, stageWord } from './labels';
 
 /**
@@ -20,8 +21,8 @@ function UnreachedGate({ gate, sourceKey }: { gate: BenchGate; sourceKey: string
     <Card
       variant="sunken"
       title={stageWord(gate.stage, locale)}
-      subtitle={t(sourceKey, {}, locale)}
-      headerEnd={<StatusPill status="idle" label={t('gates.pending', {}, locale)} />}
+      subtitle={translate(locale, sourceKey, {})}
+      headerEnd={<StatusPill status="idle" label={translate(locale, 'gates.pending', {})} />}
       data-testid="remote-gate-unreached"
     >
       <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-2)', minInlineSize: 0 }}>
@@ -34,8 +35,8 @@ function UnreachedGate({ gate, sourceKey }: { gate: BenchGate; sourceKey: string
           }}
         >
           {run === null
-            ? t('bench.no_run', {}, locale)
-            : `${t('bench.stage_label', {}, locale)} ${stageWord(run.stage, locale)}`}
+            ? translate(locale, 'bench.no_run', {})
+            : `${translate(locale, 'bench.stage_label', {})} ${stageWord(run.stage, locale)}`}
         </p>
       </div>
     </Card>
@@ -85,7 +86,7 @@ export function GatePlate({ gate }: { gate: BenchGate }) {
               }}
             >
               <span>
-                {`${t('gate.device_record', {}, locale)} ${t('remote.settings_device', {}, locale)} `}
+                {`${translate(locale, 'gate.device_record', {})} ${translate(locale, 'remote.settings_device', {})} `}
                 <Machine>{recordedAt.slice(11, 19)}</Machine>
               </span>
               <Machine title={gate.stage}>{gate.stage}</Machine>
@@ -108,7 +109,7 @@ export function GatePlate({ gate }: { gate: BenchGate }) {
               lineHeight: 'var(--w-line-height-sm)',
             }}
           >
-            {t('gates.decisions_label', {}, locale)}
+            {translate(locale, 'gates.decisions_label', {})}
           </p>
 
           {note !== null && noteWord !== null && (
@@ -167,11 +168,11 @@ export function GatePlate({ gate }: { gate: BenchGate }) {
             flexWrap: 'wrap',
           }}
         >
-          <span>{t(sourceKey, {}, locale)}</span>
+          <span>{translate(locale, sourceKey, {})}</span>
           <Machine title={gate.stage}>{gate.stage}</Machine>
         </span>
       }
-      headerEnd={<StatusPill status="waiting" label={t('gates.pending', {}, locale)} />}
+      headerEnd={<StatusPill status="waiting" label={translate(locale, 'gates.pending', {})} />}
       data-testid="remote-gate-parked"
     >
       <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-3)', minInlineSize: 0 }}>
@@ -183,16 +184,16 @@ export function GatePlate({ gate }: { gate: BenchGate }) {
             lineHeight: 'var(--w-line-height-sm)',
           }}
         >
-          {t('remote.stage_gate_waiting', {}, locale)}
+          {translate(locale, 'remote.stage_gate_waiting', {})}
         </p>
 
         {failed && (
           <Banner variant="danger">
             <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-1)' }}>
-              <span>{t('remote.decision_failed', {}, locale)}</span>
+              <span>{translate(locale, 'remote.decision_failed', {})}</span>
               {decision.detail !== null && (
                 <span style={{ fontSize: 'var(--w-font-size-xs)', color: 'var(--w-text-muted)' }}>
-                  {`${t('onboarding.test_detail', {}, locale)} `}
+                  {`${translate(locale, 'onboarding.test_detail', {})} `}
                   <Machine title={decision.detail}>{decision.detail}</Machine>
                 </span>
               )}
@@ -207,7 +208,7 @@ export function GatePlate({ gate }: { gate: BenchGate }) {
             onClick={() => decide(gate.stage, 'approve')}
             data-action="gate.approve"
           >
-            {t('gates.approve', {}, locale)}
+            {translate(locale, 'gates.approve', {})}
           </Button>
         </div>
       </div>

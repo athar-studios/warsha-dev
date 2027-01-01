@@ -1,12 +1,13 @@
 // @warsha/remote — the bench's chrome: the row that names it, the strip that reports it, the nav that
 // moves around it (rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md).
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Badge, Button, ProgressBar, StatusPill, type StatusPillState } from '@warsha/ui/v3';
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 
 import { useRemote } from './bench';
 import { hasCeiling, money } from './format';
-import { t, useDirection, useLocale, useLocaleControl, type Locale } from './i18n';
+import { useDirection, useLocale, useLocaleControl } from './i18n';
 import { stageWord } from './labels';
 import { endpointHost, type DaemonSession } from './session';
 
@@ -101,7 +102,7 @@ export function LanguageSwitch({ testIdPrefix = 'remote-language' }: { testIdPre
     <div
       dir={dir}
       role="group"
-      aria-label={t('settings.language', {}, locale)}
+      aria-label={translate(locale, 'settings.language', {})}
       className="app-language"
     >
       {options.map((option) => {
@@ -134,7 +135,7 @@ export function LanguageSwitch({ testIdPrefix = 'remote-language' }: { testIdPre
               fontWeight: pressed ? 'var(--w-font-weight-semibold)' : 'var(--w-font-weight-medium)',
             }}
           >
-            {t(option.key, {}, locale)}
+            {translate(locale, option.key, {})}
           </Button>
         );
       })}
@@ -152,21 +153,21 @@ export function BenchTopbar() {
     <header dir={dir} className="app-topbar" data-testid="remote-topbar">
       <span dir={dir} className="app-brand">
         <BrandMark />
-        <span>{t('app.name', {}, locale)}</span>
-        <span className="app-brand-role">{t('remote.brand_role', {}, locale)}</span>
+        <span>{translate(locale, 'app.name', {})}</span>
+        <span className="app-brand-role">{translate(locale, 'remote.brand_role', {})}</span>
       </span>
 
       <span dir={dir} className="app-identity" data-testid="remote-identity">
         {project !== null && (
           <>
-            <span>{t('bench.project_label', {}, locale)}</span>
+            <span>{translate(locale, 'bench.project_label', {})}</span>
             <Machine title={project.id}>{project.id}</Machine>
           </>
         )}
         {run !== null && (
           <>
             <span aria-hidden="true">·</span>
-            <span>{t('bench.run_label', {}, locale)}</span>
+            <span>{translate(locale, 'bench.run_label', {})}</span>
             <Machine title={run.id}>{run.id}</Machine>
           </>
         )}
@@ -190,12 +191,12 @@ export function BenchStrip() {
 
   const daemonWord =
     connection === 'online'
-      ? t('bench.daemon_online', {}, locale)
+      ? translate(locale, 'bench.daemon_online', {})
       : connection === 'offline'
-        ? t('bench.daemon_offline', {}, locale)
+        ? translate(locale, 'bench.daemon_offline', {})
         : connection === 'checking'
-          ? t('remote.daemon_checking', {}, locale)
-          : t('remote.session_none_title', {}, locale);
+          ? translate(locale, 'remote.daemon_checking', {})
+          : translate(locale, 'remote.session_none_title', {});
 
   const daemonStatus: StatusPillState =
     connection === 'online'
@@ -210,7 +211,7 @@ export function BenchStrip() {
     <div dir={dir} className="app-strip" data-testid="remote-strip">
       <div
         role="status"
-        aria-label={t('bench.status_label', {}, locale)}
+        aria-label={translate(locale, 'bench.status_label', {})}
         tabIndex={0}
         className="app-strip-bar"
       >
@@ -220,25 +221,25 @@ export function BenchStrip() {
 
         <span className="app-strip-item" data-hide-narrow="true">
           {run === null
-            ? t('bench.no_run', {}, locale)
-            : `${t('bench.stage_label', {}, locale)} ${stageWord(run.stage, locale)}`}
+            ? translate(locale, 'bench.no_run', {})
+            : `${translate(locale, 'bench.stage_label', {})} ${stageWord(run.stage, locale)}`}
         </span>
 
         <span className="app-strip-item" data-hide-narrow="true">
           <Machine>{pendingGates.length}</Machine>
-          {` ${t('bench.gates_waiting', {}, locale)}`}
+          {` ${translate(locale, 'bench.gates_waiting', {})}`}
         </span>
 
         <span className="app-strip-item">
           {budget === null ? (
             <StatusPill
               status="idle"
-              label={`${t('bench.budget_used', {}, locale)}: ${t('bench.not_reported', {}, locale)}`}
+              label={`${translate(locale, 'bench.budget_used', {})}: ${translate(locale, 'bench.not_reported', {})}`}
             />
           ) : !hasCeiling(budget.totalBudgetUsd) ? (
             <StatusPill
               status="idle"
-              label={`${t('bench.budget_used', {}, locale)}: ${money(budget.spentUsd)} · ${t('bench.no_ceiling', {}, locale)}`}
+              label={`${translate(locale, 'bench.budget_used', {})}: ${money(budget.spentUsd)} · ${translate(locale, 'bench.no_ceiling', {})}`}
             />
           ) : (
             <span className="app-strip-meter">
@@ -246,7 +247,7 @@ export function BenchStrip() {
                 role="meter"
                 value={Number(budget.spentUsd.toFixed(2))}
                 max={Number(budget.totalBudgetUsd.toFixed(2))}
-                label={t('bench.budget_used', {}, locale)}
+                label={translate(locale, 'bench.budget_used', {})}
                 aria-valuenow={Number(budget.spentUsd.toFixed(2))}
                 aria-valuemin={0}
                 aria-valuemax={Number(budget.totalBudgetUsd.toFixed(2))}
@@ -291,7 +292,7 @@ export function BenchNav() {
     <nav
       dir={dir}
       className="app-nav"
-      aria-label={t('remote.nav_label', {}, locale)}
+      aria-label={translate(locale, 'remote.nav_label', {})}
       data-testid="remote-nav"
     >
       <ul className="app-nav-list">
@@ -317,7 +318,7 @@ export function BenchNav() {
                 whiteSpace: 'nowrap',
               }}
             >
-              <span>{t(item.key, {}, locale)}</span>
+              <span>{translate(locale, item.key, {})}</span>
               {item.badge === true && waiting > 0 && (
                 <Badge
                   count={waiting}
@@ -369,7 +370,7 @@ export function SessionLine({ session }: { session: DaemonSession }) {
         lineHeight: 'var(--w-line-height-xs)',
       }}
     >
-      {`${t('remote.session_endpoint', {}, locale)} `}
+      {`${translate(locale, 'remote.session_endpoint', {})} `}
       <Machine title={session.baseUrl}>{endpointHost(session)}</Machine>
     </p>
   );

@@ -1,11 +1,12 @@
 // The settings entry point on the phone, rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
+import { translate, type Locale } from '@warsha/i18n/v3';
 import { Banner, Button, Card, KeyValue, ListRow, Skeleton, StatusPill } from '@warsha/ui/v3';
 import React, { useCallback, useRef, useState } from 'react';
 
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { shortId } from '../format';
-import { t, useDirection, useLocale, useLocaleControl, type Locale } from '../i18n';
+import { useDirection, useLocale, useLocaleControl } from '../i18n';
 import { PairingPlate } from '../pairing';
 import { THEME_PREFERENCES, useTheme, type ThemePreference } from '../theme';
 
@@ -51,7 +52,8 @@ export function SettingsScreen() {
     setEnded(true);
   }, [unpair]);
 
-  const themeHint = (choice: ThemePreference): string => t(`theme.hint.${choice}`, {}, locale);
+  const themeHint = (choice: ThemePreference): string =>
+    translate(locale, `theme.hint.${choice}`, {});
 
   const handleTabKeyDown = (event: React.KeyboardEvent, index: number) => {
     const nextKey = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
@@ -76,16 +78,16 @@ export function SettingsScreen() {
   return (
     <div dir={dir} className="remote-screen" data-testid="remote-screen-settings">
       <div dir={dir} className="remote-title">
-        <ScreenTitle>{t('nav.settings', {}, locale)}</ScreenTitle>
+        <ScreenTitle>{translate(locale, 'nav.settings', {})}</ScreenTitle>
         <p style={{ margin: 0, color: 'var(--w-text-muted)', fontSize: 'var(--w-font-size-xs)' }}>
-          {t('remote.settings_intro', {}, locale)}
+          {translate(locale, 'remote.settings_intro', {})}
         </p>
       </div>
 
       <div
         ref={tablistRef}
         role="tablist"
-        aria-label={t('settings.tabs', {}, locale)}
+        aria-label={translate(locale, 'settings.tabs', {})}
         dir={dir}
         className="remote-tabs"
         style={{
@@ -130,7 +132,7 @@ export function SettingsScreen() {
                 whiteSpace: 'nowrap',
               }}
             >
-              {t(tabKey(name), {}, locale)}
+              {translate(locale, tabKey(name), {})}
             </button>
           );
         })}
@@ -146,20 +148,20 @@ export function SettingsScreen() {
       >
         {ended && session === null && (
           <span role="status" aria-live="polite" data-testid="remote-session-ended">
-            {t('remote.session_ended', {}, locale)}
+            {translate(locale, 'remote.session_ended', {})}
           </span>
         )}
 
         {tab === 'preferences' && (
-          <Card title={t('settings.preferences', {}, locale)}>
+          <Card title={translate(locale, 'settings.preferences', {})}>
             <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-4)' }}>
               <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-2)' }}>
                 <span style={{ fontSize: 'var(--w-font-size-sm)', color: 'var(--w-text)' }}>
-                  {t('settings.language', {}, locale)}
+                  {translate(locale, 'settings.language', {})}
                 </span>
                 <div
                   role="group"
-                  aria-label={t('settings.language', {}, locale)}
+                  aria-label={translate(locale, 'settings.language', {})}
                   dir={dir}
                   style={{
                     display: 'inline-flex',
@@ -188,27 +190,27 @@ export function SettingsScreen() {
                           boxShadow: pressed ? 'var(--w-shadow-1)' : 'none',
                         }}
                       >
-                        {t(
+                        {translate(
+                          locale,
                           value === 'ar' ? 'onboarding.lang_ar' : 'onboarding.lang_en',
-                          {},
-                          locale
+                          {}
                         )}
                       </Button>
                     );
                   })}
                 </div>
                 <span style={{ fontSize: 'var(--w-font-size-xs)', color: 'var(--w-text-muted)' }}>
-                  {t('settings.language_hint', {}, locale)}
+                  {translate(locale, 'settings.language_hint', {})}
                 </span>
               </div>
 
               <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-2)' }}>
                 <span style={{ fontSize: 'var(--w-font-size-sm)', color: 'var(--w-text)' }}>
-                  {t('theme.group', {}, locale)}
+                  {translate(locale, 'theme.group', {})}
                 </span>
                 <div
                   role="group"
-                  aria-label={t('theme.group', {}, locale)}
+                  aria-label={translate(locale, 'theme.group', {})}
                   dir={dir}
                   style={{
                     display: 'inline-flex',
@@ -239,7 +241,7 @@ export function SettingsScreen() {
                           boxShadow: pressed ? 'var(--w-shadow-1)' : 'none',
                         }}
                       >
-                        {t(`theme.${value}`, {}, locale)}
+                        {translate(locale, `theme.${value}`, {})}
                       </Button>
                     );
                   })}
@@ -251,11 +253,11 @@ export function SettingsScreen() {
 
               <div style={{ display: 'grid' }}>
                 <KeyValue
-                  label={t('settings.current_locale', { locale }, locale)}
+                  label={translate(locale, 'settings.current_locale', { locale })}
                   value={<Machine>{locale}</Machine>}
                 />
                 <KeyValue
-                  label={`${t('remote.settings_device', {}, locale)} · ${t('theme.group', {}, locale)}`}
+                  label={`${translate(locale, 'remote.settings_device', {})} · ${translate(locale, 'theme.group', {})}`}
                   value={<Machine>{preference}</Machine>}
                 />
               </div>
@@ -265,10 +267,10 @@ export function SettingsScreen() {
 
         {tab === 'session' &&
           (session === null ? (
-            <PairingPlate title={t('remote.session_title', {}, locale)} />
+            <PairingPlate title={translate(locale, 'remote.session_title', {})} />
           ) : (
             <>
-              <Card title={t('remote.session_title', {}, locale)}>
+              <Card title={translate(locale, 'remote.session_title', {})}>
                 <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-3)' }}>
                   <div
                     dir={dir}
@@ -290,29 +292,29 @@ export function SettingsScreen() {
                       }
                       label={
                         connection === 'online'
-                          ? t('bench.daemon_online', {}, locale)
+                          ? translate(locale, 'bench.daemon_online', {})
                           : connection === 'offline'
-                            ? t('bench.daemon_offline', {}, locale)
-                            : t('remote.daemon_checking', {}, locale)
+                            ? translate(locale, 'bench.daemon_offline', {})
+                            : translate(locale, 'remote.daemon_checking', {})
                       }
                     />
                     <span
                       style={{ fontSize: 'var(--w-font-size-xs)', color: 'var(--w-text-muted)' }}
                     >
-                      {t('remote.session_paired', {}, locale)}
+                      {translate(locale, 'remote.session_paired', {})}
                     </span>
                   </div>
 
                   <div style={{ display: 'grid' }}>
                     <KeyValue
-                      label={t('remote.session_endpoint', {}, locale)}
+                      label={translate(locale, 'remote.session_endpoint', {})}
                       value={<Machine title={session.baseUrl}>{session.baseUrl}</Machine>}
                     />
                     <KeyValue
-                      label={t('remote.daemon_version', {}, locale)}
+                      label={translate(locale, 'remote.daemon_version', {})}
                       value={
                         daemonVersion === null ? (
-                          <Machine>{t('bench.not_reported', {}, locale)}</Machine>
+                          <Machine>{translate(locale, 'bench.not_reported', {})}</Machine>
                         ) : (
                           <Machine title={daemonVersion}>{daemonVersion}</Machine>
                         )
@@ -327,7 +329,7 @@ export function SettingsScreen() {
                       color: 'var(--w-text-muted)',
                     }}
                   >
-                    {t('remote.session_token_note', {}, locale)}
+                    {translate(locale, 'remote.session_token_note', {})}
                   </p>
 
                   <div dir={dir} data-testid="remote-no-llm-keys-notice">
@@ -338,7 +340,7 @@ export function SettingsScreen() {
                         color: 'var(--w-text-muted)',
                       }}
                     >
-                      {t('remote.no_llm_keys', {}, locale)}
+                      {translate(locale, 'remote.no_llm_keys', {})}
                     </p>
                   </div>
 
@@ -357,7 +359,7 @@ export function SettingsScreen() {
                       onClick={reloadAll}
                       data-testid="remote-session-reconnect"
                     >
-                      {t('simple.stream_retry', {}, locale)}
+                      {translate(locale, 'simple.stream_retry', {})}
                     </Button>
 
                     <Button
@@ -379,10 +381,10 @@ export function SettingsScreen() {
                         setConfirming(true);
                       }}
                     >
-                      {t(
+                      {translate(
+                        locale,
                         confirming ? 'remote.session_end_confirm' : 'remote.session_end',
-                        {},
-                        locale
+                        {}
                       )}
                     </Button>
 
@@ -396,7 +398,7 @@ export function SettingsScreen() {
                           overflowWrap: 'anywhere',
                         }}
                       >
-                        {`${t('remote.session_end_hint', {}, locale)} ${t('common.escape_hint', {}, locale)}`}
+                        {`${translate(locale, 'remote.session_end_hint', {})} ${translate(locale, 'common.escape_hint', {})}`}
                       </span>
                     )}
                   </div>
@@ -404,7 +406,7 @@ export function SettingsScreen() {
               </Card>
 
               {(devicesState !== 'idle' || devices.length > 0) && (
-                <Card title={t('devices.title', {}, locale)}>
+                <Card title={translate(locale, 'devices.title', {})}>
                   <div dir={dir} data-testid="remote-devices-list">
                     {devicesState === 'loading' ? (
                       <Skeleton variant="rectangular" />
@@ -416,7 +418,7 @@ export function SettingsScreen() {
                           fontSize: 'var(--w-font-size-sm)',
                         }}
                       >
-                        {t('devices.no_devices', {}, locale)}
+                        {translate(locale, 'devices.no_devices', {})}
                       </p>
                     ) : (
                       <div style={{ display: 'grid' }}>
@@ -436,7 +438,7 @@ export function SettingsScreen() {
                                     void revokePairedDevice(device.id);
                                   }}
                                 >
-                                  {t('settings.devices_revoke', {}, locale)}
+                                  {translate(locale, 'settings.devices_revoke', {})}
                                 </Button>
                               ) : undefined
                             }
@@ -451,7 +453,7 @@ export function SettingsScreen() {
           ))}
 
         {tab === 'about' && (
-          <Card title={t('remote.about_title', {}, locale)}>
+          <Card title={translate(locale, 'remote.about_title', {})}>
             <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-3)' }}>
               <p
                 dir={dir}
@@ -462,23 +464,25 @@ export function SettingsScreen() {
                   lineHeight: 'var(--w-line-height-md)',
                 }}
               >
-                {t('remote.about_desc', {}, locale)}
+                {translate(locale, 'remote.about_desc', {})}
               </p>
 
               <div dir={dir} data-testid="remote-no-llm-keys-notice">
                 <p style={{ margin: 0, color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
-                  {t('remote.no_llm_keys', {}, locale)}
+                  {translate(locale, 'remote.no_llm_keys', {})}
                 </p>
               </div>
 
               <div dir={dir} className="remote-copy">
                 <p style={{ margin: 0, color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
-                  {`${t('app.name', {}, locale)} — ${t('app.tagline', {}, locale)}`}
+                  {`${translate(locale, 'app.name', {})} — ${translate(locale, 'app.tagline', {})}`}
                 </p>
               </div>
 
               {connection === 'offline' && (
-                <Banner variant="attention">{t('bench.daemon_unreachable', {}, locale)}</Banner>
+                <Banner variant="attention">
+                  {translate(locale, 'bench.daemon_unreachable', {})}
+                </Banner>
               )}
             </div>
           </Card>

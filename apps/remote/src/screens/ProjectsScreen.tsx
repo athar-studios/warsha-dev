@@ -1,5 +1,6 @@
 // The projects ledger — rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { CostEstimate } from '@warsha/client';
+import { translate } from '@warsha/i18n/v3';
 import {
   Banner,
   Button,
@@ -16,7 +17,7 @@ import { Link } from 'react-router-dom';
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, money, shortId } from '../format';
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 import { UnpairedScreen } from '../pairing';
 
 export function ProjectsScreen() {
@@ -98,7 +99,10 @@ export function ProjectsScreen() {
   // The ledger is the session's; without one the phone says so and offers the pairing plate (§7).
   if (session === null) {
     return (
-      <UnpairedScreen heading={t('projects.title', {}, locale)} testId="remote-screen-projects" />
+      <UnpairedScreen
+        heading={translate(locale, 'projects.title', {})}
+        testId="remote-screen-projects"
+      />
     );
   }
 
@@ -132,15 +136,15 @@ export function ProjectsScreen() {
     });
   };
 
-  const nameError = nameMissing ? t('projects.name_needed', {}, locale) : undefined;
-  const ideaError = ideaMissing ? t('projects.idea_needed', {}, locale) : undefined;
+  const nameError = nameMissing ? translate(locale, 'projects.name_needed', {}) : undefined;
+  const ideaError = ideaMissing ? translate(locale, 'projects.idea_needed', {}) : undefined;
   const waitingHere = run !== null && parkedGate !== null;
   const hasStartRun = startNewRun !== null && projectId !== null;
 
   return (
     <div dir={dir} className="remote-screen" data-testid="remote-screen-projects">
       <div dir={dir} className="remote-title">
-        <ScreenTitle>{t('projects.title', {}, locale)}</ScreenTitle>
+        <ScreenTitle>{translate(locale, 'projects.title', {})}</ScreenTitle>
         <p
           dir={dir}
           style={{
@@ -150,7 +154,7 @@ export function ProjectsScreen() {
             lineHeight: 'var(--w-line-height-xs)',
           }}
         >
-          {t('remote.projects_hint', {}, locale)}
+          {translate(locale, 'remote.projects_hint', {})}
         </p>
       </div>
 
@@ -164,20 +168,20 @@ export function ProjectsScreen() {
               onClick={reloadAll}
               data-testid="remote-retry-projects"
             >
-              {t('common.retry', {}, locale)}
+              {translate(locale, 'common.retry', {})}
             </Button>
           }
         >
-          {t('projects.failed', {}, locale)}
+          {translate(locale, 'projects.failed', {})}
         </Banner>
       )}
 
-      <section aria-label={t('projects.title', {}, locale)}>
-        <Card title={t('nav.projects', {}, locale)} variant="default">
+      <section aria-label={translate(locale, 'projects.title', {})}>
+        <Card title={translate(locale, 'nav.projects', {})} variant="default">
           {projectsState === 'loading' ? (
             <div
               role="status"
-              aria-label={t('projects.loading', {}, locale)}
+              aria-label={translate(locale, 'projects.loading', {})}
               style={{ display: 'grid', gap: 'var(--w-space-2)' }}
             >
               <Skeleton variant="text" />
@@ -186,18 +190,18 @@ export function ProjectsScreen() {
             </div>
           ) : projects.length === 0 ? (
             <EmptyState
-              title={t('projects.empty_title', {}, locale)}
-              description={t('projects.empty_desc', {}, locale)}
+              title={translate(locale, 'projects.empty_title', {})}
+              description={translate(locale, 'projects.empty_desc', {})}
               action={
                 <Link to="/settings" dir={dir} className="warsha-control remote-action">
-                  {t('nav.settings', {}, locale)}
+                  {translate(locale, 'nav.settings', {})}
                 </Link>
               }
             />
           ) : (
             <ul
               role="list"
-              aria-label={t('projects.title', {}, locale)}
+              aria-label={translate(locale, 'projects.title', {})}
               style={{
                 listStyle: 'none',
                 margin: 0,
@@ -246,8 +250,8 @@ export function ProjectsScreen() {
                               }
                               label={
                                 selected && waitingHere
-                                  ? t('projects.awaiting_gate', {}, locale)
-                                  : `${t('projects.updated', {}, locale)} ${clock(candidate.updatedAt, locale)}`
+                                  ? translate(locale, 'projects.awaiting_gate', {})
+                                  : `${translate(locale, 'projects.updated', {})} ${clock(candidate.updatedAt, locale)}`
                               }
                             />
                             {selected && (
@@ -258,7 +262,7 @@ export function ProjectsScreen() {
                                   fontWeight: 'var(--w-font-weight-semibold)',
                                 }}
                               >
-                                {t('remote.projects_current', {}, locale)}
+                                {translate(locale, 'remote.projects_current', {})}
                               </span>
                             )}
                           </span>
@@ -280,7 +284,7 @@ export function ProjectsScreen() {
                 className="remote-link"
                 data-testid="remote-projects-open-run"
               >
-                {t('remote.open_run', {}, locale)}
+                {translate(locale, 'remote.open_run', {})}
               </Link>
             </div>
           )}
@@ -289,8 +293,8 @@ export function ProjectsScreen() {
 
       {/* A daemon that serves `projects.create` gets a create form; the ten-method one gets nothing. */}
       {createNewProject !== null && (
-        <section aria-label={t('remote.create_project_title', {}, locale)}>
-          <Card title={t('remote.create_project_title', {}, locale)} variant="default">
+        <section aria-label={translate(locale, 'remote.create_project_title', {})}>
+          <Card title={translate(locale, 'remote.create_project_title', {})} variant="default">
             <form
               noValidate
               onSubmit={submitProject}
@@ -301,7 +305,7 @@ export function ProjectsScreen() {
               <TextField
                 id={nameId}
                 ref={nameInputRef}
-                label={t('projects.name_label', {}, locale)}
+                label={translate(locale, 'projects.name_label', {})}
                 error={nameError}
                 required
                 autoComplete="off"
@@ -315,7 +319,7 @@ export function ProjectsScreen() {
               <TextField
                 id={descId}
                 ref={descInputRef}
-                label={t('remote.project_desc_label', {}, locale)}
+                label={translate(locale, 'remote.project_desc_label', {})}
                 autoComplete="off"
                 value={description}
                 onChange={(event) => {
@@ -328,7 +332,7 @@ export function ProjectsScreen() {
                 variant={hasStartRun ? 'secondary' : 'primary'}
                 data-testid="remote-project-create-submit"
               >
-                {t('remote.project_create_submit', {}, locale)}
+                {translate(locale, 'remote.project_create_submit', {})}
               </Button>
             </form>
           </Card>
@@ -337,8 +341,8 @@ export function ProjectsScreen() {
 
       {/* The start-run plate belongs to the selected project: no project selected, no run to start. */}
       {hasStartRun && (
-        <section aria-label={t('remote.start_run_title', {}, locale)}>
-          <Card title={t('remote.start_run_title', {}, locale)} variant="default">
+        <section aria-label={translate(locale, 'remote.start_run_title', {})}>
+          <Card title={translate(locale, 'remote.start_run_title', {})} variant="default">
             <form
               noValidate
               onSubmit={submitRun}
@@ -349,8 +353,8 @@ export function ProjectsScreen() {
               <TextField
                 id={ideaId}
                 ref={ideaInputRef}
-                label={t('projects.idea_label', {}, locale)}
-                hint={t('projects.idea_hint', {}, locale)}
+                label={translate(locale, 'projects.idea_label', {})}
+                hint={translate(locale, 'projects.idea_hint', {})}
                 error={ideaError}
                 required
                 autoComplete="off"
@@ -362,18 +366,18 @@ export function ProjectsScreen() {
                 }}
               />
               <Button type="submit" variant="primary" data-testid="remote-run-start-submit">
-                {t('remote.run_start_submit', {}, locale)}
+                {translate(locale, 'remote.run_start_submit', {})}
               </Button>
               {estimateState === 'loading' && (
-                <Machine>{t('remote.estimate_loading', {}, locale)}</Machine>
+                <Machine>{translate(locale, 'remote.estimate_loading', {})}</Machine>
               )}
               {estimateState === 'failed' && (
-                <Machine>{t('remote.estimate_unavailable', {}, locale)}</Machine>
+                <Machine>{translate(locale, 'remote.estimate_unavailable', {})}</Machine>
               )}
               {estimateState === 'ready' && estimate !== null && (
                 <span data-testid="remote-run-estimate">
                   <Machine>
-                    {`${t('remote.estimate_line', { min: money(estimate.minCents / 100), max: money(estimate.maxCents / 100) }, locale)}`}
+                    {`${translate(locale, 'remote.estimate_line', { min: money(estimate.minCents / 100), max: money(estimate.maxCents / 100) })}`}
                   </Machine>
                 </span>
               )}
@@ -393,13 +397,13 @@ export function ProjectsScreen() {
               onClick={clearActionError}
               data-testid="remote-action-dismiss"
             >
-              {t('common.close', {}, locale)}
+              {translate(locale, 'common.close', {})}
             </Button>
           }
         >
           <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-1)', minInlineSize: 0 }}>
             <span style={{ color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
-              {t('remote.action_failed', {}, locale)}
+              {translate(locale, 'remote.action_failed', {})}
             </span>
             <Machine title={actionError}>{actionError}</Machine>
           </div>

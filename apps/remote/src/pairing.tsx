@@ -1,11 +1,12 @@
 // @warsha/remote — the pairing plate: the bench's permission state (docs/design/REDESIGN.md §7).
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
+import { translate } from '@warsha/i18n/v3';
 import { Button, Card, TextField } from '@warsha/ui/v3';
 import React, { useCallback, useId, useState } from 'react';
 
 import { useRemote } from './bench';
 import { ScreenTitle } from './chrome';
-import { t, useDirection, useLocale } from './i18n';
+import { useDirection, useLocale } from './i18n';
 import type { PairingFailure } from './session';
 
 /** The catalog key that names why a link was refused. */
@@ -51,8 +52,8 @@ export function PairingPlate({ title, className = '' }: PairingPlateProps) {
     [pair, link]
   );
 
-  const error = refused === null ? undefined : t(reasonKey(refused), {}, locale);
-  const plateTitle = title ?? t('remote.session_none_title', {}, locale);
+  const error = refused === null ? undefined : translate(locale, reasonKey(refused), {});
+  const plateTitle = title ?? translate(locale, 'remote.session_none_title', {});
 
   return (
     <section aria-label={plateTitle}>
@@ -68,7 +69,7 @@ export function PairingPlate({ title, className = '' }: PairingPlateProps) {
               lineHeight: 'var(--w-line-height-sm)',
             }}
           >
-            {`${t('app.name', {}, locale)} — ${t('app.tagline', {}, locale)}`}
+            {`${translate(locale, 'app.name', {})} — ${translate(locale, 'app.tagline', {})}`}
           </div>
           <div
             dir={dir}
@@ -79,15 +80,15 @@ export function PairingPlate({ title, className = '' }: PairingPlateProps) {
               marginBlockStart: 'var(--w-space-2)',
             }}
           >
-            {t('remote.session_none_desc', {}, locale)}
+            {translate(locale, 'remote.session_none_desc', {})}
           </div>
         </div>
 
         <form noValidate onSubmit={submit} dir={dir} className="remote-form">
           <TextField
             id={fieldId}
-            label={t('remote.pair_link_label', {}, locale)}
-            hint={t('remote.pair_link_hint', {}, locale)}
+            label={translate(locale, 'remote.pair_link_label', {})}
+            hint={translate(locale, 'remote.pair_link_hint', {})}
             error={error}
             required
             dir="ltr"
@@ -104,7 +105,7 @@ export function PairingPlate({ title, className = '' }: PairingPlateProps) {
           />
 
           <Button type="submit" variant="primary" data-testid="remote-pair-submit">
-            {t('remote.pair_submit', {}, locale)}
+            {translate(locale, 'remote.pair_submit', {})}
           </Button>
         </form>
 
@@ -119,7 +120,7 @@ export function PairingPlate({ title, className = '' }: PairingPlateProps) {
               maxInlineSize: 'var(--w-content-narrow)',
             }}
           >
-            {t('remote.session_token_note', {}, locale)}
+            {translate(locale, 'remote.session_token_note', {})}
           </p>
         </div>
       </Card>

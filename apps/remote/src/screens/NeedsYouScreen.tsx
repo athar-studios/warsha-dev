@@ -1,6 +1,7 @@
 // The phone's primary screen — "what waits on me, and can I decide it in ten seconds"
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { Stage } from '@warsha/client';
+import { translate } from '@warsha/i18n/v3';
 import {
   Banner,
   Button,
@@ -20,7 +21,7 @@ import { GatePlate } from '../GatePlate';
 import { gateWaitsOnOwner, useRemote, type BenchGate } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, hasCeiling, money, percent, shortId } from '../format';
-import { t, useDirection, useLocale } from '../i18n';
+import { useDirection, useLocale } from '../i18n';
 import { gateStateWord, runStatusWord, stageWord } from '../labels';
 import { UnpairedScreen } from '../pairing';
 
@@ -80,7 +81,7 @@ export function NeedsYouScreen() {
 
   const title = (
     <div dir={dir} className="remote-title">
-      <ScreenTitle>{t('remote.nav.needs_you', {}, locale)}</ScreenTitle>
+      <ScreenTitle>{translate(locale, 'remote.nav.needs_you', {})}</ScreenTitle>
     </div>
   );
 
@@ -88,7 +89,7 @@ export function NeedsYouScreen() {
   if (session === null) {
     return (
       <UnpairedScreen
-        heading={t('remote.nav.needs_you', {}, locale)}
+        heading={translate(locale, 'remote.nav.needs_you', {})}
         testId="remote-screen-needs-you"
       />
     );
@@ -115,11 +116,11 @@ export function NeedsYouScreen() {
               onClick={reloadAll}
               data-testid="remote-retry-daemon"
             >
-              {t('common.retry', {}, locale)}
+              {translate(locale, 'common.retry', {})}
             </Button>
           }
         >
-          {t('bench.daemon_unreachable', {}, locale)}
+          {translate(locale, 'bench.daemon_unreachable', {})}
         </Banner>
       )}
 
@@ -134,16 +135,16 @@ export function NeedsYouScreen() {
               onClick={reconnectStream}
               data-testid="remote-reconnect-stream"
             >
-              {t('simple.stream_retry', {}, locale)}
+              {translate(locale, 'simple.stream_retry', {})}
             </Button>
           }
         >
-          {t('simple.stream_offline', {}, locale)}
+          {translate(locale, 'simple.stream_offline', {})}
         </Banner>
       )}
 
-      <section aria-label={t('remote.queue_title', {}, locale)}>
-        <Card title={t('remote.queue_title', {}, locale)} variant="default">
+      <section aria-label={translate(locale, 'remote.queue_title', {})}>
+        <Card title={translate(locale, 'remote.queue_title', {})} variant="default">
           <div dir={dir} style={{ display: 'grid', gap: 'var(--w-space-3)', minInlineSize: 0 }}>
             {(decision.status === 'saving' || decision.status === 'done') && (
               <span
@@ -157,10 +158,10 @@ export function NeedsYouScreen() {
                   minInlineSize: 0,
                 }}
               >
-                {t(
+                {translate(
+                  locale,
                   decision.status === 'saving' ? 'remote.decision_saving' : 'remote.decision_done',
-                  {},
-                  locale
+                  {}
                 )}
               </span>
             )}
@@ -168,7 +169,7 @@ export function NeedsYouScreen() {
             {gatesState === 'loading' ? (
               <div
                 role="status"
-                aria-label={t('shell.gate_bell_loading', {}, locale)}
+                aria-label={translate(locale, 'shell.gate_bell_loading', {})}
                 style={{ display: 'grid', gap: 'var(--w-space-2)' }}
               >
                 <Skeleton variant="text" />
@@ -177,8 +178,8 @@ export function NeedsYouScreen() {
               </div>
             ) : front === null ? (
               <EmptyState
-                title={t('gates.empty', {}, locale)}
-                description={t('gates.empty_desc', {}, locale)}
+                title={translate(locale, 'gates.empty', {})}
+                description={translate(locale, 'gates.empty_desc', {})}
                 action={
                   <Link
                     to={run === null ? '/projects' : '/run'}
@@ -187,8 +188,8 @@ export function NeedsYouScreen() {
                     data-testid="remote-queue-next"
                   >
                     {run === null
-                      ? t('remote.open_projects', {}, locale)
-                      : t('remote.open_run', {}, locale)}
+                      ? translate(locale, 'remote.open_projects', {})
+                      : translate(locale, 'remote.open_run', {})}
                   </Link>
                 }
               />
@@ -199,7 +200,7 @@ export function NeedsYouScreen() {
                 {gates.length > 1 && (
                   <ul
                     role="list"
-                    aria-label={t('gates.title', {}, locale)}
+                    aria-label={translate(locale, 'gates.title', {})}
                     style={{
                       listStyle: 'none',
                       margin: 0,
@@ -247,7 +248,7 @@ export function NeedsYouScreen() {
                     className="remote-link"
                     data-testid="remote-open-gates"
                   >
-                    {t('remote.open_all_gates', {}, locale)}
+                    {translate(locale, 'remote.open_all_gates', {})}
                   </Link>
                 </div>
               </>
@@ -258,20 +259,20 @@ export function NeedsYouScreen() {
 
       {/* E2: the ask-queue — MCP calls waiting for the owner's answer, gates or not. */}
       {(approvalsState !== 'idle' || approvals.length > 0) && (
-        <section aria-label={t('remote.approvals_title', {}, locale)}>
-          <Card title={t('remote.approvals_title', {}, locale)} variant="default">
+        <section aria-label={translate(locale, 'remote.approvals_title', {})}>
+          <Card title={translate(locale, 'remote.approvals_title', {})} variant="default">
             {approvalsState === 'loading' ? (
-              <div role="status" aria-label={t('remote.approvals_title', {}, locale)}>
+              <div role="status" aria-label={translate(locale, 'remote.approvals_title', {})}>
                 <Skeleton variant="text" />
               </div>
             ) : approvalsState === 'failed' ? (
-              <Banner variant="danger">{t('remote.approvals_failed', {}, locale)}</Banner>
+              <Banner variant="danger">{translate(locale, 'remote.approvals_failed', {})}</Banner>
             ) : approvals.length === 0 ? (
-              <Machine>{t('remote.approvals_empty', {}, locale)}</Machine>
+              <Machine>{translate(locale, 'remote.approvals_empty', {})}</Machine>
             ) : (
               <ul
                 role="list"
-                aria-label={t('remote.approvals_title', {}, locale)}
+                aria-label={translate(locale, 'remote.approvals_title', {})}
                 style={{
                   listStyle: 'none',
                   margin: 0,
@@ -303,7 +304,7 @@ export function NeedsYouScreen() {
                     >
                       <StatusPill
                         status="waiting"
-                        label={t('remote.approvals_waiting', {}, locale)}
+                        label={translate(locale, 'remote.approvals_waiting', {})}
                       />
                       <span style={{ color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
                         {ask.tool}
@@ -319,7 +320,7 @@ export function NeedsYouScreen() {
                           void allowOnceApproval(ask.id);
                         }}
                       >
-                        {t('remote.approvals_allow', {}, locale)}
+                        {translate(locale, 'remote.approvals_allow', {})}
                       </Button>
                     )}
                   </li>
@@ -330,11 +331,11 @@ export function NeedsYouScreen() {
         </section>
       )}
 
-      <section aria-label={t('remote.glance_title', {}, locale)}>
-        <Card title={t('remote.glance_title', {}, locale)} variant="default">
+      <section aria-label={translate(locale, 'remote.glance_title', {})}>
+        <Card title={translate(locale, 'remote.glance_title', {})} variant="default">
           <ul
             role="list"
-            aria-label={t('remote.glance_title', {}, locale)}
+            aria-label={translate(locale, 'remote.glance_title', {})}
             style={{
               listStyle: 'none',
               margin: 0,
@@ -344,10 +345,12 @@ export function NeedsYouScreen() {
           >
             <li style={{ borderBlockEnd: 'var(--w-border-width) solid var(--w-line)' }}>
               <KeyValue
-                label={project === null ? t('bench.project_label', {}, locale) : project.name}
+                label={
+                  project === null ? translate(locale, 'bench.project_label', {}) : project.name
+                }
                 value={
                   project === null ? (
-                    <Machine>{t('remote.glance_no_project', {}, locale)}</Machine>
+                    <Machine>{translate(locale, 'remote.glance_no_project', {})}</Machine>
                   ) : (
                     <Machine title={project.id}>{shortId(project.id)}</Machine>
                   )
@@ -364,12 +367,12 @@ export function NeedsYouScreen() {
                       style={{ display: 'grid', gap: 'var(--w-space-1)', minInlineSize: 0 }}
                     >
                       <span style={{ color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
-                        {t('bench.run_label', {}, locale)}
+                        {translate(locale, 'bench.run_label', {})}
                       </span>
                       <span
                         style={{ color: 'var(--w-text-muted)', fontSize: 'var(--w-font-size-xs)' }}
                       >
-                        {t('remote.glance_no_run_desc', {}, locale)}
+                        {translate(locale, 'remote.glance_no_run_desc', {})}
                       </span>
                     </span>
                   ) : (
@@ -388,14 +391,14 @@ export function NeedsYouScreen() {
                         label={runStatusWord(run.status, locale)}
                       />
                       <span style={{ color: 'var(--w-text)', fontSize: 'var(--w-font-size-sm)' }}>
-                        {`${t('bench.stage_label', {}, locale)} ${stageWord(run.stage, locale)}`}
+                        {`${translate(locale, 'bench.stage_label', {})} ${stageWord(run.stage, locale)}`}
                       </span>
                     </span>
                   )
                 }
                 value={
                   run === null ? (
-                    <Machine>{t('bench.no_run', {}, locale)}</Machine>
+                    <Machine>{translate(locale, 'bench.no_run', {})}</Machine>
                   ) : (
                     <Machine title={run.id}>{shortId(run.id)}</Machine>
                   )
@@ -406,7 +409,7 @@ export function NeedsYouScreen() {
             {run !== null && (
               <li style={{ borderBlockEnd: 'var(--w-border-width) solid var(--w-line)' }}>
                 <KeyValue
-                  label={t('projects.updated', {}, locale)}
+                  label={translate(locale, 'projects.updated', {})}
                   value={<Machine>{clock(run.updatedAt, locale)}</Machine>}
                 />
               </li>
@@ -414,12 +417,12 @@ export function NeedsYouScreen() {
 
             <li style={{ borderBlockEnd: 'var(--w-border-width) solid var(--w-line)' }}>
               <KeyValue
-                label={t('bench.budget_label', {}, locale)}
+                label={translate(locale, 'bench.budget_label', {})}
                 value={
                   budget === null ? (
-                    <Machine>{t('bench.not_reported', {}, locale)}</Machine>
+                    <Machine>{translate(locale, 'bench.not_reported', {})}</Machine>
                   ) : !hasCeiling(budget.totalBudgetUsd) ? (
-                    <Machine>{`${money(budget.spentUsd)} · ${t('bench.no_ceiling', {}, locale)}`}</Machine>
+                    <Machine>{`${money(budget.spentUsd)} · ${translate(locale, 'bench.no_ceiling', {})}`}</Machine>
                   ) : (
                     <div
                       dir={dir}
@@ -433,7 +436,7 @@ export function NeedsYouScreen() {
                       <ProgressBar
                         value={Number(budget.spentUsd.toFixed(2))}
                         max={Number(budget.totalBudgetUsd.toFixed(2))}
-                        label={t('bench.budget_used', {}, locale)}
+                        label={translate(locale, 'bench.budget_used', {})}
                       />
                       <Machine>
                         {`${money(budget.spentUsd)} / ${money(budget.totalBudgetUsd)} · ${percent(budget.spentUsd, budget.totalBudgetUsd)}`}
@@ -446,12 +449,12 @@ export function NeedsYouScreen() {
 
             <li style={{ borderBlockEnd: 'var(--w-border-width) solid var(--w-line)' }}>
               <KeyValue
-                label={t('run.cost_total', {}, locale)}
+                label={translate(locale, 'run.cost_total', {})}
                 value={
                   events.some((candidate) => candidate.costCents !== null) ? (
                     <Machine>{money(spentCents / 100)}</Machine>
                   ) : (
-                    <Machine>{t('bench.not_reported', {}, locale)}</Machine>
+                    <Machine>{translate(locale, 'bench.not_reported', {})}</Machine>
                   )
                 }
               />
@@ -459,7 +462,7 @@ export function NeedsYouScreen() {
 
             <li>
               <KeyValue
-                label={t('remote.queue_pending', { count: pendingGates.length }, locale)}
+                label={translate(locale, 'remote.queue_pending', { count: pendingGates.length })}
                 value={<Machine>{pendingGates.length}</Machine>}
               />
             </li>

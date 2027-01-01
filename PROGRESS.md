@@ -1,3 +1,10 @@
+## Round — remote call sites move from compat t() to v3-native translate(); remote wrapper drops t (watchdog-1138-end, 2027-01-01)
+
+- **Remote batch:** all `t(key, vars, locale)` call sites in `apps/remote/src` (App.tsx, GatePlate.tsx, chrome.tsx, labels.ts, pairing.tsx, 5 screens, gatePlate.test.tsx) converted to v3-native `translate(locale, key, vars)` from `@warsha/i18n/v3`. Behavior-identical (remote wrapper `t` was exactly `translate(locale, key, values)`).
+- **Wrapper shrink:** remote `apps/remote/src/i18n.ts` no longer exports `t` — tsc (EXIT 0) and `git grep` confirm zero importers. Context hooks (`LocaleProvider`, `useLocale`, `useDirection`, `useLocaleControl`, `readStoredLocale`, `applyLocale`) stay on the wrapper.
+- **Verification:** remote typecheck EXIT 0; eslint EXIT 0 (import/order fixed with --fix); remote **17 files / 234 tests green**; i18n **2 files / 69 tests green**.
+- **Not touched:** `.agents/`/`.qoder/` worktrees, unrelated dirty files, desktop (already converted in watchdog-1107). No merge, no push, no publish.
+
 ## Round — desktop call sites move from compat t() to v3-native translate(); wrapper drops t (watchdog-1107-end, 2027-01-01)
 
 - **Next safe group (after dynamic keys):** all remaining `t(key, vars, locale)` call sites in `apps/desktop/src` (22 components + `routines.ts` + `SettingsExportSection.tsx` + 2 tests importing `t` from the wrapper) migrated to v3-native `translate(locale, key, vars)` from `@warsha/i18n/v3`. Mechanical, behavior-identical (the wrapper's `t` was exactly `translate(locale, key, values)`).
