@@ -4,12 +4,12 @@
 // that renders light then dark, or Arabic then English, shows the owner a flash of the wrong app. Both
 // are the shared keys — `warsha.theme` and `warsha.locale` — so a choice made on either surface is the
 // same choice on this one.
-import { applyLocale, LocaleProvider, readStoredLocale } from '@warsha/i18n';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import App from './App';
 import ShellRouter from './ShellRouter';
+import { applyLocale, LocaleProvider, readStoredLocale } from './i18n';
 import { registerShellWorker } from './offline';
 import { applyStoredTheme } from './theme';
 import '@warsha/ui/v3/fonts.css';

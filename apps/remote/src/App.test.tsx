@@ -7,11 +7,11 @@
 // rewritten).
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { LocaleProvider } from '@warsha/i18n';
 import { BrowserRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import App from './App';
+import { LocaleProvider } from './i18n';
 import type { WarshaNativeBridge } from './session';
 import { SESSION, memoryStore, renderRemote, settle, stubApi } from './testkit';
 
@@ -22,7 +22,10 @@ describe('the bench shell', () => {
 
     expect(document.querySelector('.app')).not.toBeNull();
     // The skip link is the first thing in the DOM, and it points at the screen itself (§9).
-    expect(screen.getByRole('link', { name: 'انتقل إلى طاولة العمل' })).toHaveAttribute('href', '#app-main');
+    expect(screen.getByRole('link', { name: 'انتقل إلى طاولة العمل' })).toHaveAttribute(
+      'href',
+      '#app-main'
+    );
     expect(screen.getByTestId('remote-topbar')).toBeInTheDocument();
     expect(screen.getByTestId('remote-strip')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
@@ -80,13 +83,17 @@ describe('the bench shell', () => {
     await settle();
 
     fireEvent.click(screen.getByRole('link', { name: 'المشاريع' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'لوحة المشاريع' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'لوحة المشاريع' })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('link', { name: 'الإعدادات' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'الإعدادات' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('link', { name: 'التشغيل' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'التشغيل الحالي' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'التشغيل الحالي' })
+    ).toBeInTheDocument();
   });
 
   it('lands an unknown address on the bench rather than on a dead page', async () => {
@@ -102,7 +109,9 @@ describe('the bench shell', () => {
     await settle();
 
     // The product line is the proof the shared catalog reaches this app, in either language.
-    expect(screen.getByText('ورشة — مصنع برمجيات بالذكاء الاصطناعي، عربي أولاً')).toBeInTheDocument();
+    expect(
+      screen.getByText('ورشة — مصنع برمجيات بالذكاء الاصطناعي، عربي أولاً')
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('remote-language-en'));
     await settle();
@@ -123,7 +132,9 @@ describe('the unpaired bench', () => {
     await settle();
 
     expect(screen.getByRole('heading', { level: 1, name: 'بانتظارك' })).toBeInTheDocument();
-    expect(screen.getByText('ورشة — مصنع برمجيات بالذكاء الاصطناعي، عربي أولاً')).toBeInTheDocument();
+    expect(
+      screen.getByText('ورشة — مصنع برمجيات بالذكاء الاصطناعي، عربي أولاً')
+    ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'رابط الإقران' })).toBeInTheDocument();
     // The token promise is copy the owner reads *before* pasting anything, not a line in a privacy page.
     expect(screen.getByText(/لا يُكتب في التخزين الدائم/)).toBeInTheDocument();
@@ -136,7 +147,10 @@ describe('the unpaired bench', () => {
     fireEvent.click(screen.getByTestId('remote-pair-submit'));
 
     expect(screen.getByRole('alert')).toHaveTextContent('الصق رابط الإقران أولاً.');
-    expect(screen.getByRole('textbox', { name: 'رابط الإقران' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: 'رابط الإقران' })).toHaveAttribute(
+      'aria-invalid',
+      'true'
+    );
   });
 
   it('refuses a link that is not an http(s) address, or one that carries a provider key', async () => {
@@ -195,10 +209,15 @@ describe('a daemon that does not answer', () => {
   });
 
   it('keeps the strip honest about an offline daemon in words, not a colour', async () => {
-    renderRemote({ session: SESSION, api: stubApi({ health: () => Promise.reject(new Error('nope')) }) });
+    renderRemote({
+      session: SESSION,
+      api: stubApi({ health: () => Promise.reject(new Error('nope')) }),
+    });
     await settle();
 
-    expect(screen.getByRole('status', { name: 'شريط الحالة' })).toHaveTextContent('الخادم غير متصل');
+    expect(screen.getByRole('status', { name: 'شريط الحالة' })).toHaveTextContent(
+      'الخادم غير متصل'
+    );
     expect(screen.getByRole('button', { name: 'أعد المحاولة' })).toBeInTheDocument();
   });
 
@@ -237,12 +256,19 @@ describe('a daemon that does not answer', () => {
     renderRemote({
       session: SESSION,
       route: '/run',
-      api: stubApi({ getProjectBudget: () => Promise.resolve({ totalBudgetUsd: 0, spentUsd: 4.2, remainingUsd: 0 }) }),
+      api: stubApi({
+        getProjectBudget: () =>
+          Promise.resolve({ totalBudgetUsd: 0, spentUsd: 4.2, remainingUsd: 0 }),
+      }),
     });
     await settle();
 
     expect(screen.getByText('$4.20 · لم يُبلَّغ عن سقف')).toBeInTheDocument();
-    expect(within(screen.getByTestId('remote-screen-run')).queryByRole('meter', { name: 'الميزانية المستعملة' })).toBeNull();
+    expect(
+      within(screen.getByTestId('remote-screen-run')).queryByRole('meter', {
+        name: 'الميزانية المستعملة',
+      })
+    ).toBeNull();
     expect(screen.getByTestId('remote-screen-run').textContent).not.toContain('$0.00');
   });
 
@@ -317,7 +343,10 @@ describe('the native shell’s warsha: deep link', () => {
   };
 
   it('pairs on mount from the URI that launched the app', async () => {
-    window.WarshaNative = { ...inertBridge, getInitialPairingUri: () => 'warsha://pair?host=10.0.2.2&port=8766&token=deep-1' };
+    window.WarshaNative = {
+      ...inertBridge,
+      getInitialPairingUri: () => 'warsha://pair?host=10.0.2.2&port=8766&token=deep-1',
+    };
     try {
       const { sessionStore } = renderRemote({ session: null });
       await settle();
@@ -354,7 +383,10 @@ describe('the native shell’s warsha: deep link', () => {
   });
 
   it('refuses a deep link that is not a pairing, and stays unpaired', async () => {
-    window.WarshaNative = { ...inertBridge, getInitialPairingUri: () => 'warsha://pair?host=8.8.8.8&token=x' };
+    window.WarshaNative = {
+      ...inertBridge,
+      getInitialPairingUri: () => 'warsha://pair?host=8.8.8.8&token=x',
+    };
     try {
       const { sessionStore } = renderRemote({ session: null });
       await settle();

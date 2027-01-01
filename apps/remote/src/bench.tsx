@@ -44,9 +44,17 @@ import {
   createClient,
   subscribeEvents,
 } from '@warsha/client';
-import { useLocale, type Locale } from '@warsha/i18n';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
+import { useLocale, type Locale } from './i18n';
 import { eventStreamUrl, safeMessage, type DaemonSession, type PairingFailure } from './session';
 
 /** What a list the bench reads can be doing. §7: each of these has its own words on screen. */
@@ -169,7 +177,9 @@ function failureDetail(error: unknown): string {
 /** The most recently touched row of a list the daemon ordered by nothing at all. */
 function newestBy<T>(rows: readonly T[], updatedAt: (row: T) => string): T | null {
   if (rows.length === 0) return null;
-  return [...rows].sort((left, right) => updatedAt(right).localeCompare(updatedAt(left)))[0] ?? null;
+  return (
+    [...rows].sort((left, right) => updatedAt(right).localeCompare(updatedAt(left)))[0] ?? null
+  );
 }
 
 /**
@@ -179,7 +189,10 @@ function newestBy<T>(rows: readonly T[], updatedAt: (row: T) => string): T | nul
  * state, read from `runs.list`, and it is enough to answer "is anything waiting on me". Decisions this
  * device recorded are layered on top, so the queue goes quiet the moment the owner acts.
  */
-export function stageQueue(run: RunSummary | null, local: Readonly<Record<string, GateState>>): BenchGate[] {
+export function stageQueue(
+  run: RunSummary | null,
+  local: Readonly<Record<string, GateState>>
+): BenchGate[] {
   if (run === null) return [];
   const rows: BenchGate[] = [];
   for (const stage of GATE_STAGES) {
@@ -214,7 +227,10 @@ export function stageQueue(run: RunSummary | null, local: Readonly<Record<string
  * an app may not import another app; both are pinned by the same truth table in their own test files, so the
  * two surfaces disagreeing is a failing test rather than a phone that lies.
  */
-export function gateWaitsOnOwner(gate: Pick<BenchGate, 'stage' | 'state'>, runStage: Stage | null): boolean {
+export function gateWaitsOnOwner(
+  gate: Pick<BenchGate, 'stage' | 'state'>,
+  runStage: Stage | null
+): boolean {
   return runStage !== null && gate.state.state === 'pending' && gate.stage === runStage;
 }
 
@@ -371,7 +387,9 @@ export function RemoteProvider({
     });
   }, [apiOverride, session]);
 
-  const [connection, setConnection] = useState<ConnectionState>(session === null ? 'unpaired' : 'checking');
+  const [connection, setConnection] = useState<ConnectionState>(
+    session === null ? 'unpaired' : 'checking'
+  );
   const [daemonVersion, setDaemonVersion] = useState<string | null>(null);
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -419,7 +437,11 @@ export function RemoteProvider({
   const [handoffSummary, setHandoffSummary] = useState<HandoffApplySummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [decision, setDecision] = useState<DecisionState>({ stage: null, status: 'idle', detail: null });
+  const [decision, setDecision] = useState<DecisionState>({
+    stage: null,
+    status: 'idle',
+    detail: null,
+  });
   const [canSteer, setCanSteer] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [gatesNonce, setGatesNonce] = useState(0);
@@ -525,7 +547,8 @@ export function RemoteProvider({
         setRuns(answer);
         setRunsState('ready');
         setRunIdState((current) => {
-          if (current !== null && answer.some((candidate) => candidate.id === current)) return current;
+          if (current !== null && answer.some((candidate) => candidate.id === current))
+            return current;
           const wanted = pendingRunId.current;
           if (wanted !== null && answer.some((candidate) => candidate.id === wanted)) {
             pendingRunId.current = null;
@@ -562,12 +585,15 @@ export function RemoteProvider({
   }, []);
 
   const run = useMemo(
-    () => (runId === null ? null : runs.find((candidate) => candidate.id === runId) ?? null),
+    () => (runId === null ? null : (runs.find((candidate) => candidate.id === runId) ?? null)),
     [runId, runs]
   );
 
   const project = useMemo(
-    () => (projectId === null ? null : projects.find((candidate) => candidate.id === projectId) ?? null),
+    () =>
+      projectId === null
+        ? null
+        : (projects.find((candidate) => candidate.id === projectId) ?? null),
     [projectId, projects]
   );
 
@@ -864,14 +890,20 @@ export function RemoteProvider({
           // The run moves when a gate clears, and the stage is the reading the queue is built from.
           api
             .getRunStatus(run.id)
-            .then((answer) => setRuns((previous) => previous.map((row) => (row.id === answer.id ? answer : row))))
+            .then((answer) =>
+              setRuns((previous) => previous.map((row) => (row.id === answer.id ? answer : row)))
+            )
             .catch(() => {
               // A stage refresh that did not land is not a failed decision: the write already happened.
             });
         })
         .catch((error: unknown) => {
           // The card keeps its note and its actions (§7): the decision is unsent, not lost.
-          setDecision({ stage, status: 'failed', detail: safeMessage(failureDetail(error), session) });
+          setDecision({
+            stage,
+            status: 'failed',
+            detail: safeMessage(failureDetail(error), session),
+          });
         });
     },
     [api, run, session]
@@ -975,7 +1007,10 @@ export function RemoteProvider({
       return runAction(async () => {
         // The bundle carries exactly what this bench has read for this run — the daemon's own
         // artifacts, by name and content, nothing invented on the phone.
-        const files = artifacts.map((artifact): readonly [string, string] => [artifact.name, artifact.content]);
+        const files = artifacts.map((artifact): readonly [string, string] => [
+          artifact.name,
+          artifact.content,
+        ]);
         const path = await createBundle(run.id, files);
         setHandoffPath(path);
         setHandoffSummary(null);
@@ -1035,13 +1070,17 @@ export function RemoteProvider({
     [gates, localDecisions, run]
   );
 
-  const pendingGates = useMemo(() => queue.filter((gate) => gate.state.state === 'pending'), [queue]);
+  const pendingGates = useMemo(
+    () => queue.filter((gate) => gate.state.state === 'pending'),
+    [queue]
+  );
 
   // The gate the phone puts under the owner's thumb is the one the run is stopped at; `pendingGates[0]` is
   // the fallback for the queue a serving daemon reports whole (all four stages, all four defaulting to
   // pending), where the oldest pending row is three stages away from the run and is not waiting on anyone.
   const parkedGate = useMemo(
-    () => pendingGates.find((gate) => gateWaitsOnOwner(gate, run === null ? null : run.stage)) ?? null,
+    () =>
+      pendingGates.find((gate) => gateWaitsOnOwner(gate, run === null ? null : run.stage)) ?? null,
     [pendingGates, run]
   );
 

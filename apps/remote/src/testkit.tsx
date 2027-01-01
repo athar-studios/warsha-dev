@@ -25,7 +25,6 @@ import type {
   Stage,
   WarshaEvent,
 } from '@warsha/client';
-import { LocaleProvider, type Locale } from '@warsha/i18n';
 import React from 'react';
 import { MemoryRouter, BrowserRouter } from 'react-router-dom';
 
@@ -37,6 +36,7 @@ import {
   type EventStreamOpenOptions,
   type EventStreamOpener,
 } from './bench';
+import { LocaleProvider, type Locale } from './i18n';
 import type { DaemonSession } from './session';
 import type { ThemePreference } from './theme';
 
@@ -80,7 +80,11 @@ export function gate(stage: Stage, state: GateState): GateSummary {
 }
 
 /** A decided gate, as the daemon records it: the acting device and the instant are part of the record. */
-export function decided(stage: Stage, decision: 'approved' | 'rejected', at = '2026-11-02T10:00:00.000Z'): GateState {
+export function decided(
+  stage: Stage,
+  decision: 'approved' | 'rejected',
+  at = '2026-11-02T10:00:00.000Z'
+): GateState {
   const by = 'device-desktop' as DeviceId;
   return decision === 'approved'
     ? { state: 'approved', by, at }
@@ -272,7 +276,11 @@ function capabilityDefaults(call: (name: string) => void): Partial<BenchApi> {
         events: [seqEvent(11), seqEvent(12)],
       };
       // The cursor the bench asked to resume from is part of the answer's honesty in tests too.
-      return Promise.resolve(sinceSeq === undefined ? sync : { ...sync, events: sync.events.filter((e) => (e.seq ?? 0) > sinceSeq) });
+      return Promise.resolve(
+        sinceSeq === undefined
+          ? sync
+          : { ...sync, events: sync.events.filter((e) => (e.seq ?? 0) > sinceSeq) }
+      );
     },
     createHandoff: (_id, _files) => {
       call('createHandoff');

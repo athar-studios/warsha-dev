@@ -13,7 +13,7 @@
 //   * **a value that was not reported is not zero.** Callers pass `null` and render a word instead
 //     (§7: `bench.not_reported`), because `$0.00` claims "free" and nothing reported claims that.
 
-import type { Locale } from '@warsha/i18n';
+import type { Locale } from './i18n';
 
 /** The BCP-47 tag for one locale's *machine* readings: Arabic words, Latin digits. */
 export function machineLocale(locale: Locale): string {

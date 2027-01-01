@@ -1,3 +1,13 @@
+## Round — remote v3 follow-up: remaining legacy hooks/types routed through the wrapper + keys re-check (watchdog-0906-end, 2027-01-01)
+
+- **Goal:** أكمل نقطة watchdog-0835: كل ملفات remote تمر الآن عبر الغلاف `apps/remote/src/i18n.ts` (لا استيراد مباشر من `@warsha/i18n` إلا في الغلاف نفسه)، مع اختبارات وفحص مفاتيح عربي/إنجليزي ناقصة. بدون merge/push/publish.
+- **What remained:** بعد جولة 0835 لم يكن أي ملف remote يستورد `t` من legacy؛ المتبقي كان hooks/types: `main.tsx` (`applyLocale`, `LocaleProvider`, `readStoredLocale`)، `bench.tsx` (`useLocale`, `type Locale`)، `format.ts` (`type Locale`)، `testkit.tsx` (`LocaleProvider`, `type Locale`)، `App.test.tsx` (`LocaleProvider`).
+- **Change:** حوّلت استيرادات هذه الملفات الخمسة إلى `./i18n` (الغلاف). `grep` أثبت أن `apps/remote/src/i18n.ts` وحده ما زال يستورد من `@warsha/i18n` (وهو المقصود، ليعيد تصدير الـhooks).
+- **lint/prettier:** `eslint --fix` أصلح ترتيب الاستيراد (خطأ `import/order` في App.test.tsx بعد السطر الفارغ حُلّ يدويًا)؛ prettier `--check` نظيف على الملفات الخمسة بعد `--write`.
+- **Missing-keys recheck:** سكربت يفحص كل مفاتيح `t()` الحرفية في `apps/remote/src` (157 مفتاحًا) + الأنماط الديناميكية (`gates.label.*`, `run.stage.*`, `role.*`, `theme.*`, `theme.hint.*`): **0 ناقص ar/en**؛ کل المفاتيح الديناميكية أعلاه موجودة في الكتالوجين.
+- **Result:** `pnpm --filter warsha-remote typecheck` exit 0؛ `pnpm --filter warsha-remote test` **234/234** (17 files)؛ `pnpm --filter @warsha/i18n test` **68/68**؛ eslint remote exit 0؛ prettier نظيف على الملفات المعدلة.
+- **غير معدَّل:** لا merge/push/publish؛ `main` untouched؛ الملفات dirty غير ذات الصلة تُركت كما هي.
+
 ## Round — remote v3: compat layer `t()` → `translate()` + missing keys filled + legacy-value alignment (watchdog-0835, 2027-01-01)
 
 - **Goal:** نقل تشغيل remote من `t()` legacy إلى v3 `translate()` تدريجيًا وبأمان، مع اختبارات، وملء أي مفاتيح عربية/إنجليزية ناقصة في الطريق. بدون merge/push/publish.
