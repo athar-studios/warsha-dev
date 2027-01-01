@@ -40,7 +40,7 @@ p {
 
 a {
   color: var(--w-primary-text);
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--w-border-width);
   text-underline-offset: 3px;
 }
 
@@ -65,7 +65,7 @@ textarea {
 
 :focus-visible {
   outline: var(--w-border-width-strong) solid var(--w-focus);
-  outline-offset: 2px;
+  outline-offset: var(--w-border-width-strong);
   border-radius: var(--w-radius-sm);
 }
 
@@ -138,8 +138,8 @@ bdi.ltr {
 }
 
 .ic {
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: var(--w-space-5);
+  block-size: var(--w-space-5);
   flex: none;
   fill: none;
   stroke: currentColor;
