@@ -1,3 +1,16 @@
+## Round — desktop legacy audit + first safe batch to the v3 wrapper (watchdog-0921-end, 2027-01-01)
+
+- **Goal:** بعد ما خلص remote، audit لأي استخدامات legacy i18n/t() الباقية برّه apps/remote + تحويل أول مجموعة آمنة للـv3 translate()/wrapper بنفس أسلوب remote، مع اختبارات. بدون merge/push/publish.
+- **Audit (repo-wide):** برّه apps/remote فيه 44 ملف في `apps/desktop/src` لسه بتستورد من `@warsha/i18n` legacy: 19 ملف `t()` + 18 test بيستوردوا `LocaleProvider` + `main.tsx` + `routines.ts` + `v3/pages/settings/sections/SettingsExportSection.tsx`. فحصت كل ملف بمفاتيحه الحرفية + القوالب (`t(\`prefix.${x}\`)`) مقابل كتالوج v3 ar/en:
+  - **SAFE (0 مفاتيح ناقصة):** `SettingsExportSection.tsx` (7)، `InstrumentStrip.tsx` (8)، `ThemeToggle.tsx` (1 + قوالب theme.*)، `RoutineRow.test.tsx` (LocaleProvider).
+  - **GAP (مفاتيح ناقصة):** `BackendKitPanel` (28)، `ReviewApplyPanel` (28)، `ProviderSetupWizard` (18+)، `HandoffDialog` (20)، `LivePreview` (20)، `ProviderRow` (12+)، `EcoModeToggle` (12)، `MentionPicker` (6)، `SlashCommandPicker` (6)، `ReleasePreflight` (6)، `SnapshotRestoreButton` (4)، `routines.ts` (4)، `PreviewToolbar`/`StatusStrip`/`WebDeployButton` (2 لكل)، `ErrorBoundary`/`RoutineRow` (مفاتيح ديناميكية: `error.*`، `routine.*` غير موجودة في v3).
+- **جديد:** `apps/desktop/src/i18n.ts` — نفس غلاف remote بالضبط (`t(key, values, locale)` → v3 `translate(locale, key, values)` + إعادة تصدير الـhooks/الـLocale).
+- **حُوّل للغلاف:** `components/InstrumentStrip.tsx`، `components/ThemeToggle.tsx`، `components/RoutineRow.test.tsx`، `v3/pages/settings/sections/SettingsExportSection.tsx`.
+- **جرّبت وحولت ثم رجّعت:** `ErrorBoundary.tsx` و`RoutineRow.tsx` — الاستدعاءات فيهم مفاتيح ديناميكية (`error.unexpected`، `routine.paused`، …) مش في v3 فـtranslate بيرجّع المفتاح نفسه والاختبارات فشلت (Test 8 failed). رجّعت استيراداتهم legacy وأبقيت الحالة للدفعة الجاية بعد ملء المفاتيح. (الاستيرادات كانت مرتبة خطأ بسبب eslint --fix؛ استعدت الملفين لـHEAD.)
+- **lint/prettier:** eslint على الملفات المعدلة exit 0؛ prettier --check نظيف (ThemeToggle وSettingsExportSection أُعيد تنسيقهم بـ--write).
+- **Result:** `pnpm --filter warsha-desktop typecheck` exit 0؛ vitest (ErrorBoundary/RoutineRow/ThemeToggle/InstrumentStrip) **30/30** وبعدها (ThemeToggle/InstrumentStrip/RoutineRow.test) **22/22**؛ eslint 0؛ prettier clean.
+- **screen polish:** لم يُنفّذ — لسه باقي ملفات legacy (GAP) ومحتاجة ملء مفاتيح v3 أولًا. لا merge/push/publish.
+
 ## Round — remote v3 follow-up: remaining legacy hooks/types routed through the wrapper + keys re-check (watchdog-0906-end, 2027-01-01)
 
 - **Goal:** أكمل نقطة watchdog-0835: كل ملفات remote تمر الآن عبر الغلاف `apps/remote/src/i18n.ts` (لا استيراد مباشر من `@warsha/i18n` إلا في الغلاف نفسه)، مع اختبارات وفحص مفاتيح عربي/إنجليزي ناقصة. بدون merge/push/publish.

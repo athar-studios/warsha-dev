@@ -17,9 +17,10 @@
 // daemon's `null` into `0`, so `$4.20 / $0.00` would claim the budget is spent; that row says
 // `bench.no_ceiling` instead.
 import { type RunSummary, type Stage } from '@warsha/client';
-import { t, useDirection, useLocale, type Locale } from '@warsha/i18n';
 import { Lamp, MACHINE, Meter, StatusStrip } from '@warsha/ui';
 import React from 'react';
+
+import { t, useDirection, useLocale, type Locale } from '../i18n';
 
 /** What the project's budget is, as `client.getProjectBudget` reported it. */
 export interface BenchBudget {

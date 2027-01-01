@@ -4632,3 +4632,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Decision 2 (keys re-check):** a checker script enumerated all literal `t()` keys in `apps/remote/src` (157) plus the dynamic patterns; **0 missing in ar/en**. The earlier multi-line legacy values (`remote.pair_reason.*`, ICU plural) are covered by tests 234/234.
 - **Decision 3 (lint):** `eslint --fix` reordered the new relative imports; one leftover blank line inside the `@testing-library` group in `App.test.tsx` (eslint `import/order`) was removed manually, then eslint exit 0.
 - **Forbidden actions not taken:** no merge, no push, no publish. `main` unchanged; unrelated dirty files untouched.
+
+## 2027-01-01 — watchdog-0921-end: desktop legacy audit + first safe batch to the v3 wrapper
+
+- **Decision 1 (audit scope):** outside `apps/remote`, 44 files still import from legacy `@warsha/i18n` (desktop `components/*`, `routines.ts`, `main.tsx`, 18 test files, `v3/pages/settings/sections/SettingsExportSection.tsx`). An audit checked each file's literal `t()` keys and template prefixes (`prefix.${x}`) against the v3 ar/en catalogs.
+- **Decision 2 (first safe batch, and the boundary):** converted only files with zero missing keys: `SettingsExportSection.tsx` (keys `settings.export.*`), `InstrumentStrip.tsx` (8 keys), `ThemeToggle.tsx` (1 key + `theme.*` templates), plus `RoutineRow.test.tsx` (only `LocaleProvider`). New wrapper `apps/desktop/src/i18n.ts` mirrors the remote one exactly. `ErrorBoundary.tsx` and `RoutineRow.tsx` were tried and reverted: their `t()` keys are dynamic and missing from v3 (e.g. `error.unexpected`, `routine.*`), so `translate` returns the raw key and their tests fail — they are recorded as the next batch with keys to be added.
+- **Decision 3 (prettier):** prettier --write was required on `ThemeToggle.tsx` and `SettingsExportSection.tsx` (they were not previously formatted).
+- **Forbidden actions not taken:** no merge, no push, no publish. `main` unchanged.
