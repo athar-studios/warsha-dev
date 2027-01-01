@@ -1,9 +1,8 @@
 // Tests for the Settings → Providers row (PLAN.md M8b).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import { ProviderRow, providerModes, type ProviderEntry } from './ProviderRow';
 
@@ -21,7 +20,7 @@ function renderRow(overrides: Partial<ProviderEntry> = {}, locale: 'ar' | 'en' =
   const onTest = vi.fn();
 
   render(
-    <LocaleProvider initialLocale={locale}>
+    <I18nProvider initialLocale={locale}>
       <ul>
         <ProviderRow
           {...provider}
@@ -32,7 +31,7 @@ function renderRow(overrides: Partial<ProviderEntry> = {}, locale: 'ar' | 'en' =
           onTest={onTest}
         />
       </ul>
-    </LocaleProvider>
+    </I18nProvider>
   );
 
   return { onModeChange, onToggle, onPinVersion, onTest };

@@ -1,9 +1,8 @@
 // Tests for the work-protection UI components (PLAN.md M14a).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import { PermissionModeChip } from './PermissionModeChip';
 import { SnapshotRestoreButton } from './SnapshotRestoreButton';
@@ -12,9 +11,9 @@ describe('PermissionModeChip', () => {
   it('cycles to the next permission mode on click', () => {
     const onChange = vi.fn();
     render(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PermissionModeChip mode="ask_for_risky" onChange={onChange} />
-      </LocaleProvider>
+      </I18nProvider>
     );
 
     fireEvent.click(screen.getByRole('button'));
@@ -25,9 +24,9 @@ describe('PermissionModeChip', () => {
   it('wraps from the last mode back to ask always', () => {
     const onChange = vi.fn();
     render(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PermissionModeChip mode="auto_inside_project" onChange={onChange} />
-      </LocaleProvider>
+      </I18nProvider>
     );
 
     fireEvent.click(screen.getByRole('button'));
@@ -37,9 +36,9 @@ describe('PermissionModeChip', () => {
 
   it('renders the mode label', () => {
     render(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PermissionModeChip mode="ask_always" onChange={() => undefined} />
-      </LocaleProvider>
+      </I18nProvider>
     );
 
     expect(screen.getByText('Ask always')).toBeInTheDocument();

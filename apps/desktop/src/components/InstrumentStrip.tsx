@@ -17,11 +17,9 @@
 // daemon's `null` into `0`, so `$4.20 / $0.00` would claim the budget is spent; that row says
 // `bench.no_ceiling` instead.
 import { type RunSummary, type Stage } from '@warsha/client';
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Lamp, MACHINE, Meter, StatusStrip } from '@warsha/ui';
 import React from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 /** What the project's budget is, as `client.getProjectBudget` reported it. */
 export interface BenchBudget {
@@ -78,7 +76,7 @@ function stageWord(stage: Stage | string | null | undefined, locale: Locale): st
 
 export function InstrumentStrip({ daemonOnline, run, gatesWaiting, budget }: InstrumentStripProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const spent = budget?.spentUsd ?? null;
   const total = budget?.totalUsd ?? null;

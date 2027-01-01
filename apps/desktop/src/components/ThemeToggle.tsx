@@ -16,10 +16,9 @@
 // The words are all `@warsha/i18n` (`theme.*`): the local `{ ar, en }` label tables and the
 // `translated === key ? fallback : translated` shim they needed are gone, so a missing key shows its own
 // name instead of turning into English copy inside an Arabic session.
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import React, { useCallback } from 'react';
 
-import { useDirection, useLocale } from '../i18n';
 import { THEME_PREFERENCES, type ThemePreference } from '../theme';
 
 /**
@@ -106,7 +105,7 @@ export interface ThemeToggleProps {
 
 export function ThemeToggle({ preference, onChange }: ThemeToggleProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   /**
    * Arrow keys move inside the group and wrap at both ends; in RTL they mean the opposite physical key,

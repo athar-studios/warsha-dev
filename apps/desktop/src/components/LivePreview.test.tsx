@@ -2,17 +2,16 @@
 // run/stop, pop-out, the pick-element flow, the error line and RTL.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import { LivePreview, elementMention, type LivePreviewProps } from './LivePreview';
 
 const PREVIEW_URL = 'http://127.0.0.1:5173';
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 function harness(overrides: Partial<LivePreviewProps> = {}): LivePreviewProps {
@@ -63,9 +62,9 @@ describe('LivePreview', () => {
 
     const running = harness({ url: PREVIEW_URL, status: 'running' });
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <LivePreview {...running} />
-      </LocaleProvider>
+      </I18nProvider>
     );
 
     fireEvent.click(screen.getByTestId('preview-stop-button'));
@@ -146,11 +145,11 @@ describe('LivePreview', () => {
     expect(screen.queryByTestId('live-preview-pick-overlay')).toBeNull();
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <LivePreview
           {...harness({ url: PREVIEW_URL, status: 'running', onElementClick: undefined })}
         />
-      </LocaleProvider>
+      </I18nProvider>
     );
     fireEvent.click(screen.getByTestId('preview-pick-element-button'));
     fireEvent.change(screen.getByTestId('live-preview-pick-input'), {
@@ -190,9 +189,9 @@ describe('LivePreview', () => {
     expect(view.container.querySelector('[data-warsha-lamp="waiting"]')).toBeNull();
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <LivePreview {...harness({ url: PREVIEW_URL, status: 'running' })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByText('running')).toBeInTheDocument();
     // A running preview is work in motion, so its lamp breathes; the yellow one is the gate queue alone.
@@ -200,9 +199,9 @@ describe('LivePreview', () => {
     expect(view.container.querySelector('[data-warsha-lamp="waiting"]')).toBeNull();
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <LivePreview {...harness({ url: PREVIEW_URL, status: 'error' })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByText('stopped with an error')).toBeInTheDocument();
   });

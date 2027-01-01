@@ -2,10 +2,9 @@
 // gate, the hand-off callback, the failure line and RTL.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import {
   HandoffDialog,
@@ -18,7 +17,7 @@ import {
 const REMOTE_URL = 'https://warsha.example.com';
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 function harness(overrides: Partial<HandoffDialogProps> = {}): HandoffDialogProps {
@@ -118,9 +117,9 @@ describe('HandoffDialog', () => {
     expect(props.onHandOff).not.toHaveBeenCalled();
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <HandoffDialog {...harness({ phase: 'applying', remoteUrl: REMOTE_URL })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('handoff-submit')).toBeDisabled();
     expect(screen.getByTestId('handoff-status')).toHaveTextContent(
@@ -208,9 +207,9 @@ describe('HandoffDialog', () => {
     expect(screen.getByTestId('handoff-remote-url')).toHaveFocus();
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <HandoffDialog {...harness({ open: false })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
 
     expect(opener).toHaveFocus();

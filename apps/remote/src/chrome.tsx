@@ -1,13 +1,12 @@
 // @warsha/remote — the bench's chrome: the row that names it, the strip that reports it, the nav that
 // moves around it (rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md).
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Badge, Button, ProgressBar, StatusPill, type StatusPillState } from '@warsha/ui/v3';
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 
 import { useRemote } from './bench';
 import { hasCeiling, money } from './format';
-import { useDirection, useLocale, useLocaleControl } from './i18n';
 import { stageWord } from './labels';
 import { endpointHost, type DaemonSession } from './session';
 
@@ -90,8 +89,8 @@ export function BrandMark() {
  */
 export function LanguageSwitch({ testIdPrefix = 'remote-language' }: { testIdPrefix?: string }) {
   const dir = useDirection();
-  const locale = useLocale();
-  const { setLocale } = useLocaleControl();
+  const { locale } = useLocale();
+  const { setLocale } = useLocale();
 
   const options: readonly { value: Locale; key: string }[] = [
     { value: 'ar', key: 'onboarding.lang_ar' },
@@ -146,7 +145,7 @@ export function LanguageSwitch({ testIdPrefix = 'remote-language' }: { testIdPre
 /** The top bar: the brand, the contextual identity, the language. */
 export function BenchTopbar() {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { project, run } = useRemote();
 
   return (
@@ -186,7 +185,7 @@ export function BenchTopbar() {
  */
 export function BenchStrip() {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { connection, run, budget, pendingGates, session } = useRemote();
 
   const daemonWord =
@@ -284,7 +283,7 @@ const NAV_ITEMS: readonly { to: string; key: string; end?: boolean; badge?: bool
  */
 export function BenchNav() {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { parkedGate } = useRemote();
   const waiting = parkedGate !== null ? 1 : 0;
 
@@ -359,7 +358,7 @@ export function ScreenTitle({ children }: { children: React.ReactNode }) {
 /** The session line the pairing plate and the settings plate both state (§7's permission state). */
 export function SessionLine({ session }: { session: DaemonSession }) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   return (
     <p
       dir={dir}

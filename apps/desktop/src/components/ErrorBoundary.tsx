@@ -12,7 +12,7 @@
 // catalogs: this card renders precisely when the app may be too broken to trust any provider
 // above it (locale, router, data), so the strings say everything in both of the product's
 // languages. The locale is read from storage at render — the boundary sits outside
-// `LocaleProvider`, so it must not depend on the React context.
+// `I18nProvider`, so it must not depend on the React context.
 // Styling follows the design system: `--warsha-*` tokens only, logical properties, RTL-safe.
 import { translate } from '@warsha/i18n/v3';
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';

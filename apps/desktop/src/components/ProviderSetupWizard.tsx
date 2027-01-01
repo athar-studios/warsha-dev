@@ -21,11 +21,9 @@
 //     (`Provider`, `Base URL`, `API key`, `Model`), the two buttons keep `Test connection` /
 //     `Save provider`, `Save` stays disabled until all three checks pass, and `onTest` still receives
 //     `(input, result)`.
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Field, Ledger, fieldControl } from '@warsha/ui';
 import React, { useState } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 export type OneClickProvider = 'open_router' | 'deep_seek' | 'kimi' | 'glm' | 'qwen' | 'custom';
 
@@ -158,7 +156,7 @@ export function ProviderSetupWizard({
   onSave,
 }: ProviderSetupWizardProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const [provider, setProvider] = useState<OneClickProvider>(initialProvider);
   const [url, setUrl] = useState<string>(defaultBaseUrls[initialProvider] ?? '');

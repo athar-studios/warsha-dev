@@ -16,10 +16,8 @@
 // Every word comes from `@warsha/i18n` (`routines.*`). The `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim are gone, so no Arabic screen can fall back into
 // English copy.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
-
-import { useDirection, useLocale } from '../i18n';
 
 export type RoutineState = 'idle' | 'running' | 'paused' | 'failed';
 
@@ -88,7 +86,7 @@ export interface RoutineRowProps {
 
 export function RoutineRow({ routine, onRun, onPause, onResume }: RoutineRowProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const run = () => onRun(routine.id);
   const pause = () => onPause(routine.id);

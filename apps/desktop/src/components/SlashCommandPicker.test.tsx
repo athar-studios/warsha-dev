@@ -1,11 +1,9 @@
 // Tests for the slash command picker (PLAN.md M18).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { translate } from '@warsha/i18n/v3';
+import { translate, I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import {
   filterSlashCommands,
@@ -14,7 +12,7 @@ import {
 } from './SlashCommandPicker';
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 const commands: SlashCommandItem[] = [

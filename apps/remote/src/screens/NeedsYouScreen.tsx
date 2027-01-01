@@ -1,7 +1,7 @@
 // The phone's primary screen — "what waits on me, and can I decide it in ten seconds"
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { Stage } from '@warsha/client';
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import {
   Banner,
   Button,
@@ -21,7 +21,6 @@ import { GatePlate } from '../GatePlate';
 import { gateWaitsOnOwner, useRemote, type BenchGate } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, hasCeiling, money, percent, shortId } from '../format';
-import { useDirection, useLocale } from '../i18n';
 import { gateStateWord, runStatusWord, stageWord } from '../labels';
 import { UnpairedScreen } from '../pairing';
 
@@ -58,7 +57,7 @@ function runStatusPill(status: string): StatusPillState {
 
 export function NeedsYouScreen() {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const {
     session,
     connection,

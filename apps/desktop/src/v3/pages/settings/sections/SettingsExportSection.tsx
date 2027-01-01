@@ -1,16 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Banner, Box, Button, Panel, Text } from '@warsha/ui';
 import React, { useState } from 'react';
-
-import { useDirection, useLocale } from '../../../../i18n';
 
 // Keys to export/import
 const SETTINGS_TO_EXPORT = ['app_mode', 'theme', 'onboarding_complete'];
 
 export function SettingsExportSection() {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const [exportedData, setExportedData] = useState<string>('');
   const [importError, setImportError] = useState<string | null>(null);
 

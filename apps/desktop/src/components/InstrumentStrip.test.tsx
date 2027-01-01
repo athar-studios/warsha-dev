@@ -7,10 +7,9 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import type { RunSummary, Stage } from '@warsha/client';
+import { I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import { InstrumentStrip } from './InstrumentStrip';
 
@@ -24,7 +23,7 @@ const BASE_RUN = {
 } as unknown as RunSummary;
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 function strip(run: RunSummary | null) {

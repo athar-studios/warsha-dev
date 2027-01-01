@@ -7,11 +7,11 @@
 // rewritten).
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { I18nProvider } from '@warsha/i18n/v3';
 import { BrowserRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import App from './App';
-import { LocaleProvider } from './i18n';
 import type { WarshaNativeBridge } from './session';
 import { SESSION, memoryStore, renderRemote, settle, stubApi } from './testkit';
 
@@ -319,11 +319,11 @@ describe('the address bar after a pairing hand-off', () => {
     const sessionStore = memoryStore();
 
     render(
-      <LocaleProvider initialLocale="ar" storage={memoryStore()}>
+      <I18nProvider initialLocale="ar">
         <BrowserRouter>
           <App store={sessionStore} themeStore={memoryStore()} api={stubApi()} />
         </BrowserRouter>
-      </LocaleProvider>
+      </I18nProvider>
     );
     await settle();
 

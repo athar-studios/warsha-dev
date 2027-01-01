@@ -2,15 +2,14 @@
 // and the deploy callback.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import { WebDeployButton } from './WebDeployButton';
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 describe('WebDeployButton', () => {
@@ -69,9 +68,9 @@ describe('WebDeployButton', () => {
     expect(onDeploy).toHaveBeenCalledTimes(1);
 
     rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <WebDeployButton disabled={false} status="error" onDeploy={onDeploy} />
-      </LocaleProvider>
+      </I18nProvider>
     );
 
     const failed = screen.getByTestId('web-deploy-button');
@@ -109,23 +108,23 @@ describe('WebDeployButton', () => {
     expect(screen.getByTestId('web-deploy-button')).toHaveTextContent('نشر إلى الويب');
 
     rerender(
-      <LocaleProvider initialLocale="ar">
+      <I18nProvider initialLocale="ar">
         <WebDeployButton disabled={false} status="deploying" onDeploy={() => undefined} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('web-deploy-button')).toHaveTextContent('جاري النشر…');
 
     rerender(
-      <LocaleProvider initialLocale="ar">
+      <I18nProvider initialLocale="ar">
         <WebDeployButton disabled={false} status="done" onDeploy={() => undefined} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('web-deploy-button')).toHaveTextContent('تم النشر');
 
     rerender(
-      <LocaleProvider initialLocale="ar">
+      <I18nProvider initialLocale="ar">
         <WebDeployButton disabled={false} status="error" onDeploy={() => undefined} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('web-deploy-button')).toHaveTextContent('فشل النشر');
     expect(screen.getByTestId('web-deploy-status')).toHaveTextContent(

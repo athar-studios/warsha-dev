@@ -18,11 +18,9 @@
 //
 // Every word is `@warsha/i18n` (`review_apply.*`): the local `{ ar, en }` table and the
 // `translated === key ? fallback` shim are gone.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Chip, DiffView, Ledger, Panel } from '@warsha/ui';
 import React, { useState } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 export type DiffKind = 'context' | 'added' | 'removed';
 
@@ -126,7 +124,7 @@ export function ReviewApplyPanel({
   runId,
 }: ReviewApplyPanelProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   // A conflict needs a decision, so it starts unchecked; everything else is the common case and starts
   // selected. The caller remounts with a `key` to reset.

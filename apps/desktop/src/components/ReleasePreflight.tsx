@@ -10,11 +10,9 @@
 //
 // Every word is `@warsha/i18n` (`status_strip.preflight.*`): the local `{ ar, en }` tables, the
 // `translated === key ? fallback` shim and the `locale === 'ar' ? … : …` count line are gone.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 import React from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 export type PreflightCheckStatus = 'pending' | 'pass' | 'fail';
 
@@ -75,7 +73,7 @@ export interface ReleasePreflightProps {
 
 export function ReleasePreflight({ checks, onRun, disabled }: ReleasePreflightProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const overall = overallPreflightStatus(checks);
   const overallLabel = translate(locale, `status_strip.preflight.overall.${overall}`, {});

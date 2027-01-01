@@ -13,10 +13,8 @@
 //     document's own direction;
 //   * every word comes from `@warsha/i18n` (`router.eco.*`, `eco.*`). The local `{ ar, en }` tables and
 //     the `translated === key ? fallback : translated` shim they needed are gone.
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';
-
-import { useDirection, useLocale } from '../i18n';
 
 /**
  * The state line the router decides on: `<power> · <network>`.
@@ -63,7 +61,7 @@ export function EcoModeToggle({
   reason,
 }: EcoModeToggleProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const title = translate(locale, 'router.eco.title', {});
   const hint = translate(locale, 'router.eco.hint', {});

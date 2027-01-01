@@ -18,11 +18,9 @@
 //     green is a handoff nobody with a colour-vision deficiency can read (§9);
 //   * the URL is machine data: `dir="ltr"`, `translate="no"`, mono, isolated inside an Arabic paragraph
 //     (§11), and its hint node is what `aria-describedby` points at, invalid or not (§7).
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
 import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 /**
  * Mirrors `HandoffState::label()` in `crates/warsha-pipeline/src/handoff.rs`, so the `state` tag of the
@@ -95,7 +93,7 @@ export function HandoffDialog({
   remoteUrl,
 }: HandoffDialogProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
   // The control that had focus before the dialog opened. Focus goes back to it when the dialog leaves,
   // which is what keeps a keyboard owner where they were (§9, AUDIT-1 §4.2).

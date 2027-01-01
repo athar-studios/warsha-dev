@@ -44,6 +44,7 @@ import {
   createClient,
   subscribeEvents,
 } from '@warsha/client';
+import { useLocale, type Locale } from '@warsha/i18n/v3';
 import React, {
   createContext,
   useCallback,
@@ -54,7 +55,6 @@ import React, {
   useState,
 } from 'react';
 
-import { useLocale, type Locale } from './i18n';
 import { eventStreamUrl, safeMessage, type DaemonSession, type PairingFailure } from './session';
 
 /** What a list the bench reads can be doing. §7: each of these has its own words on screen. */
@@ -366,7 +366,7 @@ export function RemoteProvider({
   api: apiOverride,
   openEvents = subscribeEvents,
 }: RemoteProviderProps) {
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const api = useMemo<BenchApi | null>(() => {
     if (apiOverride !== undefined) return apiOverride;

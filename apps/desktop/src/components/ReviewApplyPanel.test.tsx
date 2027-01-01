@@ -2,10 +2,9 @@
 // per-file diff, Apply all / Apply selected, the backup notice and RTL.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import {
   MAX_DIFF_LINES,
@@ -27,7 +26,7 @@ const files: HandoffChangedFile[] = [
 ];
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 function harness(overrides: Partial<ReviewApplyPanelProps> = {}): ReviewApplyPanelProps {
@@ -137,9 +136,9 @@ describe('ReviewApplyPanel', () => {
     expect(notice).toHaveTextContent('run-1');
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <ReviewApplyPanel {...harness({ ownerWins: false })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     const remoteWins = screen.getByTestId('review-apply-conflict-policy');
     expect(remoteWins).toHaveAttribute('data-owner-wins', 'false');
@@ -160,9 +159,9 @@ describe('ReviewApplyPanel', () => {
     expect(props.onApply).not.toHaveBeenCalled();
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <ReviewApplyPanel {...harness({ files: [] })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('review-apply-empty')).toHaveTextContent('No changes to apply');
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);

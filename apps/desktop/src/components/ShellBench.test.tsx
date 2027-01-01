@@ -4,10 +4,9 @@
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { type RunSummary } from '@warsha/client';
+import { I18nProvider } from '@warsha/i18n/v3';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import { InstrumentStrip } from './InstrumentStrip';
 
@@ -21,11 +20,7 @@ const run = {
 } as unknown as RunSummary;
 
 function renderIn(locale: 'ar' | 'en', node: React.ReactElement) {
-  return render(
-    <LocaleProvider initialLocale={locale} storage={null}>
-      {node}
-    </LocaleProvider>
-  );
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 describe('InstrumentStrip', () => {

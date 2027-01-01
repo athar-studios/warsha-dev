@@ -19,11 +19,9 @@
 //
 // Every word comes from `@warsha/i18n` (`backend_kit.*`): the `{ ar, en }` copy table and the
 // `translated === key ? fallback : translated` shim are gone.
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Chip, radioActivation, Text } from '@warsha/ui';
 import React, { useCallback } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 /** The backend the project points at (serde `snake_case` of `BackendKind`). */
 export type BackendKind = 'pocket_base' | 'supabase';
@@ -177,7 +175,7 @@ export function BackendKitPanel({
   onExport,
 }: BackendKitPanelProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const title = translate(locale, 'backend_kit.title', {});
   const exportable = canExport(tables) && !exportBlockedReason;

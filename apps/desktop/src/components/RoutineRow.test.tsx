@@ -1,9 +1,8 @@
 // Tests for the Simple mode routine row (PLAN.md M8b).
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import { RoutineRow, routineActions, type Routine } from './RoutineRow';
 
@@ -21,7 +20,7 @@ function renderRow(overrides: Partial<Routine> = {}, locale: 'ar' | 'en' = 'en')
   const onResume = vi.fn();
 
   render(
-    <LocaleProvider initialLocale={locale}>
+    <I18nProvider initialLocale={locale}>
       <ul>
         <RoutineRow
           routine={{ ...routine, ...overrides }}
@@ -30,7 +29,7 @@ function renderRow(overrides: Partial<Routine> = {}, locale: 'ar' | 'en' = 'en')
           onResume={onResume}
         />
       </ul>
-    </LocaleProvider>
+    </I18nProvider>
   );
 
   return { onRun, onPause, onResume };

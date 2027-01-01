@@ -2,10 +2,9 @@
 // the disabled rules that follow `status`, the pick toggle and RTL.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import {
   PreviewToolbar,
@@ -15,7 +14,7 @@ import {
 } from './PreviewToolbar';
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 function harness(overrides: Partial<PreviewToolbarProps> = {}): PreviewToolbarProps {
@@ -58,9 +57,9 @@ describe('PreviewToolbar', () => {
     );
 
     idleView.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PreviewToolbar {...harness({ status: 'running' })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('preview-run-button')).toBeDisabled();
     expect(screen.getByTestId('preview-run-button').getAttribute('title')).toBe(
@@ -70,9 +69,9 @@ describe('PreviewToolbar', () => {
 
     // A dead or stopped preview is restartable, so Run comes back.
     idleView.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PreviewToolbar {...harness({ status: 'error' })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('preview-run-button')).toBeEnabled();
   });
@@ -91,16 +90,16 @@ describe('PreviewToolbar', () => {
     expect(stopped.onPopOut).toHaveBeenCalledTimes(1);
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PreviewToolbar {...harness({ status: 'idle' })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('preview-pop-out-button')).toBeDisabled();
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PreviewToolbar {...harness({ status: 'error' })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('preview-pop-out-button')).toBeDisabled();
   });
@@ -116,9 +115,9 @@ describe('PreviewToolbar', () => {
     expect(off.onPickElement).toHaveBeenCalledTimes(1);
 
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PreviewToolbar {...harness({ status: 'running', picking: true })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     const picking = screen.getByTestId('preview-pick-element-button');
     expect(picking).toHaveAttribute('aria-pressed', 'true');
@@ -146,9 +145,9 @@ describe('PreviewToolbar', () => {
 
     // While running, the first live control is Stop, and `Run` becomes the pressed-off one.
     view.rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <PreviewToolbar {...harness({ status: 'running' })} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('preview-stop-button')).toHaveAttribute('tabIndex', '0');
     expect(screen.getByTestId('preview-run-button')).toHaveAttribute('tabIndex', '-1');

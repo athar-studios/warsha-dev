@@ -1,12 +1,11 @@
 // @warsha/remote — the pairing plate: the bench's permission state (docs/design/REDESIGN.md §7).
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Card, TextField } from '@warsha/ui/v3';
 import React, { useCallback, useId, useState } from 'react';
 
 import { useRemote } from './bench';
 import { ScreenTitle } from './chrome';
-import { useDirection, useLocale } from './i18n';
 import type { PairingFailure } from './session';
 
 /** The catalog key that names why a link was refused. */
@@ -36,7 +35,7 @@ export interface PairingPlateProps {
 /** The pairing form. `useRemote().pair` answers whether the link became a session. */
 export function PairingPlate({ title, className = '' }: PairingPlateProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { pair } = useRemote();
   const [link, setLink] = useState('');
   const [refused, setRefused] = useState<PairingFailure | null>(null);

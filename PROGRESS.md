@@ -1,3 +1,11 @@
+## Round — context hooks (LocaleProvider/useLocale/useDirection/useLocaleControl) move to v3; wrappers shrink to readStoredLocale/applyLocale (watchdog-1152-end, 2027-01-01)
+
+- **Hook batch:** all call sites importing `LocaleProvider`, `useLocale`, `useDirection`, `useLocaleControl` from the desktop/remote wrappers now use the v3 package. `LocaleProvider` → `I18nProvider`; `const locale = useLocale()` → `const { locale } = useLocale()`; `useLocaleControl()`'s `setLocale` comes from v3 `useLocale()`. Duplicate v3 imports merged per file; `storage={...}` props (ShellBench.test, App.test) removed; remote testkit's `renderRemote` routes storage via `setLocaleStorageForTesting(localeStore)` so the `warsha.locale` assertions still hold.
+- **Wrapper shrink:** `apps/desktop/src/i18n.ts` and `apps/remote/src/i18n.ts` no longer export the hooks/context (`LocaleProvider`, `useLocale`, `useDirection`, `useLocaleControl`, `LocaleContext`, `LocaleProviderProps`). They keep `readStoredLocale` (raw `window.localStorage`, never the test mock), `applyLocale` re-export, and the `Locale` type re-export.
+- **Behavior deltas to note (documented):** v3 `I18nProvider` persists the initial locale to storage on mount (writeStoredLocale effect) and defaults `initialLocale` to the stored choice; the wrapper did not persist on mount and defaulted to `'ar'`. All call sites passed `initialLocale` explicitly; test fixtures were adapted (remote testkit via `setLocaleStorageForTesting`).
+- **Verification:** desktop typecheck EXIT 0; eslint EXIT 0; remote typecheck EXIT 0; eslint EXIT 0; prettier clean; arch 5 rules 0 violations; desktop **112 files / 1106 tests green**; remote **17 files / 234 tests green**; i18n **2 files / 69 tests green**.
+- **Not touched:** unrelated dirty files. No merge, no push, no publish.
+
 ## Round — remote call sites move from compat t() to v3-native translate(); remote wrapper drops t (watchdog-1138-end, 2027-01-01)
 
 - **Remote batch:** all `t(key, vars, locale)` call sites in `apps/remote/src` (App.tsx, GatePlate.tsx, chrome.tsx, labels.ts, pairing.tsx, 5 screens, gatePlate.test.tsx) converted to v3-native `translate(locale, key, vars)` from `@warsha/i18n/v3`. Behavior-identical (remote wrapper `t` was exactly `translate(locale, key, values)`).

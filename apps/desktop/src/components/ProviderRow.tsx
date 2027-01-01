@@ -16,11 +16,9 @@
 // screen of six identical controls otherwise announces "combobox, combobox, combobox" to a screen
 // reader. The `<select>` and the checkbox keep their native roles so the keyboard and the platform's own
 // switch semantics come free.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Lamp } from '@warsha/ui';
 import React from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 export type ProviderMode = 'off' | 'notify' | 'auto';
 
@@ -67,7 +65,7 @@ export function ProviderRow({
   onTest,
 }: ProviderRowProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   /** `<control label> — <provider>`, so each of the row's three controls names what it belongs to. */
   const withName = (text: string): string => `${text} — ${name}`;

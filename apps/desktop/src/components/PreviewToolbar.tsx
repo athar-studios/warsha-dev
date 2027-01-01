@@ -13,11 +13,9 @@
 //     signal lamp means "this needs the owner's hand" and nothing else does (§1);
 //   * every word, hint and blocked reason comes from `@warsha/i18n` (`live_preview.*`). The `{ ar, en }`
 //     tables and the `translated === key ? fallback : translated` shim are gone.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button } from '@warsha/ui';
 import React, { useCallback } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 /** Lifecycle of the previewed dev server, as the caller knows it. */
 export type PreviewStatus = 'idle' | 'running' | 'stopped' | 'error';
@@ -94,7 +92,7 @@ export function PreviewToolbar({
   picking,
 }: PreviewToolbarProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const disabled = previewToolbarDisabled(status);
   const groupLabel = translate(locale, 'live_preview.toolbar', {});
 

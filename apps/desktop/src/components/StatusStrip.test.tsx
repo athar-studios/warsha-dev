@@ -2,10 +2,9 @@
 // RTL direction and the rule that gates the deploy button.
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { I18nProvider } from '@warsha/i18n/v3';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import { LocaleProvider } from '../i18n';
 
 import {
   StatusStrip,
@@ -19,7 +18,7 @@ import {
 import { WebDeployButton } from './WebDeployButton';
 
 function renderIn(locale: 'ar' | 'en', node: ReactElement) {
-  return render(<LocaleProvider initialLocale={locale}>{node}</LocaleProvider>);
+  return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
 }
 
 function withStatus(status: StageStatus): DeliveryStage[] {
@@ -153,9 +152,9 @@ describe('StatusStrip', () => {
     );
 
     rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <StatusStrip stages={[{ name: 'code_checks', status: 'pass' }]} />
-      </LocaleProvider>
+      </I18nProvider>
     );
 
     expect(screen.getByTestId('status-strip-stage-code_checks')).toHaveAttribute(
@@ -192,16 +191,16 @@ describe('deploy gate', () => {
       { name: 'store_ready', status: 'pending' },
     ];
     rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <Harness stages={halfGreen} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('web-deploy-button')).toBeDisabled();
 
     rerender(
-      <LocaleProvider initialLocale="en">
+      <I18nProvider initialLocale="en">
         <Harness stages={withStatus('pass')} />
-      </LocaleProvider>
+      </I18nProvider>
     );
     expect(screen.getByTestId('web-deploy-button')).toBeEnabled();
 

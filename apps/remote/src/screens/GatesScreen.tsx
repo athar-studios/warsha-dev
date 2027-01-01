@@ -1,7 +1,7 @@
 // The gates ledger — the owner's queue read whole, not only the top of it.
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { Stage } from '@warsha/client';
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import {
   Banner,
   Button,
@@ -19,7 +19,6 @@ import { GatePlate } from '../GatePlate';
 import { gateWaitsOnOwner, useRemote, type BenchGate } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { shortId } from '../format';
-import { useDirection, useLocale } from '../i18n';
 import { gateStateWord, stageWord } from '../labels';
 import { UnpairedScreen } from '../pairing';
 
@@ -38,7 +37,7 @@ function gateRowStatus(gate: BenchGate, runStage: Stage | null): StatusPillState
 
 export function GatesScreen() {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { gates, pendingGates, gatesState, run, reloadGates, decision, session } = useRemote();
   const [selectedStage, setSelectedStage] = useState<Stage | null>(null);
 

@@ -5,9 +5,7 @@
 // The bench reading (§1, §9): where a model runs is a *fact about the machine*, not something waiting on
 // the owner, so it takes a rule and a glyph rather than the signal yellow. The word is the accessible
 // channel; the dot is the second one. Every word is `@warsha/i18n` (`router.kind.*`).
-import { translate, type Locale } from '@warsha/i18n/v3';
-
-import { useDirection, useLocale } from '../i18n';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 
 export type TargetKind = 'local' | 'cloud';
 
@@ -35,7 +33,7 @@ export interface LocalCloudBadgeProps {
 
 export function LocalCloudBadge({ kind, targetName, model }: LocalCloudBadgeProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const label = targetKindLabel(kind, locale);
   const hint = targetKindHint(kind, locale);

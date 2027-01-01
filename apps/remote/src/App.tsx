@@ -15,13 +15,12 @@
 // `t('nav.settings') || 'Settings'` and a `translate(locale, 'nav.dashboard', {}) || 'Dashboard'`, and the
 // fallbacks are gone — a missing key is a failing catalog test, not English appearing inside Arabic.
 import type { ProjectId, RunId } from '@warsha/client';
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Route, Routes, useSearchParams } from 'react-router-dom';
 
 import { RemoteProvider, useRemote, type BenchApi, type EventStreamOpener } from './bench';
 import { BenchNav, BenchStrip, BenchTopbar } from './chrome';
-import { useDirection, useLocale } from './i18n';
 import { GatesScreen } from './screens/GatesScreen';
 import { NeedsYouScreen } from './screens/NeedsYouScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
@@ -193,7 +192,7 @@ export interface AppProps {
 
 function Bench({ initialSession, store, api, openEvents }: AppProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { session, pair, unpair } = useSessionController(initialSession, store);
 
   // The URL is the owner's choice, read once: `?project=` and `?run=` are honored by the provider as soon

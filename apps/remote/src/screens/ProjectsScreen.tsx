@@ -1,6 +1,6 @@
 // The projects ledger — rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
 import type { CostEstimate } from '@warsha/client';
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import {
   Banner,
   Button,
@@ -17,12 +17,11 @@ import { Link } from 'react-router-dom';
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { clock, money, shortId } from '../format';
-import { useDirection, useLocale } from '../i18n';
 import { UnpairedScreen } from '../pairing';
 
 export function ProjectsScreen() {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const {
     projects,
     projectsState,

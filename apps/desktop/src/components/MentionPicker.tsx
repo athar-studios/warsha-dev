@@ -13,11 +13,9 @@
 // focus through the list with `Home`/`End` jumping to the ends; `Escape` closes the popover through
 // `onClose` and the composer keeps what was typed. An empty filter says so in its own line rather than
 // showing a list of nothing.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Ledger } from '@warsha/ui';
 import React, { useCallback, useRef } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 /** Every mention kind, in the order the picker lists them. */
 export const mentionKinds = ['file', 'folder', 'codebase', 'terminal', 'web', 'docs'] as const;
@@ -68,7 +66,7 @@ const TOKEN_STYLE: React.CSSProperties = {
 
 export function MentionPicker({ onSelect, query = '', onClose }: MentionPickerProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const plateRef = useRef<HTMLDivElement>(null);
 
   const title = translate(locale, 'agent_workflow.mention.title', {});

@@ -1,12 +1,11 @@
 // @warsha/remote — one gate, as the phone shows it: the card that asks, and the record it leaves.
 // Rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md and §5.5-a (approve-only; run-ending controls absent until KEEL K1+K2).
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Banner, Button, Card, StatusPill } from '@warsha/ui/v3';
 import React from 'react';
 
 import { gateWaitsOnOwner, useRemote, type BenchGate } from './bench';
 import { Machine } from './chrome';
-import { useDirection, useLocale } from './i18n';
 import { gateRecordNote, gateRecordWord, gateStateWord, stageWord } from './labels';
 
 /**
@@ -14,7 +13,7 @@ import { gateRecordNote, gateRecordWord, gateStateWord, stageWord } from './labe
  */
 function UnreachedGate({ gate, sourceKey }: { gate: BenchGate; sourceKey: string }) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { run } = useRemote();
 
   return (
@@ -45,7 +44,7 @@ function UnreachedGate({ gate, sourceKey }: { gate: BenchGate; sourceKey: string
 
 export function GatePlate({ gate }: { gate: BenchGate }) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const { decide, decision, gatesSource, run } = useRemote();
 
   const inFlight = decision.stage === gate.stage;

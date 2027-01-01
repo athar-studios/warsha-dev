@@ -10,11 +10,9 @@
 //
 // Keyboard (§9): the rows are real buttons, arrows and `Home`/`End` move focus inside the open list,
 // `Escape` hands the popover back to the caller through `onClose`.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Ledger } from '@warsha/ui';
 import React, { useCallback, useRef } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 /** One command the composer can offer. */
 export interface SlashCommandItem {
@@ -77,7 +75,7 @@ export function SlashCommandPicker({
   onClose,
 }: SlashCommandPickerProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
   const plateRef = useRef<HTMLDivElement>(null);
 
   const title = translate(locale, 'agent_workflow.slash.title', {});

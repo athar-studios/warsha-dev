@@ -25,6 +25,7 @@ import type {
   Stage,
   WarshaEvent,
 } from '@warsha/client';
+import { I18nProvider, setLocaleStorageForTesting, type Locale } from '@warsha/i18n/v3';
 import React from 'react';
 import { MemoryRouter, BrowserRouter } from 'react-router-dom';
 
@@ -36,7 +37,6 @@ import {
   type EventStreamOpenOptions,
   type EventStreamOpener,
 } from './bench';
-import { LocaleProvider, type Locale } from './i18n';
 import type { DaemonSession } from './session';
 import type { ThemePreference } from './theme';
 
@@ -518,11 +518,8 @@ export function renderRemote(options: RemoteRenderOptions = {}): RemoteRenderRes
       <MemoryRouter initialEntries={[options.route ?? '/']}>{app}</MemoryRouter>
     );
 
-  render(
-    <LocaleProvider initialLocale={options.locale ?? 'ar'} storage={localeStore}>
-      {routed}
-    </LocaleProvider>
-  );
+  setLocaleStorageForTesting(localeStore);
+  render(<I18nProvider initialLocale={options.locale ?? 'ar'}>{routed}</I18nProvider>);
 
   return { api, calls: callsOf(api), localeStore, themeStore, sessionStore };
 }

@@ -1,12 +1,11 @@
 // The settings entry point on the phone, rebuilt on @warsha/ui/v3 per DESIGN_SYSTEM_V3.md.
-import { translate, type Locale } from '@warsha/i18n/v3';
+import { translate, type Locale, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Banner, Button, Card, KeyValue, ListRow, Skeleton, StatusPill } from '@warsha/ui/v3';
 import React, { useCallback, useRef, useState } from 'react';
 
 import { useRemote } from '../bench';
 import { Machine, ScreenTitle } from '../chrome';
 import { shortId } from '../format';
-import { useDirection, useLocale, useLocaleControl } from '../i18n';
 import { PairingPlate } from '../pairing';
 import { THEME_PREFERENCES, useTheme, type ThemePreference } from '../theme';
 
@@ -18,8 +17,8 @@ const LOCALES: readonly Locale[] = ['ar', 'en'];
 
 export function SettingsScreen() {
   const dir = useDirection();
-  const locale = useLocale();
-  const { setLocale } = useLocaleControl();
+  const { locale } = useLocale();
+  const { setLocale } = useLocale();
   const { preference, setPreference } = useTheme();
   const {
     session,

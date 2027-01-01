@@ -9,10 +9,8 @@
 // `prefers-reduced-motion`. There is no spinner to animate and no colour-only signal: the status line
 // beside the button repeats the state in words inside a `role="status"` region, so the owner is told, not
 // shown. Every word is `@warsha/i18n` (`status_strip.deploy.*`).
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Lamp, type LampState } from '@warsha/ui';
-
-import { useDirection, useLocale } from '../i18n';
 
 export type DeployStatus = 'idle' | 'deploying' | 'done' | 'error';
 
@@ -41,7 +39,7 @@ export interface WebDeployButtonProps {
 
 export function WebDeployButton({ disabled, onDeploy, status }: WebDeployButtonProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   // A second click while deploying would queue a second deploy, so the busy state disables the button on
   // top of what the caller asked for.

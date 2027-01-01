@@ -21,11 +21,9 @@
 // no click inside it can be captured here. The toggle therefore asks for the selector the owner pointed
 // at, and a postMessage bridge inside the previewed app is what removes the paste step (the wire format is
 // documented in docs/src/live-preview.md).
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Button, Chip, Lamp } from '@warsha/ui';
 import { useState, type FormEvent } from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 import { PreviewToolbar, type PreviewStatus } from './PreviewToolbar';
 
@@ -71,7 +69,7 @@ export interface LivePreviewProps {
 
 export function LivePreview({ onElementClick, onRun, onStop, status, url }: LivePreviewProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   const [pickRequested, setPickRequested] = useState(false);
   const [selectorDraft, setSelectorDraft] = useState('');

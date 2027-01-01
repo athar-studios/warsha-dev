@@ -12,11 +12,9 @@
 //
 // Every word is `@warsha/i18n` (`status_strip.*`): the local `{ ar, en }` tables and the
 // `translated === key ? fallback : translated` shim they needed are gone.
-import { translate } from '@warsha/i18n/v3';
+import { translate, useDirection, useLocale } from '@warsha/i18n/v3';
 import { Lamp, type LampState } from '@warsha/ui';
 import React from 'react';
-
-import { useDirection, useLocale } from '../i18n';
 
 export type StageStatus = 'pending' | 'running' | 'pass' | 'fail';
 
@@ -83,7 +81,7 @@ export interface StatusStripProps {
 
 export function StatusStrip({ stages }: StatusStripProps) {
   const dir = useDirection();
-  const locale = useLocale();
+  const { locale } = useLocale();
 
   // In RTL the flow runs right-to-left, so the separator has to point the other way.
   const arrow = dir === 'rtl' ? '←' : '→';
