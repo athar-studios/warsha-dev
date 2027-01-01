@@ -11966,7 +11966,7 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 
 ## Round — watchdog-1536-end: desktop chrome layer token substitution (2027-01-01)
 
-- **Smallest safe group:** `apps/desktop/src/index.css` `.bench-topbar` `z-index: 100` → `var(--warsha-layer-chrome)`, whose declared value is 100. The rule is the sticky top chrome, matching the token semantics. No layer ordering or visible behavior changed.
-- **Deferred:** `bench-skip` 200 remains literal because it is a skip-link accessibility overlay, not a banner layer despite equal numeric values. Other production z-index values and remaining literals have no confirmed exact semantic token match; breakpoint/test/e2e/story/reset findings remain untouched. No new tokens or snapshots.
-- **Measured result:** full scan 284 → 283; `apps/desktop/src/index.css` 12 → 11; scoped v3 scan remains 7.
-- **Verification:** `node scripts/check-ds-v3.mjs --self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token suite passed (61/61); `git diff --check` passed. Full scan measured 283, target file 11, scoped v3 scan 7 (exit 1 from remaining findings). No merge/push/publish; unrelated dirty files left unchanged.
+- **Smallest safe group:** `apps/desktop/src/index.css` `.bench-topbar` `z-index: 100` → `var(--warsha-layer-chrome)`, whose value is 100 and whose chrome role matches the sticky topbar. No layer order or visible behavior changed.
+- **Deferred:** the numeric matches `bench-skip: 200` / `--warsha-layer-banner`, bell popover 150 / `--warsha-layer-sheet`, and HandoffDialog 50 / `--warsha-layer-popover` were rejected: the token names describe different roles than a skip-link, bell popover, and modal scrim/host respectively. Other literals and infrastructure findings remain unchanged. No new tokens or snapshots.
+- **Measured result:** full scan 284 → 283; desktop `index.css` 12 → 11; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token tests passed (61/61); `git diff --check` passed. Full scan 283, `index.css` 11, scoped v3 scan 7 (exit 1 for remaining findings). No merge/push/publish; unrelated dirty files left unchanged.
