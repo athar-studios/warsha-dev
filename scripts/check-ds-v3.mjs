@@ -8,7 +8,9 @@
 //   - numeric zIndex (zIndex: \d+)
 //   - !important
 //
-// in .ts/.tsx/.css under the given paths, EXCEPT packages/ui/src/v3/tokens/**.
+// in .ts/.tsx/.css under the given paths, EXCEPT the token source files where the literal
+// values live by definition: packages/ui/src/v3/tokens/**, packages/ui/src/tokens/**,
+// apps/website/tokens.css.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,9 +49,16 @@ const RULES = [
   },
 ];
 
+/** Token sources are exempt: a token definition is the one place a literal belongs (DS v3 §2.6). */
+const EXEMPT_TOKEN_DIRS = ['packages/ui/src/v3/tokens/', 'packages/ui/src/tokens/'];
+const EXEMPT_TOKEN_FILES = ['apps/website/tokens.css'];
+
 function isExempt(filePath) {
   const norm = filePath.replace(/\\/g, '/');
-  return norm.includes('packages/ui/src/v3/tokens');
+  return (
+    EXEMPT_TOKEN_DIRS.some((dir) => norm.includes(dir)) ||
+    EXEMPT_TOKEN_FILES.some((file) => norm.endsWith(file))
+  );
 }
 
 function stripComments(source) {
@@ -159,6 +168,15 @@ export function selfTest() {
       ':root { --w-bg: #f6f4ef; --w-space-4: 16px; margin-left: 0; zIndex: 10; !important }'
     );
 
+    // The legacy token source directory is exempt the same way.
+    const legacyDir = path.join(tmpDir, 'packages/ui/src/tokens');
+    fs.mkdirSync(legacyDir, { recursive: true });
+    fs.writeFileSync(path.join(legacyDir, 'spacing.ts'), "export const spacing = { 4: '16px' };");
+
+    // The website token sheet is a token source too.
+    fs.mkdirSync(path.join(tmpDir, 'apps/website'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'apps/website/tokens.css'), ':root { --site-ink: #101010; }');
+
     // Clean file should not trigger
     const cleanFile = path.join(tmpDir, 'clean.tsx');
     fs.writeFileSync(
@@ -181,7 +199,12 @@ export function selfTest() {
     const violations = checkPaths([tmpDir]);
 
     // Verify exempt files had 0 violations
-    const exemptViolations = violations.filter((v) => v.file.includes('tokens.css'));
+    const exemptViolations = violations.filter(
+      (v) =>
+        v.file.includes('packages/ui/src/v3/tokens') ||
+        v.file.includes('packages/ui/src/tokens') ||
+        v.file.endsWith('apps/website/tokens.css')
+    );
     if (exemptViolations.length > 0) {
       console.error('self-test failed: exempt tokens directory triggered violations:', exemptViolations);
       return 1;
