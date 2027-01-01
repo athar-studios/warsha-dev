@@ -11970,3 +11970,10 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Deferred:** the numeric matches `bench-skip: 200` / `--warsha-layer-banner`, bell popover 150 / `--warsha-layer-sheet`, and HandoffDialog 50 / `--warsha-layer-popover` were rejected: the token names describe different roles than a skip-link, bell popover, and modal scrim/host respectively. Other literals and infrastructure findings remain unchanged. No new tokens or snapshots.
 - **Measured result:** full scan 284 → 283; desktop `index.css` 12 → 11; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token tests passed (61/61); `git diff --check` passed. Full scan 283, `index.css` 11, scoped v3 scan 7 (exit 1 for remaining findings). No merge/push/publish; unrelated dirty files left unchanged.
+
+## Round — watchdog-1606-end: segmented gap token substitution (2027-01-01)
+
+- **Smallest safe group:** `.seg` in `apps/website/style.css`: `gap: 2px` → `var(--w-space-0-5)` (`2px`), an exact spacing token match. This does not alter computed layout or snapshots.
+- **Deferred:** other 2px spacing literals remain pending review of component semantics; exact numeric equality alone is not treated as sufficient. All remaining dimensions/colors/breakpoints and test/e2e/story/reset/z-index findings are untouched. No token definitions added and no snapshots/baselines updated.
+- **Measured result:** `apps/website/style.css` 229 → 228; full scan 283 → 282; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token suite passed (61/61); `git diff --check` passed. Full scan 282, website file 228, scoped v3 7 (exit 1 for remaining findings). No merge/push/publish; unrelated dirty files left unchanged.

@@ -4764,3 +4764,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** `.bench-skip` 200 is a focus skip-link accessibility overlay, not a banner layer. Bell popover 150 and HandoffDialog root 50 have numeric matches to sheet/popover tokens, but those token names describe different layers than these specific roles, so they remain literal. Other literals and infrastructure findings remain unchanged; no tokens added or snapshots changed.
 - **Measured:** full scan 284 → 283; desktop `index.css` 12 → 11; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8/0); token suite passed (61/61); `git diff --check` passed. Full scan 283, `index.css` 11, scoped v3 7 (expected exit 1 for remaining hits). No merge, push or publish; unrelated dirty files remain untouched.
+
+## 2027-01-01 — watchdog-1606-end: segmented spacing token
+
+- **Decision:** `.seg` uses `gap: 2px`; convert to existing `--w-space-0-5: 2px`, which directly represents a small spacing interval. Keep its computed result unchanged.
+- **Deferred:** do not bulk-replace remaining 2px declarations unless the property and component role match spacing; retain other dimensional/line/border literals, breakpoints, test/e2e/story/reset data and production stacking findings. No token definitions or snapshot updates.
+- **Measured:** website `style.css` 229 → 228; full scan 283 → 282; scoped v3 scan remains 7.
+- **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan 282, website 228, scoped v3 7 (expected exit 1 from remaining findings). No merge, push or publish; unrelated dirty files untouched.

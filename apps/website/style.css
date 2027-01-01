@@ -345,7 +345,7 @@ bdi.ltr {
 .seg {
   display: inline-flex;
   padding: 3px;
-  gap: 2px;
+  gap: var(--w-space-0-5);
   background: var(--w-sunken);
   border: var(--w-border-width) solid var(--w-line);
   border-radius: var(--w-radius-full);
