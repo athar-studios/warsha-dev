@@ -4792,3 +4792,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** remaining literals, resets, breakpoints, test/e2e/story values, and documented stacking findings stay unchanged. No new tokens and no snapshots/baselines.
 - **Measured:** full scan 280; website `style.css` 226; scoped v3 scan 7.
 - **Verification:** self-test passed; policy passed (8/0); token tests passed (61/61); `git diff --check` passed. Full and scoped scans retain known findings (exit 1). No merge, push or publish.
+
+## 2027-01-02 — watchdog-0822-end: activate client live-daemon test gate
+
+- **Decision:** use the already-built local `warshad` binary to activate the three conditional client tests documented in watchdog-1007. This is test-only verification, requires no owner decision, source change, dependency install, or build.
+- **Result:** `packages/client/src/live-daemon.test.ts` passed 3/3; the binary was addressed by absolute path. No snapshots updated and no UI changes.
+- **Deferred:** other test/device steps that require a new build, hardware, or owner input remain deferred.
+- **Verification:** live suite passed (1 file, 3 tests); `pnpm policy` passed (8/0); `git diff --check` passed. No merge, push or publish.

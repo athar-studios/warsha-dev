@@ -11997,3 +11997,10 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Review outcome:** current scan measured 226 hits in `apps/website/style.css`, 280 across `apps packages`, and 7 in the scoped v3 paths. Reviewed exact token-value coincidences; remaining matches are not the same semantic role (e.g. font sizes used as dimensions or values present only in the checker-excluded package tokens). No CSS candidate meets the strict requirement.
 - **Deferred:** retain all remaining literals, resets, breakpoints, e2e/test/story data, and stacking values; no tokens or snapshots changed.
 - **Verification:** `check-ds-v3 --self-test` passed; `pnpm policy` passed (8/0); token tests passed (61/61) using Vitest 2.1.9 from the shared dependency install; `git diff --check` passed. Full scan 280, website 226, scoped v3 7 (exit 1 for remaining findings). No merge/push/publish.
+
+## Round — watchdog-0822-end: activate conditional live-daemon tests (2027-01-02)
+
+- **Selected deferred item:** watchdog-1007 documented three client live-daemon tests that skip unless `WARSHA_LIVE_DAEMON_BIN` names a built daemon. A prebuilt `/home/moe/Downloads/Warsha/target/debug/warshad` was available, so no source or test changes were needed.
+- **Action/result:** ran `packages/client/src/live-daemon.test.ts` with the absolute binary path; all 3 tests passed, covering separate RPC/events listeners, event delivery parity, and RPC-only handshake refusal. No build, install, visual change, token change, or snapshot update.
+- **Deferred:** all remaining test items requiring a fresh build or external device/owner decision remain as previously recorded.
+- **Verification:** live suite 1 file / 3 tests passed; `check-ds-v3 --self-test` passed; `pnpm policy` passed (8/0); `git diff --check` passed. No merge/push/publish.
