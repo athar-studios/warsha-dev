@@ -2322,10 +2322,20 @@ mod tests {
             .start("project-1", &command, None)
             .await
             .expect("the preview starts");
-        let status = previews
-            .status("project-1", None)
-            .await
-            .expect("the preview is tracked");
+        let status = tokio::time::timeout(Duration::from_secs(4), async {
+            loop {
+                let status = previews
+                    .status("project-1", None)
+                    .await
+                    .expect("the preview is tracked");
+                if status.status == ProcessStatus::Running {
+                    break status;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the preview process starts running within four seconds");
 
         assert_eq!(status.project_id, "project-1");
         assert_eq!(status.process_id, started.process_id);
