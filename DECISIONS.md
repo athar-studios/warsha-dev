@@ -4817,3 +4817,9 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Decision:** address the deferred R3 test-maintenance finding by centralizing the documented ETXTBSY test race handling in one async helper and using it from integration tests that execute newly written CLI scripts.
 - **Scope:** test-only helper and callsites; production retry logic, assertions, and expected behavior stay unchanged.
 - **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-backends --lib` passed (74/74); `cargo clippy -p warsha-backends --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge, push or publish.
+
+## 2027-01-02 — watchdog-0937-end: expose child env deny predicate to focused tests
+
+- **Decision:** after checking the recent deferred findings, use a small security-maintainability improvement in `process_spawn.rs`: extract the existing caller-environment deny decision into one named predicate and prove its boundary cases directly.
+- **Scope:** internal Rust helper and regression test only. Do not change the denied-name set, child environment contents, UI, snapshots, or tokens.
+- **Verification:** `cargo fmt --all --check` passed; focused deny-predicate test passed; `cargo test -p warsha-pipeline --lib` passed (648 passed, 7 ignored); `cargo clippy -p warsha-pipeline --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge, push or publish.

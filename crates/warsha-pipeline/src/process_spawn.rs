@@ -87,6 +87,12 @@ const DENIED_CHILD_ENV_KEYS: &[&str] = &[
     "ENV",
 ];
 
+/// Environment key matching the child denylist is ASCII case-insensitive.
+fn is_denied_child_env_key(key: &str) -> bool {
+    let upper = key.trim().to_ascii_uppercase();
+    DENIED_CHILD_ENV_KEYS.contains(&upper.as_str()) || upper.starts_with("DYLD_")
+}
+
 /// How many stdout lines the manager keeps per process.
 ///
 /// A dev server prints its banner and then keeps logging; the ring keeps the
@@ -452,8 +458,7 @@ fn command_for(program: &str, args: &[String], env: &HashMap<String, String>) ->
     // `DENIED_CHILD_ENV_KEYS` below (KEEL K5 review, finding 5).
     command.env("PATH", child_path());
     for (key, value) in env {
-        let upper = key.trim().to_ascii_uppercase();
-        if DENIED_CHILD_ENV_KEYS.contains(&upper.as_str()) || upper.starts_with("DYLD_") {
+        if is_denied_child_env_key(key) {
             continue;
         }
         command.env(key, value);
@@ -2921,6 +2926,26 @@ mod k5_repair {
     use std::collections::HashMap;
     use std::sync::Arc;
     use tokio::sync::Mutex;
+
+    #[test]
+    fn denied_child_environment_keys_match_case_insensitively_and_cover_loader_prefix() {
+        for key in [
+            "PATH",
+            "path",
+            "LD_PRELOAD",
+            "node_options",
+            "RUSTC_WRAPPER",
+            "BASH_ENV",
+            "DyLd_INSERT_LIBRARIES",
+            "DYLD_PRINT_TO_FILE",
+        ] {
+            assert!(is_denied_child_env_key(key), "{key} must be denied");
+        }
+
+        for key in ["HOME", "LANG", "WARSHA_TASK_ID"] {
+            assert!(!is_denied_child_env_key(key), "{key} must remain allowed");
+        }
+    }
 
     fn command_path(command: &Command) -> Option<String> {
         command

@@ -12022,3 +12022,9 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Selected deferred item:** R3 finding at PROGRESS.md:2514-2518: duplicated bounded ETXTBSY retry loops in integration tests. No owner decision, UI change, snapshot, or token required.
 - **Change:** extracted `execute_tolerating_etxtbsy` in the backend test module and reused it for seven isolated integration tests; production retry behavior and test assertions remain unchanged.
 - **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-backends --lib` passed (74/74); `cargo clippy -p warsha-backends --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge/push/publish.
+
+## Round — watchdog-0937-end: make child environment denylist testable (2027-01-02)
+
+- **Selected deferred item:** no still-open exact low finding remained in the recent watchdog chain; chose the narrow K5a hardening seam in `process_spawn.rs`, where a documented denylist controlled which caller-supplied environment keys reach child processes but had no direct classifier-level regression test.
+- **Change:** extracted `is_denied_child_env_key` as the single predicate used by `command_for`; added focused coverage for case-insensitive denied names, the `DYLD_*` family, and representative allowed names. No denylist membership or runtime behavior changed.
+- **Verification:** `cargo fmt --all --check` passed; focused deny-predicate test passed; `cargo test -p warsha-pipeline --lib` passed (648 passed, 7 ignored); `cargo clippy -p warsha-pipeline --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No tokens, visual changes, snapshots, merge, push or publish.
