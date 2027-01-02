@@ -4823,3 +4823,9 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Decision:** after checking the recent deferred findings, use a small security-maintainability improvement in `process_spawn.rs`: extract the existing caller-environment deny decision into one named predicate and prove its boundary cases directly.
 - **Scope:** internal Rust helper and regression test only. Do not change the denied-name set, child environment contents, UI, snapshots, or tokens.
 - **Verification:** `cargo fmt --all --check` passed; focused deny-predicate test passed; `cargo test -p warsha-pipeline --lib` passed (648 passed, 7 ignored); `cargo clippy -p warsha-pipeline --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge, push or publish.
+
+## 2027-01-02 — watchdog-0952-end: bounded masked failure text regression test
+
+- **Decision:** take the smallest safe piece of D-RN-CLEAN15-1: test the existing `bounded_masked_error` contract without changing `SubtaskOutcome`, event shape, or persisted data schema. The broader diagnostic propagation change is not necessary for this test-only improvement.
+- **Scope:** add one focused unit test proving redaction-before-truncation, truncation marker placement after overflow, and UTF-8-safe output; production behavior is untouched.
+- **Verification:** `cargo fmt --all --check` passed; focused test passed (1); `cargo test -p warsha-pipeline --lib` passed (649 passed, 7 ignored); `cargo clippy -p warsha-pipeline --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge, push or publish.

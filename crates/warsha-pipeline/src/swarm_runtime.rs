@@ -905,3 +905,21 @@ async fn merge_subtask_branch(run_worktree: &Path, branch: &str) -> Result<(), S
 fn store_err(error: warsha_store::StoreError) -> PipelineError {
     PipelineError::Other(error.to_string())
 }
+
+#[cfg(test)]
+mod failure_text_tests {
+    use super::*;
+
+    #[test]
+    fn bounded_masked_error_redacts_before_truncating_and_preserves_utf8() {
+        let secret = "sk-abcdefghijklmnopqrstuvwxyz123456";
+        let message = format!("{}{secret} {} نهاية", "x ".repeat(950), "y ".repeat(1100));
+
+        let result = bounded_masked_error(&message);
+
+        assert!(!result.contains(secret));
+        assert!(result.contains(crate::guardrails::REDACTED));
+        assert!(result.ends_with(crate::gate_evidence::TRUNCATION_MARKER));
+        assert!(result.is_char_boundary(result.len()));
+    }
+}
