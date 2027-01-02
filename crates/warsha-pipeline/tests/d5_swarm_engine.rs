@@ -67,6 +67,8 @@ struct SwarmProbe {
     fail_text: &'static str,
     /// Return `Err(BackendError)` (no `CodingResult`) when the title contains this.
     err_on: Option<&'static str>,
+    /// Panic after backend execution for a matching task, exercising join handling.
+    panic_on: Option<&'static str>,
 }
 
 #[async_trait::async_trait]
@@ -110,6 +112,9 @@ impl CodingBackend for SwarmProbe {
             if title.contains(err_on) {
                 return Err(BackendError::ExecutionFailed(self.fail_text.to_string()));
             }
+        }
+        if self.panic_on.is_some_and(|needle| title.contains(needle)) {
+            panic!("simulated backend panic");
         }
         if let Some(fail_on) = self.fail_on {
             if title.contains(fail_on) {
@@ -301,6 +306,7 @@ async fn fixture(
         shared_file,
         "HTTP 429: rate limit exceeded",
         None,
+        None,
     )
     .await
 }
@@ -311,6 +317,7 @@ async fn fixture_with(
     shared_file: Option<&'static str>,
     fail_text: &'static str,
     err_on: Option<&'static str>,
+    panic_on: Option<&'static str>,
 ) -> Fixture {
     let dir = tempfile::tempdir().expect("tempdir");
     let store = Arc::new(
@@ -325,6 +332,7 @@ async fn fixture_with(
         counters: counters.clone(),
         fail_text,
         err_on,
+        panic_on,
     };
     let engine =
         PipelineEngine::<SettingsStore>::new_test(store.clone(), routed_router(plan).await)
@@ -605,6 +613,7 @@ async fn failed_result_persists_masked_error_text() {
         None,
         "HTTP 500: upstream said key sk-failTextCanary123456 rejected",
         None,
+        None,
     )
     .await;
     enable_swarm(&fx, 1).await;
@@ -640,6 +649,7 @@ async fn errored_subtask_persists_masked_failure_event() {
         None,
         long,
         Some("task one"),
+        None,
     )
     .await;
     enable_swarm(&fx, 1).await;
@@ -670,6 +680,36 @@ async fn errored_subtask_persists_masked_failure_event() {
     assert_eq!(failed.len(), 1, "the read-only violation is persisted");
     let error = failed[0].payload["error"].as_str().expect("error text");
     assert!(error.contains("read-only violation"), "got: {error}");
+}
+
+/// CLEAN-21 join-error handling persists an error event without a result event.
+#[tokio::test]
+async fn joined_subtask_error_persists_failure_event() {
+    let fx = fixture_with(
+        "- task one files: src/a.txt\n",
+        None,
+        None,
+        "unused backend error sk-joinCanary123456",
+        None,
+        Some("task one"),
+    )
+    .await;
+    enable_swarm(&fx, 1).await;
+    let run = swarm_run_to_code_with(&fx, None, None).await;
+    let events = fx.store.get_events(run.id).await.expect("events");
+    let failed: Vec<_> = events
+        .iter()
+        .filter(|event| event.payload["type"] == "swarm_subtask_failed")
+        .collect();
+
+    assert_eq!(failed.len(), 1, "one failure event per errored subtask");
+    assert!(events
+        .iter()
+        .all(|event| event.payload["type"] != "swarm_coding_result"));
+    assert_eq!(failed[0].payload["subtask_id"].as_str().unwrap().len(), 26);
+    let error = failed[0].payload["error"].as_str().expect("error text");
+    assert!(error.contains("simulated backend panic"), "got: {error}");
+    assert!(!error.contains("sk-joinCanary123456"), "got: {error}");
 }
 
 /// Two subtasks declaring a shared file never run concurrently; a subtask that

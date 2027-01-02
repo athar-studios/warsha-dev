@@ -4835,3 +4835,9 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Decision:** address the documented `preview_starts_reports_and_stops_its_dev_server` race with test-only polling; make no change to preview production behavior or process policy.
 - **Scope:** wait for the started process to report `Running`, checking every 20 ms and failing clearly after four seconds. This replaces the immediate post-spawn status assertion; it adds no sleeps to production code and no UI/snapshot/token changes.
 - **Verification:** targeted test passed once and 25 consecutive runs; `cargo fmt --all --check` passed; `cargo test -p warsha-pipeline --lib` passed (649 passed, 7 ignored); `cargo clippy -p warsha-pipeline --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge, push or publish.
+
+## D-RN-WATCHDOG-1022-1 — Prove persisted swarm join errors (2027-01-02)
+
+- **Decision:** Add a D5 integration regression test that deliberately panics the mock backend task and verifies the task-join failure is persisted as one `swarm_subtask_failed` event, with no `swarm_coding_result` event, plus a masked secret canary.
+- **Reason:** The current runtime already persists join errors, while existing integration tests covered backend `Err` and read-only violation only. This is an isolated proof gap; no production contract change is needed.
+- **Scope:** `crates/warsha-pipeline/tests/d5_swarm_engine.rs`, `PROGRESS.md`, `DECISIONS.md`. Local-only; no merge, push or publish.
