@@ -4785,3 +4785,10 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Deferred:** remaining literals have not been converted unless an existing token is both value-exact and semantically appropriate. Keep breakpoints, infrastructure strings/resets and production stacking untouched. No new token definitions and no snapshot/baseline edits.
 - **Measured:** website `style.css` 227 → 226; full scan 281 → 280; scoped v3 scan remains 7.
 - **Verification:** checker `--self-test` passed; `pnpm policy` passed (8 checks, 0 failures); token tests passed (61/61); `git diff --check` passed. Full scan 280, website 226, scoped v3 7 (expected exit 1 for remaining findings). No merge, push or publish; unrelated dirty files untouched.
+
+## 2027-01-02 — watchdog-0807-end: no exact semantic token candidate
+
+- **Decision:** make no CSS substitutions. A fresh scan/token comparison found no remaining current-scope declaration whose existing token is both value-exact and semantically exact; numerical coincidences with font-size, dimensions, or checker-excluded token sets are not valid matches.
+- **Deferred:** remaining literals, resets, breakpoints, test/e2e/story values, and documented stacking findings stay unchanged. No new tokens and no snapshots/baselines.
+- **Measured:** full scan 280; website `style.css` 226; scoped v3 scan 7.
+- **Verification:** self-test passed; policy passed (8/0); token tests passed (61/61); `git diff --check` passed. Full and scoped scans retain known findings (exit 1). No merge, push or publish.
