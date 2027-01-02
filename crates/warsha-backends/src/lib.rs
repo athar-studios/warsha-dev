@@ -1963,6 +1963,31 @@ mod tests {
         /// Serialises the tests that read or write [`crate::CODING_BACKEND_ENV`].
         static ENV_GUARD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+        /// Retry only the documented transient ETXTBSY race from executing a newly written CLI.
+        #[cfg(unix)]
+        async fn execute_tolerating_etxtbsy(
+            backend: &dyn CodingBackend,
+            task: CodingTask,
+            sandbox: &Sandbox,
+            failure_message: &str,
+        ) -> CodingResult {
+            let mut attempts = 0;
+            loop {
+                match backend.execute(task.clone(), sandbox).await {
+                    Ok(result) => return result,
+                    Err(error)
+                        if attempts < 5
+                            && (error.to_string().contains("Text file busy")
+                                || error.to_string().contains("os error 26")) =>
+                    {
+                        attempts += 1;
+                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    }
+                    Err(error) => panic!("{failure_message}: {error}"),
+                }
+            }
+        }
+
         /// Puts the coding-backend variable back the way the test found it.
         struct EnvRestore {
             previous: Option<String>,
@@ -2339,24 +2364,13 @@ mod tests {
             let backend = CliBackend::new("fake", cli.to_str().expect("a utf8 path"), vec![]);
             let sandbox = Sandbox::new(temp.path().to_path_buf());
 
-            let mut attempts = 0;
-            let result = loop {
-                match backend
-                    .execute(task("Inspect", "Check files"), &sandbox)
-                    .await
-                {
-                    Ok(res) => break res,
-                    Err(e)
-                        if attempts < 5
-                            && (e.to_string().contains("Text file busy")
-                                || e.to_string().contains("os error 26")) =>
-                    {
-                        attempts += 1;
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    }
-                    Err(e) => panic!("the fake CLI succeeds, got error: {e}"),
-                }
-            };
+            let result = execute_tolerating_etxtbsy(
+                &backend,
+                task("Inspect", "Check files"),
+                &sandbox,
+                "the fake CLI succeeds, got error",
+            )
+            .await;
 
             assert!(result.success);
             // Must report NO .warsha or .warsha/ in files_changed
@@ -2836,24 +2850,13 @@ mod tests {
             let backend = CliBackend::new("fake", cli.to_str().expect("a utf8 path"), vec![]);
             let sandbox = Sandbox::new(temp.path().to_path_buf());
 
-            let mut attempts = 0;
-            let result = loop {
-                match backend
-                    .execute(task("Inspect", "Check exclude"), &sandbox)
-                    .await
-                {
-                    Ok(res) => break res,
-                    Err(e)
-                        if attempts < 5
-                            && (e.to_string().contains("Text file busy")
-                                || e.to_string().contains("os error 26")) =>
-                    {
-                        attempts += 1;
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    }
-                    Err(e) => panic!("fake CLI execution failed: {e}"),
-                }
-            };
+            let result = execute_tolerating_etxtbsy(
+                &backend,
+                task("Inspect", "Check exclude"),
+                &sandbox,
+                "fake CLI execution failed",
+            )
+            .await;
             assert!(result.success);
 
             let content = std::fs::read_to_string(&exclude_file).expect("read exclude");
@@ -2919,24 +2922,13 @@ mod tests {
             let backend = CliBackend::new("fake", cli.to_str().expect("a utf8 path"), vec![]);
             let sandbox = Sandbox::new(temp.path().to_path_buf());
 
-            let mut attempts = 0;
-            let result = loop {
-                match backend
-                    .execute(task("Inspect", "Check user .warsha survival"), &sandbox)
-                    .await
-                {
-                    Ok(res) => break res,
-                    Err(e)
-                        if attempts < 5
-                            && (e.to_string().contains("Text file busy")
-                                || e.to_string().contains("os error 26")) =>
-                    {
-                        attempts += 1;
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    }
-                    Err(e) => panic!("fake CLI execution failed: {e}"),
-                }
-            };
+            let result = execute_tolerating_etxtbsy(
+                &backend,
+                task("Inspect", "Check user .warsha survival"),
+                &sandbox,
+                "fake CLI execution failed",
+            )
+            .await;
             assert!(result.success);
 
             let content = std::fs::read_to_string(&exclude_file).expect("read exclude");
@@ -2968,24 +2960,13 @@ mod tests {
             let backend = CliBackend::new("fake", cli.to_str().expect("a utf8 path"), vec![]);
             let sandbox = Sandbox::new(temp.path().to_path_buf());
 
-            let mut attempts = 0;
-            let result = loop {
-                match backend
-                    .execute(task("Inspect", "Check non-utf8 exclude"), &sandbox)
-                    .await
-                {
-                    Ok(res) => break res,
-                    Err(e)
-                        if attempts < 5
-                            && (e.to_string().contains("Text file busy")
-                                || e.to_string().contains("os error 26")) =>
-                    {
-                        attempts += 1;
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    }
-                    Err(e) => panic!("fake CLI execution failed: {e}"),
-                }
-            };
+            let result = execute_tolerating_etxtbsy(
+                &backend,
+                task("Inspect", "Check non-utf8 exclude"),
+                &sandbox,
+                "fake CLI execution failed",
+            )
+            .await;
             assert!(result.success);
 
             let bytes_after = std::fs::read(&exclude_file).expect("read exclude");
@@ -3017,27 +2998,13 @@ mod tests {
             let backend = CliBackend::new("fake", cli.to_str().expect("a utf8 path"), vec![]);
             let sandbox = Sandbox::new(temp.path().to_path_buf());
 
-            let mut attempts = 0;
-            let result = loop {
-                match backend
-                    .execute(
-                        task("Inspect", "Check mixed line endings exclude"),
-                        &sandbox,
-                    )
-                    .await
-                {
-                    Ok(res) => break res,
-                    Err(e)
-                        if attempts < 5
-                            && (e.to_string().contains("Text file busy")
-                                || e.to_string().contains("os error 26")) =>
-                    {
-                        attempts += 1;
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    }
-                    Err(e) => panic!("fake CLI execution failed: {e}"),
-                }
-            };
+            let result = execute_tolerating_etxtbsy(
+                &backend,
+                task("Inspect", "Check mixed line endings exclude"),
+                &sandbox,
+                "fake CLI execution failed",
+            )
+            .await;
             assert!(result.success);
 
             let content_after = std::fs::read_to_string(&exclude_file).expect("read exclude");
@@ -3072,24 +3039,13 @@ mod tests {
             let backend = CliBackend::new("fake", cli.to_str().expect("a utf8 path"), vec![]);
             let sandbox = Sandbox::new(temp.path().to_path_buf());
 
-            let mut attempts = 0;
-            let result = loop {
-                match backend
-                    .execute(task("Inspect", "Check unterminated exclude"), &sandbox)
-                    .await
-                {
-                    Ok(res) => break res,
-                    Err(e)
-                        if attempts < 5
-                            && (e.to_string().contains("Text file busy")
-                                || e.to_string().contains("os error 26")) =>
-                    {
-                        attempts += 1;
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    }
-                    Err(e) => panic!("fake CLI execution failed: {e}"),
-                }
-            };
+            let result = execute_tolerating_etxtbsy(
+                &backend,
+                task("Inspect", "Check unterminated exclude"),
+                &sandbox,
+                "fake CLI execution failed",
+            )
+            .await;
             assert!(result.success);
 
             let content = std::fs::read_to_string(&exclude_file).expect("read exclude");
@@ -3149,21 +3105,9 @@ mod tests {
             // 1. Default Sandbox (no trusted_mcp_config): never passes --mcp-config or warsha-bridge.json,
             // enforces --strict-mcp-config and --permission-prompts none.
             let sandbox = Sandbox::new(work.path().to_path_buf());
-            let mut attempts = 0;
-            let res = loop {
-                match backend.execute(t.clone(), &sandbox).await {
-                    Ok(r) => break r,
-                    Err(e)
-                        if attempts < 5
-                            && (e.to_string().contains("Text file busy")
-                                || e.to_string().contains("os error 26")) =>
-                    {
-                        attempts += 1;
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                    }
-                    Err(e) => panic!("claude launch failed: {e}"),
-                }
-            };
+            let res =
+                execute_tolerating_etxtbsy(&backend, t.clone(), &sandbox, "claude launch failed")
+                    .await;
             assert!(res.success);
             let argv =
                 std::fs::read_to_string(work.path().parent().expect("parent").join("argv.txt"))

@@ -12019,6 +12019,6 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 
 ## Round — watchdog-0906-end: separate exclude classification and repair (2027-01-02)
 
-- **Selected deferred item:** R1 finding at PROGRESS.md:2595-2599: `compute_updated_exclude` intertwined line classification with insertion/rewrite logic. No owner decision, UI change, snapshot, or token required.
-- **Change:** introduced a pure classification result and a separate repair helper; kept the existing newline policy and preservation contract, with tests unchanged.
-- **Verification:** `cargo fmt --all --check` passed; targeted `test_compute_updated_exclude` passed (10 internal cases); full `cargo test -p warsha-backends --lib` passed (74/74); `cargo clippy -p warsha-backends --all-targets -- -D warnings` passed; `check-engineering-policy` passed (8/0), `check-arch` passed (5/0), and `git diff --check` passed. No merge/push/publish.
+- **Selected deferred item:** R3 finding at PROGRESS.md:2514-2518: duplicated bounded ETXTBSY retry loops in integration tests. No owner decision, UI change, snapshot, or token required.
+- **Change:** extracted `execute_tolerating_etxtbsy` in the backend test module and reused it for seven isolated integration tests; production retry behavior and test assertions remain unchanged.
+- **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-backends --lib` passed (74/74); `cargo clippy -p warsha-backends --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge/push/publish.

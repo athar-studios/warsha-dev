@@ -4812,8 +4812,8 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Behavior:** constant value is exactly `warsha/run-`; generated branch names and guarded deletion behavior are unchanged.
 - **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-core` 37/37, `cargo test -p warsha-pipeline` 654/654, and `cargo test -p warshad` 412 passed / 4 ignored; scoped `cargo clippy -p warsha-core -p warsha-pipeline -p warshad --all-targets -- -D warnings` passed; `check-engineering-policy` passed (8/0), `check-arch` passed (5/0), `git diff --check` passed. No merge, push or publish.
 
-## 2027-01-02 — watchdog-0906-end: separate exclude classification from repair
+## 2027-01-02 — watchdog-0921-end: centralize ETXTBSY test retry
 
-- **Decision:** address the deferred R1 maintainability finding in `compute_updated_exclude` by separating a pure classification pass from managed-block repair; preserve the existing 10-case test contract and exact output behavior.
-- **Scope:** internal Rust helper refactor only; no behavior, UI, snapshots, or tokens intended to change.
-- **Verification:** `cargo fmt --all --check` passed; focused `test_compute_updated_exclude` passed (10 internal cases), full `cargo test -p warsha-backends --lib` passed (74/74), and `cargo clippy -p warsha-backends --all-targets -- -D warnings` passed; `check-engineering-policy` passed (8/0), `check-arch` passed (5/0), `git diff --check` passed. No merge, push or publish.
+- **Decision:** address the deferred R3 test-maintenance finding by centralizing the documented ETXTBSY test race handling in one async helper and using it from integration tests that execute newly written CLI scripts.
+- **Scope:** test-only helper and callsites; production retry logic, assertions, and expected behavior stay unchanged.
+- **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-backends --lib` passed (74/74); `cargo clippy -p warsha-backends --all-targets -- -D warnings` passed; `node scripts/check-engineering-policy.mjs` passed (8/0); `node scripts/check-arch.mjs` passed (5/0); `git diff --check` passed. No merge, push or publish.
