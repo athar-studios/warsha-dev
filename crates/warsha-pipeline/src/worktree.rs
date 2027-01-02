@@ -91,7 +91,7 @@ pub async fn create_run_worktree(
     // N3: the worktree lives on the run's own branch (`warsha/run-<id>`) from
     // creation, so the daemon's stage commit lands on the named branch instead
     // of a detached HEAD.
-    let branch = format!("warsha/run-{run_id}");
+    let branch = format!("{}{run_id}", warsha_core::RUN_BRANCH_PREFIX);
     let output = tokio::process::Command::new("git")
         .arg("-C")
         .arg(repo)
@@ -173,7 +173,7 @@ pub async fn remove_run_worktree(repo: &Path, worktree: &RunWorktree) -> Result<
     // Delete the resolved branch only if it carries the `warsha/run-` prefix;
     // never force-delete user branches (e.g. main, feature).
     if let Some(branch) = branch {
-        if branch.starts_with("warsha/run-") {
+        if branch.starts_with(warsha_core::RUN_BRANCH_PREFIX) {
             let branch_out = tokio::process::Command::new("git")
                 .arg("-C")
                 .arg(repo)

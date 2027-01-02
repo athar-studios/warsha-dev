@@ -15,7 +15,7 @@ pub(crate) async fn delete_branch_hint(
     branch: &str,
     run_id: &warsha_core::RunId,
 ) {
-    if !branch.starts_with("warsha/run-") {
+    if !branch.starts_with(warsha_core::RUN_BRANCH_PREFIX) {
         tracing::debug!(
             branch = %branch,
             "skipping branch deletion hint: does not match warsha/run- prefix"

@@ -25,6 +25,9 @@ pub use session::{Session, SessionId, SessionStatus};
 pub use skill::{bundled_skills, SkillDefinition};
 pub use subtask::{parse_subtask_status, RunSubtask, RunSubtaskStatus};
 
+/// Prefix used for branches created to isolate individual Warsha runs.
+pub const RUN_BRANCH_PREFIX: &str = "warsha/run-";
+
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

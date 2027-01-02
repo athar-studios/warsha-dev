@@ -18,7 +18,7 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use ulid::Ulid;
 use warsha_core::{Role, Run, RunSubtask, RunSubtaskStatus, Stage};
-use warsha_core::{Session, SessionId, SessionStatus, TokenUsage};
+use warsha_core::{Session, SessionId, SessionStatus, TokenUsage, RUN_BRANCH_PREFIX};
 use warsha_providers::ProviderRouter;
 use warsha_store::Store;
 use warsha_store::StoredProjectSwarmSettings;
@@ -256,7 +256,7 @@ impl<S: SettingsProvider + 'static> PipelineEngine<S> {
         // Merger pass: one designated merger (the main session) merges every
         // succeeded subtask branch into the run's branch, locally only.
         let merger = SwarmMerger::new(&run.id);
-        let run_branch = format!("warsha/run-{}", run.id.0);
+        let run_branch = format!("{}{}", RUN_BRANCH_PREFIX, run.id.0);
         let mut merge_attempts: HashMap<Ulid, u32> = HashMap::new();
         let mut merged: Vec<Ulid> = Vec::new();
         let mut unmerged: Vec<Ulid> = Vec::new();

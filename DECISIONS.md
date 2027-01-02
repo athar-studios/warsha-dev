@@ -4805,3 +4805,9 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Decision:** resolve the previously documented optional Prettier-only cleanup in `apps/desktop/e2e/v3/factory.spec.ts`; no product behavior or G1 decision is implicated.
 - **Scope:** formatting only, with test logic and snapshots kept unchanged.
 - **Verification:** Prettier `--check` passed; Playwright `--list` discovered 13 tests; `check-engineering-policy` passed (8/0); `git diff --check` passed. Runtime E2E (nonvisual filter) and E2E typecheck were attempted but blocked by missing shared dependencies in the isolated checkout (`@fontsource/ibm-plex-sans-arabic/400.css`, `node`, and `vite/client`). No merge, push or publish.
+
+## 2027-01-02 — watchdog-0853-end: centralize run branch prefix
+
+- **Decision:** resolve the previously documented R3 knowledge duplication by publishing one `warsha_core::RUN_BRANCH_PREFIX` and using it at the existing production branch builders and guards in pipeline and daemon code; keep scope limited to the existing convention.
+- **Behavior:** constant value is exactly `warsha/run-`; generated branch names and guarded deletion behavior are unchanged.
+- **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-core` 37/37, `cargo test -p warsha-pipeline` 654/654, and `cargo test -p warshad` 412 passed / 4 ignored; scoped `cargo clippy -p warsha-core -p warsha-pipeline -p warshad --all-targets -- -D warnings` passed; `check-engineering-policy` passed (8/0), `check-arch` passed (5/0), `git diff --check` passed. No merge, push or publish.

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use ulid::Ulid;
-use warsha_core::{RunId, Session};
+use warsha_core::{RunId, Session, RUN_BRANCH_PREFIX};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Subtask {
@@ -96,7 +96,7 @@ pub struct SwarmMerger {
 impl SwarmMerger {
     pub fn new(run_id: &RunId) -> Self {
         Self {
-            integration_branch: format!("warsha/run-{}/integration", run_id.0),
+            integration_branch: format!("{}{}/integration", RUN_BRANCH_PREFIX, run_id.0),
         }
     }
 

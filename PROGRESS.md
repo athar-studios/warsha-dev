@@ -12010,3 +12010,9 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Selected deferred item:** `apps/desktop/e2e/v3/factory.spec.ts` visual block indentation was explicitly logged as a Prettier-only optional cleanup (watchdog-0936 findings, PROGRESS.md:1110). It required no product or owner decision and does not alter behavior.
 - **Change:** formatted only this E2E spec with the repo's Prettier; no assertions, test names, fixtures, visual output or snapshots were changed.
 - **Verification:** Prettier `--check` passed; Playwright `--list` discovered 13 tests; `check-engineering-policy` passed (8/0); `git diff --check` passed. Runtime E2E was attempted with `--grep-invert '@visual'` (no snapshots) but blocked in global setup because shared node_modules lacks `@fontsource/ibm-plex-sans-arabic/400.css`; E2E typecheck likewise cannot resolve `node`/`vite/client` in this isolated checkout. No merge/push/publish.
+
+## Round — watchdog-0853-end: centralize run branch prefix (2027-01-02)
+
+- **Selected deferred item:** R3 duplicate `warsha/run-` production convention at `worktree.rs` and daemon fallback guard (PROGRESS.md:2600-2604); no product/owner decision required and no UI/snapshot/token scope.
+- **Change:** added `warsha_core::RUN_BRANCH_PREFIX` and used it for run branch creation, both production deletion guards, and the existing swarm run/integration branch builders. Exact branch strings and deletion safety behavior remain unchanged; other test fixture literals were not broadened into this cleanup.
+- **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-core` (37/37), `cargo test -p warsha-pipeline` (654/654), and `cargo test -p warshad` (412 passed, 4 ignored) passed; scoped `cargo clippy -p warsha-core -p warsha-pipeline -p warshad --all-targets -- -D warnings` passed; `check-engineering-policy` passed (8/0), `check-arch` passed (5/0), and `git diff --check` passed. No merge/push/publish.
