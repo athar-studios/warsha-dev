@@ -12004,3 +12004,9 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Action/result:** ran `packages/client/src/live-daemon.test.ts` with the absolute binary path; all 3 tests passed, covering separate RPC/events listeners, event delivery parity, and RPC-only handshake refusal. No build, install, visual change, token change, or snapshot update.
 - **Deferred:** all remaining test items requiring a fresh build or external device/owner decision remain as previously recorded.
 - **Verification:** live suite 1 file / 3 tests passed; `check-ds-v3 --self-test` passed; `pnpm policy` passed (8/0); `git diff --check` passed. No merge/push/publish.
+
+## Round — watchdog-0837-end: format deferred factory E2E block (2027-01-02)
+
+- **Selected deferred item:** `apps/desktop/e2e/v3/factory.spec.ts` visual block indentation was explicitly logged as a Prettier-only optional cleanup (watchdog-0936 findings, PROGRESS.md:1110). It required no product or owner decision and does not alter behavior.
+- **Change:** formatted only this E2E spec with the repo's Prettier; no assertions, test names, fixtures, visual output or snapshots were changed.
+- **Verification:** Prettier `--check` passed; Playwright `--list` discovered 13 tests; `check-engineering-policy` passed (8/0); `git diff --check` passed. Runtime E2E was attempted with `--grep-invert '@visual'` (no snapshots) but blocked in global setup because shared node_modules lacks `@fontsource/ibm-plex-sans-arabic/400.css`; E2E typecheck likewise cannot resolve `node`/`vite/client` in this isolated checkout. No merge/push/publish.

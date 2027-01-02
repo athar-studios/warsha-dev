@@ -4799,3 +4799,9 @@ D-RN-FIX-LAUNCH-1: Hardening launch, token validation, and relay stub (P10).
 - **Result:** `packages/client/src/live-daemon.test.ts` passed 3/3; the binary was addressed by absolute path. No snapshots updated and no UI changes.
 - **Deferred:** other test/device steps that require a new build, hardware, or owner input remain deferred.
 - **Verification:** live suite passed (1 file, 3 tests); `pnpm policy` passed (8/0); `git diff --check` passed. No merge, push or publish.
+
+## 2027-01-02 — watchdog-0837-end: factory E2E formatting cleanup
+
+- **Decision:** resolve the previously documented optional Prettier-only cleanup in `apps/desktop/e2e/v3/factory.spec.ts`; no product behavior or G1 decision is implicated.
+- **Scope:** formatting only, with test logic and snapshots kept unchanged.
+- **Verification:** Prettier `--check` passed; Playwright `--list` discovered 13 tests; `check-engineering-policy` passed (8/0); `git diff --check` passed. Runtime E2E (nonvisual filter) and E2E typecheck were attempted but blocked by missing shared dependencies in the isolated checkout (`@fontsource/ibm-plex-sans-arabic/400.css`, `node`, and `vite/client`). No merge, push or publish.

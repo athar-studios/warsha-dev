@@ -1,7 +1,14 @@
 // apps/desktop/e2e/v3/factory.spec.ts
 import { test, expect } from '@playwright/test';
 
-import { openV3, act, expectRpc, auditViewportFit, describeViewportFit, viewportFitIsClean } from './support';
+import {
+  openV3,
+  act,
+  expectRpc,
+  auditViewportFit,
+  describeViewportFit,
+  viewportFitIsClean,
+} from './support';
 
 const PROJECTS = [
   {
@@ -109,14 +116,21 @@ test.describe('Factory visual baselines (@visual)', () => {
 
   for (const vp of VIEWPORTS) {
     for (const locale of LOCALES) {
-        for (const theme of THEMES) {
-          test(`@visual factory-ready-${vp.name}-${locale}-${theme}`, async ({ page }) => {
-            await openV3(page, '/factory', { viewport: { width: vp.width, height: vp.height }, lang: locale, theme, fixtures: FACTORY_FIXTURE });
-            // The captured page must actually be the fixture-backed floor, not the empty state.
-            await expect(page.getByTestId('factory-page')).toBeVisible();
-            await expect(page.getByTestId('factory-owner-corner')).toBeVisible();
-            const fit = await auditViewportFit(page);
-          expect.soft(viewportFitIsClean(fit), `viewport fit:\n${describeViewportFit(fit)}`).toBe(true);
+      for (const theme of THEMES) {
+        test(`@visual factory-ready-${vp.name}-${locale}-${theme}`, async ({ page }) => {
+          await openV3(page, '/factory', {
+            viewport: { width: vp.width, height: vp.height },
+            lang: locale,
+            theme,
+            fixtures: FACTORY_FIXTURE,
+          });
+          // The captured page must actually be the fixture-backed floor, not the empty state.
+          await expect(page.getByTestId('factory-page')).toBeVisible();
+          await expect(page.getByTestId('factory-owner-corner')).toBeVisible();
+          const fit = await auditViewportFit(page);
+          expect
+            .soft(viewportFitIsClean(fit), `viewport fit:\n${describeViewportFit(fit)}`)
+            .toBe(true);
           await expect(page).toHaveScreenshot(`factory-ready-${vp.name}-${locale}-${theme}.png`);
         });
       }
