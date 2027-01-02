@@ -12016,3 +12016,9 @@ Status: offline `cargo build --release --offline` for `apps/desktop/src-tauri` s
 - **Selected deferred item:** R3 duplicate `warsha/run-` production convention at `worktree.rs` and daemon fallback guard (PROGRESS.md:2600-2604); no product/owner decision required and no UI/snapshot/token scope.
 - **Change:** added `warsha_core::RUN_BRANCH_PREFIX` and used it for run branch creation, both production deletion guards, and the existing swarm run/integration branch builders. Exact branch strings and deletion safety behavior remain unchanged; other test fixture literals were not broadened into this cleanup.
 - **Verification:** `cargo fmt --all --check` passed; `cargo test -p warsha-core` (37/37), `cargo test -p warsha-pipeline` (654/654), and `cargo test -p warshad` (412 passed, 4 ignored) passed; scoped `cargo clippy -p warsha-core -p warsha-pipeline -p warshad --all-targets -- -D warnings` passed; `check-engineering-policy` passed (8/0), `check-arch` passed (5/0), and `git diff --check` passed. No merge/push/publish.
+
+## Round — watchdog-0906-end: separate exclude classification and repair (2027-01-02)
+
+- **Selected deferred item:** R1 finding at PROGRESS.md:2595-2599: `compute_updated_exclude` intertwined line classification with insertion/rewrite logic. No owner decision, UI change, snapshot, or token required.
+- **Change:** introduced a pure classification result and a separate repair helper; kept the existing newline policy and preservation contract, with tests unchanged.
+- **Verification:** `cargo fmt --all --check` passed; targeted `test_compute_updated_exclude` passed (10 internal cases); full `cargo test -p warsha-backends --lib` passed (74/74); `cargo clippy -p warsha-backends --all-targets -- -D warnings` passed; `check-engineering-policy` passed (8/0), `check-arch` passed (5/0), and `git diff --check` passed. No merge/push/publish.

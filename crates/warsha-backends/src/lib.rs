@@ -834,49 +834,52 @@ fn is_warsha_managed_entry(trimmed: &str) -> bool {
 /// deterministically ends the managed block and is preserved.
 /// Appends `# warsha-managed`, `/.warsha/`, and `/.warsha` only when absent.
 /// Preserves each line's own terminator (\r\n vs \n), including missing trailing newlines.
-fn compute_updated_exclude(existing: &str) -> Option<String> {
-    let mut in_warsha_block = false;
-    let mut has_warsha_block = false;
-    let mut out_lines: Vec<String> = Vec::new();
+struct ExcludeClassification {
+    lines: Vec<String>,
+    has_warsha_block: bool,
+    has_anchored_dir: bool,
+    has_anchored_file: bool,
+}
 
-    for line in existing.split_inclusive('\n') {
-        let trimmed = line.trim();
-        if trimmed == WARSHA_MANAGED_MARKER {
-            in_warsha_block = true;
-            has_warsha_block = true;
-            out_lines.push(line.to_string());
-            continue;
-        }
-
-        if in_warsha_block {
-            if is_warsha_managed_entry(trimmed) {
-                out_lines.push(line.to_string());
-                continue;
-            }
-            in_warsha_block = false;
-        }
-
-        out_lines.push(line.to_string());
-    }
-
-    let has_anchored_dir = out_lines.iter().any(|l| {
+/// Classify existing lines without changing their bytes or line endings.
+fn classify_lines(existing: &str) -> ExcludeClassification {
+    let lines: Vec<String> = existing.split_inclusive('\n').map(str::to_string).collect();
+    let has_warsha_block = lines
+        .iter()
+        .any(|line| line.trim() == WARSHA_MANAGED_MARKER);
+    let has_anchored_dir = lines.iter().any(|l| {
         let t = l.trim();
         t == "/.warsha/" || t == "/.warsha/**"
     });
-    let has_anchored_file = out_lines.iter().any(|l| {
+    let has_anchored_file = lines.iter().any(|l| {
         let t = l.trim();
         t == "/.warsha"
     });
 
+    ExcludeClassification {
+        lines,
+        has_warsha_block,
+        has_anchored_dir,
+        has_anchored_file,
+    }
+}
+
+/// Repair only the missing entries while retaining every classified user line.
+fn repair_block(mut classified: ExcludeClassification, default_nl: &str) -> Option<String> {
+    let ExcludeClassification {
+        lines: out_lines,
+        has_warsha_block,
+        has_anchored_dir,
+        has_anchored_file,
+    } = &mut classified;
+
+    let has_warsha_block = *has_warsha_block;
+    let has_anchored_dir = *has_anchored_dir;
+    let has_anchored_file = *has_anchored_file;
+
     if has_anchored_dir && has_anchored_file {
         return None;
     }
-
-    let default_nl = if existing.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
 
     if has_warsha_block {
         if let Some(pos) = out_lines
@@ -921,6 +924,16 @@ fn compute_updated_exclude(existing: &str) -> Option<String> {
     }
 
     Some(out_lines.concat())
+}
+
+fn compute_updated_exclude(existing: &str) -> Option<String> {
+    let classified = classify_lines(existing);
+    let default_nl = if existing.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    repair_block(classified, default_nl)
 }
 
 /// Ensure `/.warsha/` and `/.warsha` are listed in `.git/info/exclude` if `work_dir`
